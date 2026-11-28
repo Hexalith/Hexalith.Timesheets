@@ -2,7 +2,7 @@
 title: 'Support independent and composed route discovery'
 type: 'feature'
 created: '2026-11-28'
-status: 'done'
+status: 'in-progress'
 baseline_commit: 'e28c715ce90da75e86e55f1b0eefb1c955cbfc8b'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -68,6 +68,28 @@ context:
 - Given packed candidate packages in `scripts/validate-consumer-package-references.py`, when the isolated `Projections` consumer runs without `Server`, then it enumerates all 4 named projections (`Routes`, `Operations`, `ReceiverMethods`, `CompiledRouteCatalogDeclarations`) with empty `Commands` and zero `Server` load, and v3.0.0 migration/versioning for combined members and attribute ownership is documented.
 - Given a second clean NuGet consumer installing candidate `Server` + `Projections`, when it discovers routes, operations, and receiver methods, then all 6 installed commands and 4 named projections match exactly once and any missing or duplicate declaration fails.
 - Given the composed `Hexalith.Timesheets` host, when Development route-catalog bootstrap, `HttpRouteCatalogFixture`, and composed host checks run, then complete 10-route owner admission is preserved without duplicates.
+
+### Review Findings
+
+- [ ] [Review][Patch] Tighten `TimesheetsHostRouteCatalogDeclarations.RequireComplete` beyond count-only `Commands.Count + Projections.Count` (partially updated to `Server.Routes.Count + Projections.Count` in Story 6.7 `5e2cf95`) to validate exact `RouteId` set equality against both owners' `Routes` (`medium`, `blind-hunter+edge-case-hunter`) [src/Hexalith.Timesheets/Runtime/TimesheetsHostRouteCatalogDeclarations.cs:49-57]
+- [ ] [Review][Patch] Assert per-assembly `[RouteCatalogDeclarationSourceAttribute]`, empty `TimesheetsProjectionRouteCatalogDeclarations.Commands` (catching conditional `Server` loads when `Server` is installed), and `RouteCatalogAdapterSourceAttribute` / `TimesheetsRouteCatalogAdapters.Create()` in the packed composed consumer (`medium`, `blind-hunter+edge-case-hunter`) [tools/package-consumers/Composed.cs:22-63]
+- [ ] [Review][Patch] Bind each command `RouteId` to its exact payload type, verify command operation schema digests, check `RouteCatalogAdapterSourceAttribute` / `TimesheetsRouteCatalogAdapters.Create()`, and verify `Hexalith.Timesheets.Projections` isolation in the isolated `Server` consumer (`medium`, `blind-hunter+edge-case-hunter`) [tools/package-consumers/Server.cs:22-41]
+- [ ] [Review][Patch] Bind each projection `RouteId` / `ProjectionType` to its exact handler type, verify projection operation schema digests, and use `StringComparison.OrdinalIgnoreCase` for `Server` assembly-name checks in the isolated `Projections` consumer (`medium`, `blind-hunter+edge-case-hunter`) [tools/package-consumers/Projections.cs:20-60]
+- [ ] [Review][Patch] Enforce symmetric candidate-package leak checks in `verify_restored_candidates` (e.g., disallow `Projections` in isolated `Server` and `Server`/`Projections` in `Contracts`/`Client`/`ReadModels`) and test generated `Program.cs` contents in `ConsumerRestoreTests` (`medium`, `blind-hunter+edge-case-hunter`) [scripts/validate-consumer-package-references.py:44-46]
+- [ ] [Review][Patch] Tighten standalone discovery unit tests to check `(RouteId, ProjectionType, HandlerType)` tuples, operation schema digests, and `Server` `Commands` / `TimesheetsRouteCatalogAdapters.Create()` (`medium`, `blind-hunter+edge-case-hunter`) [tests/Hexalith.Timesheets.Projections.Tests/ProjectionRouteCatalogDiscoveryTests.cs:35-45]
+- [ ] [Review][Patch] Strengthen integration route-catalog tests: strip command `Targets` and `AdmissionPolicies` in `"missing-server-owner"` (or prove refusal of a consistent projections-only observation) and add pairwise `[owner, hostAssembly]` duplicate and `[owners[1]]` Projections-only missing-owner checks (`medium`, `blind-hunter`) [tests/Hexalith.Timesheets.IntegrationTests/MagicLinkConfirmationHttpBoundaryTests.RouteCatalog.cs:54-228]
+- [ ] [Review][Patch] Improve the Timesheets 3.0.0 route discovery migration guide for external NuGet consumers: move maintainer commit instructions out of the consumer lead, warn that `TimesheetsProjectionRouteCatalogDeclarations.Commands` silently returns `[]` with no `[Obsolete]` compiler warning, and add before/after discovery guidance for `Commands` and `ReceiverMethods` (`medium`, `blind-hunter`) [docs/ci-cd.md:153-176]
+- [ ] [Review][Patch] Assert `route.Domain == "timesheets"` inside `VerifyBinding` in the packed composed consumer (`low`, `blind-hunter+edge-case-hunter`; `RouteCatalogValidator.ValidateDeclaration` and `ValidateOperationContract` are already invoked by `CompiledRouteCatalogDeclarations`) [tools/package-consumers/Composed.cs:78-93]
+- [ ] [Review][Patch] Replace the wildcard `_` arm for `"wrong-schema"` in `ObservationTransform` with an explicit `"wrong-schema"` case and throw `ArgumentOutOfRangeException` on unknown scenario names (`low`, `edge-case-hunter`) [tests/Hexalith.Timesheets.IntegrationTests/MagicLinkConfirmationHttpBoundaryTests.RouteCatalog.cs:60]
+- [x] [Review][Defer] AppHost split-owner declaration assembly selection (`"Hexalith.Timesheets.dll"`) is unverified in normal CI/local test suites (`medium`, `verification-gap+blind-hunter`) [src/Hexalith.Timesheets.AppHost/Program.cs:259-260] — deferred: exercising `PrepareEventStoreDevelopmentOwnerAsync` without violating Story 6.6's single-line AppHost boundary requires Story 3.6's isolated Dapr/Aspire runtime lane (tracked in `deferred-work.md`).
+
+#### Rejected
+
+- `low` (`blind-hunter`): `TimesheetsHostRouteCatalogDeclarations` direct static forwarding of `Commands`/`ReceiverMethods` and startup-only recomputation of `Routes`/`Operations` — `ValidateSplitAdapters` and `RequireComplete` already enforce consistency, `ToDictionary()` creates a fresh instance per read (no shared mutation), and caching or reflective forwarding adds complexity for negligible startup-only cost.
+- `low` (`blind-hunter`): `write_consumer` snippet lookup by directory name and appending top-level statements after local functions — valid C# for all current snippets (no type declarations), appended version check touches only already-loaded assemblies, and restructuring adds complexity for an unlikely everyday issue.
+- `low` (`blind-hunter`): Spec frontmatter `status: 'done'` vs `sprint-status.yaml` `review` — rejected per review triage rule (findings whose fix is to edit the spec under review are rejected; sprint status is synced at review completion).
+- `low` (`edge-case-hunter`): `verify_restored_candidates` empty `package_ids` tuple — unreachable from any caller (`main()` always supplies 1-tuples from `load_manifest()` or 2-tuple `COMPOSED_PACKAGES`), so adding a defensive branch adds complexity for an unreachable internal input.
+- `false` (`edge-case-hunter`): `write_consumer` empty or dotless `package_ids` — disproven because `main()` only passes manifest-validated `Hexalith.Timesheets.*` IDs and `COMPOSED_PACKAGES`, and a dotless ID already fails loudly with `IndexError`.
 
 ## Implementation Notes
 
