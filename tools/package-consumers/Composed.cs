@@ -20,6 +20,22 @@ using Hexalith.Timesheets.Server.Runtime;
 using Hexalith.Timesheets.Server.TimeEntries.Commands;
 
 Assembly[] owners = [typeof(TimesheetsRouteCatalogDeclarations).Assembly, typeof(TimesheetsProjectionRouteCatalogDeclarations).Assembly];
+if (owners[0].GetCustomAttributes<RouteCatalogDeclarationSourceAttribute>().SingleOrDefault()?.SourceType
+        != typeof(TimesheetsRouteCatalogDeclarations)
+    || owners[1].GetCustomAttributes<RouteCatalogDeclarationSourceAttribute>().SingleOrDefault()?.SourceType
+        != typeof(TimesheetsProjectionRouteCatalogDeclarations)
+    || owners[0].GetCustomAttributes<RouteCatalogAdapterSourceAttribute>().SingleOrDefault()?.SourceType
+        != typeof(TimesheetsRouteCatalogAdapters)
+    || owners[1].GetCustomAttributes<RouteCatalogAdapterSourceAttribute>().Any())
+{
+    throw new InvalidOperationException("The composed owners must declare exact independent declaration and adapter attributes.");
+}
+
+if (TimesheetsProjectionRouteCatalogDeclarations.Commands.Count != 0)
+{
+    throw new InvalidOperationException("Projections must keep Commands empty even when Server is installed.");
+}
+
 var routes = CompiledRouteCatalogDeclarations.Read(owners);
 var operations = CompiledRouteCatalogDeclarations.ReadOperations(owners);
 var methods = owners.SelectMany(owner => owner.GetCustomAttributes<RouteCatalogDeclarationSourceAttribute>())
@@ -48,6 +64,7 @@ var projections = new Dictionary<string, Type>(StringComparer.Ordinal)
     ["tenant-activity-type-catalog"] = typeof(TenantActivityTypeCatalogProjectionHandler),
     ["time-entry-evidence"] = typeof(TimeEntryEvidenceProjectionHandler)
 };
+var adapters = TimesheetsRouteCatalogAdapters.Create();
 var commandTypes = TimesheetsRouteCatalogDeclarations.PayloadTypes.Select(type => type.FullName!);
 var projectionTypes = owners[1].GetTypes().Where(type =>
     type.IsClass && !type.IsAbstract && typeof(IAsyncDomainProjectionHandler).IsAssignableFrom(type)).Select(type => type.FullName!);
@@ -55,6 +72,9 @@ var queryTypes = owners[0].GetTypes().Where(type =>
     type.IsClass && !type.IsAbstract && typeof(IDomainQueryHandler).IsAssignableFrom(type));
 int expectedCount = commands.Count + projections.Count + 1;
 if (routes.Count != expectedCount || operations.Count != expectedCount || methods.Count != expectedCount
+    || !Matches(TimesheetsRouteCatalogDeclarations.Commands.Select(command => command.Route.RouteId), commands.Keys.Select(slug => "timesheets-" + slug))
+    || !Matches(adapters.Select(adapter => JsonSerializer.Serialize(adapter.Declaration)),
+        TimesheetsRouteCatalogDeclarations.Commands.Select(command => JsonSerializer.Serialize(command)))
     || !Matches(commands.Values.Select(type => type.FullName!), commandTypes)
     || !Matches(projections.Values.Select(type => type.FullName!), projectionTypes)
     || queryTypes.SingleOrDefault() != typeof(ApprovedTimeLedgerQueryHandler))
@@ -79,7 +99,7 @@ void VerifyBinding(string slug, Type handler, string kind, string? message, stri
 {
     string routeId = "timesheets-" + slug;
     var route = routes.Single(candidate => candidate.RouteId == routeId);
-    if (route.Kind != kind || route.Execution?.HandlerType != handler.FullName
+    if (route.Domain != "timesheets" || route.Kind != kind || route.Execution?.HandlerType != handler.FullName
         || route.MessageType != message || route.ProjectionType != projection || methods[routeId] != method)
     {
         throw new InvalidOperationException($"The composed catalog binds {routeId} to the wrong receiver.");

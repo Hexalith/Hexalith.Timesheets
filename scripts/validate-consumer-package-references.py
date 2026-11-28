@@ -21,6 +21,18 @@ SURFACES = {
     "Testing": "Hexalith.Timesheets.Testing.TimesheetsTestIds",
 }
 COMPOSED_PACKAGES = ("Hexalith.Timesheets.Server", "Hexalith.Timesheets.Projections")
+ALLOWED_CANDIDATE_DEPENDENCIES = {
+    "Hexalith.Timesheets.Contracts": frozenset({"Hexalith.Timesheets.Contracts"}),
+    "Hexalith.Timesheets.Client": frozenset({"Hexalith.Timesheets.Client", "Hexalith.Timesheets.Contracts"}),
+    "Hexalith.Timesheets.ReadModels": frozenset({"Hexalith.Timesheets.ReadModels", "Hexalith.Timesheets.Contracts"}),
+    "Hexalith.Timesheets.Server": frozenset(
+        {"Hexalith.Timesheets.Server", "Hexalith.Timesheets.ReadModels", "Hexalith.Timesheets.Contracts"}
+    ),
+    "Hexalith.Timesheets.Projections": frozenset(
+        {"Hexalith.Timesheets.Projections", "Hexalith.Timesheets.ReadModels", "Hexalith.Timesheets.Contracts"}
+    ),
+    "Hexalith.Timesheets.Testing": frozenset({"Hexalith.Timesheets.Testing", "Hexalith.Timesheets.Contracts"}),
+}
 HOST_ONLY_CONTRACTS = {
     "hexalith.parties.contracts",
     "hexalith.projects.contracts",
@@ -38,20 +50,37 @@ def verify_restored_candidates(
     leaked_contracts = restored_ids & HOST_ONLY_CONTRACTS
     if leaked_contracts:
         raise ValueError(f"Host-only sibling contracts leaked into NuGet consumer: {', '.join(sorted(leaked_contracts))}")
-    for package_id in package_ids:
-        if package_id + "/" + version not in libraries:
-            raise ValueError(f"Wrong restored candidate version: {package_id}")
-    if (package_ids == ("Hexalith.Timesheets.Projections",)
-            and "hexalith.timesheets.server" in restored_ids):
-        raise ValueError("Timesheets Server leaked into the isolated Projections restore")
-    candidates = {name.casefold() for name in EXPECTED_IDS}
-    for identity, library in libraries.items():
+    restored_versions: dict[str, set[str]] = {}
+    for identity in libraries:
         restored_id, restored_version = identity.split("/", 1)
-        if restored_id.casefold() not in candidates:
+        restored_versions.setdefault(restored_id.casefold(), set()).add(restored_version)
+    for package_id in package_ids:
+        if restored_versions.get(package_id.casefold()) != {version}:
+            raise ValueError(f"Wrong restored candidate version: {package_id}")
+    canonical_candidates = {name.casefold(): name for name in EXPECTED_IDS}
+    restored_candidates: list[tuple[str, str, str]] = []
+    for identity in libraries:
+        restored_id, restored_version = identity.split("/", 1)
+        canonical_id = canonical_candidates.get(restored_id.casefold())
+        if canonical_id is None:
             continue
         if restored_version != version:
             raise ValueError(f"Wrong restored candidate version: {identity}")
-        canonical_id = next(name for name in EXPECTED_IDS if name.casefold() == restored_id.casefold())
+        restored_candidates.append((identity, restored_id, canonical_id))
+    allowed_candidates = {
+        allowed.casefold()
+        for package_id in package_ids
+        for allowed in ALLOWED_CANDIDATE_DEPENDENCIES[package_id]
+    }
+    leaked_candidates = sorted(
+        canonical_id for _, restored_id, canonical_id in restored_candidates
+        if restored_id.casefold() not in allowed_candidates
+    )
+    if leaked_candidates:
+        raise ValueError(
+            f"Unexpected candidate package leaked into {', '.join(package_ids)} restore: {', '.join(leaked_candidates)}"
+        )
+    for identity, restored_id, canonical_id in restored_candidates:
         local_archive = directory / f"{canonical_id}.{version}.nupkg"
         restored_directory = cache / restored_id.lower() / version.lower()
         restored_archive = restored_directory / f"{restored_id.lower()}.{version.lower()}.nupkg"

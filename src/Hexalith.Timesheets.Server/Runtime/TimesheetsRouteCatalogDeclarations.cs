@@ -17,7 +17,7 @@ using Hexalith.Timesheets.Server.TimeEntries.Commands;
 
 namespace Hexalith.Timesheets.Server.Runtime;
 
-/// <summary>Exact internal Timesheets command inventory and owner intent policies.</summary>
+/// <summary>Exact internal Timesheets command and query inventory and owner intent policies.</summary>
 public static class TimesheetsRouteCatalogDeclarations
 {
     /// <summary>Gets the payloads accepted by the keyed domain processor.</summary>

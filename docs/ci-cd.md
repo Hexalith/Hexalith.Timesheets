@@ -152,27 +152,53 @@ use PackageReference without additional framework references.
 
 ### Route discovery migration for Timesheets 3.0.0
 
-This breaking change to the v2.x combined declaration source requires the
-Timesheets 3.0.0 release. Use a Conventional Commit with a `BREAKING CHANGE`
-footer so Semantic Release selects the major version. Server and Projections each carry their own
-`RouteCatalogDeclarationSourceAttribute`. On
-`TimesheetsProjectionRouteCatalogDeclarations`, `Routes`, `Operations`, and
-`ReceiverMethods` cover the named projections. `Commands` returns an empty list.
-Command and query routes, their schemas and receiver methods, and command policies
-are available from `TimesheetsRouteCatalogDeclarations` in Server.
+Starting in Timesheets 3.0.0, `Hexalith.Timesheets.Server` and
+`Hexalith.Timesheets.Projections` each declare their own
+`RouteCatalogDeclarationSourceAttribute` instead of `Projections` loading
+`Server` reflectively.
+
+> **Silent behavior change on `TimesheetsProjectionRouteCatalogDeclarations`:**
+> `TimesheetsProjectionRouteCatalogDeclarations.Commands` now returns an empty
+> list (`[]`) with **no `[Obsolete]` compiler warning** (kept un-obsoleted to
+> preserve EventStore Aspire's reflection contract under warnings-as-errors),
+> and `Routes`, `Operations`, and `ReceiverMethods` on that type cover only the
+> named projections. Consumers upgrading from v2.x will not get a compile-time
+> error if they continue reading command policies, command/query routes, or
+> command/query receiver methods from `Projections`.
 
 Upgrade `Hexalith.Timesheets.Server` and `Hexalith.Timesheets.Projections`
-together to 3.0.0. Use the same release version of both packages for subsequent
-upgrades so complete discovery uses matching inventories.
+together to 3.0.0, and keep both packages on the same release version for
+subsequent upgrades so complete discovery uses matching inventories.
 
-For complete discovery, pass both declaration assemblies to
-`CompiledRouteCatalogDeclarations.Read` and `ReadOperations`. In a composed
-Timesheets HTTP deployment, the `Hexalith.Timesheets.dll` declaration source
-provides the same inventory on its own. Select one discovery approach per
-catalog, since enrolling the composed host and either individual owner causes a
+#### Before (v2.x) vs. after (v3.0.0)
+
+- **Compiled routes and operations:**
+  - *Before:* `CompiledRouteCatalogDeclarations.Read([typeof(TimesheetsProjectionRouteCatalogDeclarations).Assembly])` (and `ReadOperations(...)`) returned the combined inventory.
+  - *After (package consumers):* pass both owner assemblies:
+    `CompiledRouteCatalogDeclarations.Read([typeof(TimesheetsRouteCatalogDeclarations).Assembly, typeof(TimesheetsProjectionRouteCatalogDeclarations).Assembly])`
+    (and the same pair for `ReadOperations(...)`).
+  - *After (composed HTTP host):* pass `[typeof(TimesheetsHostRouteCatalogDeclarations).Assembly]`
+    (`Hexalith.Timesheets.dll`) on its own for single-assembly discovery of the
+    same combined inventory.
+- **Command intent policies (`Commands`):**
+  - *Before:* `TimesheetsProjectionRouteCatalogDeclarations.Commands`
+  - *After:* `TimesheetsRouteCatalogDeclarations.Commands` (from `Hexalith.Timesheets.Server`)
+    or `TimesheetsHostRouteCatalogDeclarations.Commands` (in the composed HTTP host).
+- **Receiver methods (`ReceiverMethods`):**
+  - *Before:* `TimesheetsProjectionRouteCatalogDeclarations.ReceiverMethods`
+  - *After:* combine `TimesheetsRouteCatalogDeclarations.ReceiverMethods` and
+    `TimesheetsProjectionRouteCatalogDeclarations.ReceiverMethods`, or read
+    `TimesheetsHostRouteCatalogDeclarations.ReceiverMethods` in the composed HTTP host.
+
+Select one discovery approach per catalog: enrolling the composed host
+(`Hexalith.Timesheets.dll`) alongside either individual owner causes a
 duplicate declaration failure. The Aspire split-owner path uses
 `Hexalith.Timesheets.dll` for declarations and
 `Hexalith.Timesheets.Server.dll` for command adapters.
+
+*Maintainer release note:* This breaking change requires a Conventional Commit
+with a `BREAKING CHANGE` footer so Semantic Release publishes the 3.0.0 major
+version.
 
 ## Manual protected release
 

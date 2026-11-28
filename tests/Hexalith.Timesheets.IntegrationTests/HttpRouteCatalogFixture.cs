@@ -43,7 +43,7 @@ internal sealed class HttpRouteCatalogFixture
         services.AddEventStoreRouteCatalogObservation((provider, _) =>
         {
             using IServiceScope scope = provider.CreateScope();
-            return Task.FromResult(Observe(scope.ServiceProvider));
+            return Task.FromResult(Observe(scope.ServiceProvider, applyTransform: false));
         });
     }
 
@@ -57,7 +57,7 @@ internal sealed class HttpRouteCatalogFixture
             {
                 using IServiceScope scope = services.CreateScope();
                 IServiceProvider provider = scope.ServiceProvider;
-                RouteCatalogHostObservation observation = Observe(provider);
+                RouteCatalogHostObservation observation = Observe(provider, applyTransform: true);
                 RouteCatalogHostIdentity identity = ObservedRouteCatalogHost.Identity(observation);
                 RouteCatalogHostObservation? gateway = _hasGateway ? ObserveGateway(provider, observation) : null;
                 RouteCatalogHostIdentity[] hosts = gateway is null ? [identity] : [identity, ObservedRouteCatalogHost.Identity(gateway)];
@@ -97,7 +97,7 @@ internal sealed class HttpRouteCatalogFixture
         }
     }
 
-    private RouteCatalogHostObservation Observe(IServiceProvider services)
+    private RouteCatalogHostObservation Observe(IServiceProvider services, bool applyTransform)
     {
         DomainProjectionIdentityOptions identity = services.GetRequiredService<IOptions<DomainProjectionIdentityOptions>>().Value;
         var owners = new[] { typeof(TimesheetsHostRouteCatalogDeclarations).Assembly };
@@ -162,7 +162,7 @@ internal sealed class HttpRouteCatalogFixture
             admissions, RouteCatalogDomainObservation.Capabilities(services),
             RouteCatalogDomainObservation.Auxiliary(services, endpoints),
             coordinates, Operations: operations);
-        return ObservationTransform?.Invoke(observed) ?? observed;
+        return applyTransform && ObservationTransform is not null ? ObservationTransform(observed) : observed;
     }
 
     private static RouteCatalogHostObservation ObserveGateway(IServiceProvider services, RouteCatalogHostObservation local)

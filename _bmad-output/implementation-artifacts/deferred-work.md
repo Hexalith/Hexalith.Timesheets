@@ -1832,3 +1832,46 @@ Local Aspire 13.6.4 qualification update, 2026-10-28: the new independent checko
 ## Deferred from: code review of spec-6-6-support-independent-and-composed-route-discovery (2026-11-28)
 
 - [MEDIUM] AppHost split-owner declaration assembly selection (`"Hexalith.Timesheets.dll"` paired with `"Hexalith.Timesheets.Server.dll"` in `src/Hexalith.Timesheets.AppHost/Program.cs:259-260`) is unverified in normal CI/local test suites — configuration-only guards exit before `PrepareEventStoreDevelopmentOwnerAsync`, so a regression back to `"Hexalith.Timesheets.Projections.dll"` passes normal CI and fails only at AppHost startup (`ValidateSplitAdapters`); deferred to Story 3.6's isolated Dapr/Aspire runtime lane (extends existing Story 6.6 deferral without violating the single-line AppHost boundary).
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-6-support-independent-and-composed-route-discovery.md`
+  summary: Fix `ApprovedTimeLedgerQueryHandler` rejecting gateway-populated `QueryEnvelope.EntityId` equal to `AggregateId` (Story 6.7 `5e2cf95`).
+  evidence: Verified at `src/Hexalith.Timesheets.Server/ApprovedTimeLedger/ApprovedTimeLedgerQueryHandler.cs:29` and `references/Hexalith.EventStore/src/Hexalith.EventStore/Controllers/QueriesController.cs:328-332`; the gateway defaults omitted `EntityId` to `AggregateId` while the handler rejects any non-null `EntityId` with `Forbidden`.
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-6-support-independent-and-composed-route-discovery.md`
+  summary: Harden `ApprovedTimeLedgerQueryHandler` against duplicate JSON properties, non-null `QueryEnvelope.Paging.Offset`, and conflicting payload vs. envelope paging fields (Story 6.7 `5e2cf95`).
+  evidence: Verified at `src/Hexalith.Timesheets.Server/ApprovedTimeLedger/ApprovedTimeLedgerQueryHandler.cs:38,46-49`; payload deserializes with `JsonSerializerOptions.Web`, ignores `paging.Offset`, and silently overwrites conflicting `PageSize`/`Cursor`.
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-6-support-independent-and-composed-route-discovery.md`
+  summary: Require explicit `isRestricted`/`isErased` JSON fields and `ProjectionBacked`/`Current` metadata in `ProjectWorkflowSiblingQueries.ReadPartyAsync` (Story 6.7 `5e2cf95`).
+  evidence: Verified at `src/Hexalith.Timesheets/Runtime/ProjectWorkflow/ProjectWorkflowSiblingQueries.cs:55-62,94-106`; omitted booleans default to `false` and `Metadata == null` or `ProjectionLifecycleState.Unknown` are admitted.
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-6-support-independent-and-composed-route-discovery.md`
+  summary: Scope `ProjectWorkflowEvidencePolicy` to the configured workflow tenant and context instead of applying its `EvidencePolicy` host-wide (Story 6.7 `5e2cf95`).
+  evidence: Verified at `src/Hexalith.Timesheets/Runtime/ProjectWorkflow/ProjectWorkflowEvidencePolicy.cs:15-18`; non-Project-workflow and non-`ProjectionRead` requests delegate directly to `new TimesheetsEvidencePolicyEvaluator(options.EvidencePolicy)` without verifying `options.IsConfigured` or `options.TenantId`.
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-6-support-independent-and-composed-route-discovery.md`
+  summary: Guard default `ServiceDate`, undefined `BillableState`, and non-Employee correction `ContributorCategory` in `ProjectTimeEntryEventStoreReceiver` before committing (Story 6.7 `5e2cf95`).
+  evidence: Verified at `src/Hexalith.Timesheets.Server/TimeEntries/ProjectTimeEntryEventStoreReceiver.cs:94-100`; invalid values can commit owner events that `TimeEntryEvidenceProjectionHandler.ValidateEvidence` rejects and parks in the shared ledger.
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-6-support-independent-and-composed-route-discovery.md`
+  summary: Allow `ProjectTimeEntryEventStoreReceiver` to approve already-submitted Time Entries whose Activity Type is no longer active/available for new capture (Story 6.7 `5e2cf95`).
+  evidence: Verified at `src/Hexalith.Timesheets.Server/TimeEntries/ProjectTimeEntryEventStoreReceiver.cs:111-117`; active/capture catalog checks run unconditionally for `ApproveTimeEntry` as well as capture/submission/correction.
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-6-support-independent-and-composed-route-discovery.md`
+  summary: Parse JSON bodies inside `ProjectWorkflowEndpoints` handlers after `CreateContext` and `Cache-Control: no-store` with `AllowDuplicateProperties = false` and value-object error handling (Story 6.7 `5e2cf95`).
+  evidence: Verified at `src/Hexalith.Timesheets/Endpoints/ProjectWorkflowEndpoints.cs:22-34`; minimal-API parameter binding parses bodies before identity checks or `no-store`, accepts duplicate properties, and can return HTTP 500 on blank value-object constructor `ArgumentException`.
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-6-support-independent-and-composed-route-discovery.md`
+  summary: Clone `snapshot.Owners` before updating in `ApprovedTimeLedgerProjectionHandler.FoldCatchUpAsync` and handle `ProjectionSuffixReplayRequiredException` explicitly (Story 6.7 `5e2cf95`).
+  evidence: Verified at `src/Hexalith.Timesheets.Projections/ApprovedTimeLedger/ApprovedTimeLedgerProjectionHandler.cs:109-118`; line 112 mutates `selected.Value.Owners` in place and `IsInvalidEvidence` does not catch `ProjectionSuffixReplayRequiredException`.
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-6-support-independent-and-composed-route-discovery.md`
+  summary: Handle unrecognized sequence-1 events preceding a sequence-2 `TimeEntryRecorded` for an absent owner in `ApprovedTimeLedgerProjectionHandler.FoldCatchUpAsync` (Story 6.7 `5e2cf95`).
+  evidence: Verified at `src/Hexalith.Timesheets.Projections/ApprovedTimeLedger/ApprovedTimeLedgerProjectionHandler.cs:95-106`; calling `_evidence.Fold` on a single sequence-2 event when `owner is null` rejects the non-1 prefix and parks the delivery.
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-6-support-independent-and-composed-route-discovery.md`
+  summary: Fix superseded Project row handling and `CanUseForExport` certification on unscoped reads in `ProjectionBackedApprovedTimeLedgerReader`, and add direct unit tests for unapproved/Work filtering and cross-tenant lineage checks (Story 6.7 `5e2cf95`).
+  evidence: Verified at `src/Hexalith.Timesheets.Server/ApprovedTimeLedger/ProjectionBackedApprovedTimeLedgerReader.cs:49,81-100,122`; non-Project entries are skipped before checking `SupersededFromApprovedCorrection`, `CanUseForExport = true` is set even when non-Project entries are omitted, and no unit tests cover lines 49 or 81-100.
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-6-support-independent-and-composed-route-discovery.md`
+  summary: Verify `CorrelationId` on acknowledgement and status, enable transient retry handling, and add unit tests for `ProjectTimeEntryWorkflowSubmission` (Story 6.7 `5e2cf95`).
+  evidence: Verified at `src/Hexalith.Timesheets.Server/TimeEntries/ProjectTimeEntryWorkflowSubmission.cs:63-77`; `SubmitAndReadStatusAsync` runs with default `enforceRecordingStatus = false` and status checks omit `status.CorrelationId == messageId`.
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-6-support-independent-and-composed-route-discovery.md`
+  summary: Harden `GatewayProjectWorkflowReferences` against `TenantReader` non-read/`Unknown` operations and add tests for `TenantReader`, restricted/erased/inactive/stale Party, contributor-scoped ledger reads, cross-contributor refusal, and `OriginalActorId != UserId` refusal (Story 6.7 `5e2cf95`).
+  evidence: Verified at `src/Hexalith.Timesheets/Runtime/ProjectWorkflow/GatewayProjectWorkflowReferences.cs:31-36,54-55`, `ProjectWorkflowLedgerReader.cs:61-63`, `ProjectWorkflowEvidencePolicy.cs:20-25`, and `tests/Hexalith.Timesheets.IntegrationTests/ProjectWorkflowHostTests.cs`.
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-6-support-independent-and-composed-route-discovery.md`
+  summary: Add test coverage for `CommitProjectTimeEntry*` `CreateIntent` adapters, `StoredTimeEntryApproved`/`StoredTimeEntryApprovedCorrected` deserialization/unwrapping/replay, and null-wrapper guards in `TimeEntryState.Apply` (Story 6.7 `5e2cf95`).
+  evidence: Verified across `TimesheetsRouteCatalogDeclarations.cs:74-75`, `TimeEntryConfirmationSubmissionService.cs:593-596,626-627`, `EventStoreMagicLinkConfirmationCapabilityStateLoader.cs:823-826,863-864`, `TimeEntryStoredEventNormalizer.cs:24-25`, and `TimeEntryState.cs:169-172`.
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-6-support-independent-and-composed-route-discovery.md`
+  summary: Prevent `tryRecoverCommit` from reporting committed when `SubmitWorkloadCommandAsync` returns `ResultPayloadOmissionReason.PublishFailed` with absent status (Story 6.5 `2204928`/`5af6ab2`).
+  evidence: Verified at `src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkDurableSubmissionService.cs:700-706` and `SubmitCommandResponse.cs:19`; `canRecover` checks only `accepted.CorrelationId == messageId` without excluding `ResultPayloadOmissionReason.PublishFailed`.

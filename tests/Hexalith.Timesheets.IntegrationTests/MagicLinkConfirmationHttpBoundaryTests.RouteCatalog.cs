@@ -53,11 +53,14 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
             },
             "missing-server-owner" => observation with
             {
-                Declarations = observation.Declarations.Where(route => route.Kind != "command").ToArray(),
+                Declarations = observation.Declarations.Where(route => route.Kind == "projection").ToArray(),
                 Operations = observation.Operations!.Where(operation => observation.Declarations
-                    .Any(route => route.Kind != "command" && route.RouteId == operation.RouteId)).ToArray()
+                    .Any(route => route.Kind == "projection" && route.RouteId == operation.RouteId)).ToArray(),
+                Targets = observation.Targets.Where(target => observation.Declarations
+                    .Any(route => route.Kind == "projection" && route.RouteId == target.RouteId)).ToArray(),
+                AdmissionPolicies = []
             },
-            _ => observation with
+            "wrong-schema" => observation with
             {
                 Operations = observation.Operations!.Select(operation =>
                 {
@@ -66,11 +69,19 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
                     { RequestSchema = JsonSerializer.SerializeToElement(new { type = "string" }) };
                     return changed with { Digest = RouteCatalogCodec.ComputeOperationContractDigest(changed) };
                 }).ToArray()
-            }
+            },
+            _ => throw new ArgumentOutOfRangeException(nameof(scenario), scenario, "Unknown catalog activation scenario.")
         };
         using var request = new HttpRequestMessage(HttpMethod.Post, "/project/v2");
 
-        await Should.ThrowAsync<RouteCatalogValidationException>(() => factory.AddCatalogHeadersAsync(request));
+        if (scenario == "missing-server-owner")
+        {
+            await Should.ThrowAsync<RouteCatalogUnavailableException>(() => factory.AddCatalogHeadersAsync(request));
+        }
+        else
+        {
+            await Should.ThrowAsync<RouteCatalogValidationException>(() => factory.AddCatalogHeadersAsync(request));
+        }
 
         store.SnapshotRawEntries(MagicLinkTokenHashCapabilityIndexProjection.StateStoreName).ShouldBeEmpty();
         factory.Gateway.SubmissionCount.ShouldBe(0);
@@ -153,6 +164,13 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
             observation.Targets.Select(target => (target.RouteId, target.Method, target.DeclarationDigest))
                 .ShouldBe(expectedRoutes.Select(route =>
                     (route.RouteId, expectedMethods[route.RouteId], RouteCatalogCodec.ComputeDeclarationDigest(route))), ignoreOrder: true);
+            // Domain-service bootstrap emits empty AdmissionPolicies; gateway owns bound policies while the host registers matching adapters.
+            observation.AdmissionPolicies.ShouldNotBeNull().ShouldBeEmpty();
+            IIdempotencyIntentAdapter[] installedAdapters = configured.Services.GetServices<IIdempotencyIntentAdapter>().ToArray();
+            IDeclaredIdempotencyIntentAdapter[] declaredAdapters = installedAdapters.OfType<IDeclaredIdempotencyIntentAdapter>().ToArray();
+            declaredAdapters.Length.ShouldBe(installedAdapters.Length);
+            declaredAdapters.Select(adapter => JsonSerializer.Serialize(adapter.Declaration))
+                .ShouldBe(TimesheetsHostRouteCatalogDeclarations.Commands.Select(command => JsonSerializer.Serialize(command)), ignoreOrder: true);
         }
         finally
         {
@@ -212,8 +230,15 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
 
         Should.Throw<RouteCatalogUnavailableException>(() => CompiledRouteCatalogDeclarations.Read([.. owners, hostAssembly]));
         Should.Throw<RouteCatalogUnavailableException>(() => CompiledRouteCatalogDeclarations.ReadOperations([.. owners, hostAssembly]));
+        foreach (Assembly owner in owners)
+        {
+            Should.Throw<RouteCatalogUnavailableException>(() => CompiledRouteCatalogDeclarations.Read([owner, hostAssembly]));
+            Should.Throw<RouteCatalogUnavailableException>(() => CompiledRouteCatalogDeclarations.ReadOperations([owner, hostAssembly]));
+        }
         Should.Throw<RouteCatalogUnavailableException>(() => DevelopmentDomainRouteCatalog.Targets(
             services, endpoints.Endpoints, CompiledRouteCatalogDeclarations.Read([owners[0]])));
+        Should.Throw<RouteCatalogUnavailableException>(() => DevelopmentDomainRouteCatalog.Targets(
+            services, endpoints.Endpoints, CompiledRouteCatalogDeclarations.Read([owners[1]])));
         Should.Throw<RouteCatalogUnavailableException>(() => DevelopmentDomainRouteCatalog.Targets(
             services, endpoints.Endpoints, declarations.Where(route => route.RouteId != "timesheets-commit-time-entry-record").ToArray()));
         RouteContractDeclaration projection = declarations.Single(route =>

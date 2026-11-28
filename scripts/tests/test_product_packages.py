@@ -237,6 +237,27 @@ class ConsumerRestoreTests(unittest.TestCase):
         self.assertEqual({(version.attrib["Include"], version.attrib["Version"]) for version in versions},
                          {(package_id, "[1.2.3]") for package_id in expected})
         self.assertFalse(ET.parse(project / "Consumer.csproj").findall("./ItemGroup/ProjectReference"))
+        program = (project / "Program.cs").read_text(encoding="utf-8")
+        snippet = (common.ROOT / "tools/package-consumers/Composed.cs").read_text(encoding="utf-8")
+        self.assertTrue(program.startswith(snippet))
+        for package_id in consumer.COMPOSED_PACKAGES:
+            surface = consumer.SURFACES[package_id.rsplit(".", 1)[1]]
+            self.assertIn(f"typeof({surface}).Assembly", program)
+            self.assertIn(f'!= "1.2.3"', program)
+            self.assertIn(f"{package_id} 1.2.3: consumer surface and assembly version verified (Composed)", program)
+
+    def test_isolated_consumers_generate_expected_program_contents(self):
+        for package_id in sorted(common.EXPECTED_IDS):
+            area = package_id.rsplit(".", 1)[1]
+            with self.subTest(package_id=package_id):
+                project = self.root / area
+                consumer.write_consumer(project, (package_id,), "1.2.3")
+                program = (project / "Program.cs").read_text(encoding="utf-8")
+                snippet = (common.ROOT / f"tools/package-consumers/{area}.cs").read_text(encoding="utf-8")
+                self.assertTrue(program.startswith(snippet))
+                self.assertIn(f"typeof({consumer.SURFACES[area]}).Assembly", program)
+                self.assertIn(f'!= "1.2.3"', program)
+                self.assertIn(f"{package_id} 1.2.3: consumer surface and assembly version verified ({area})", program)
 
     def test_composed_restore_refuses_either_missing_candidate(self):
         for missing in consumer.COMPOSED_PACKAGES:
@@ -245,13 +266,36 @@ class ConsumerRestoreTests(unittest.TestCase):
                 assets = {"libraries": {installed + "/1.2.3": {"type": "package"}}}
                 consumer.verify_restored_candidates(assets, self.cache, self.feed, "1.2.3", consumer.COMPOSED_PACKAGES)
 
-    def test_isolated_projections_restore_refuses_server(self):
-        assets = {"libraries": {package_id + "/1.2.3": {"type": "package"} for package_id in consumer.COMPOSED_PACKAGES}}
-        with self.assertRaisesRegex(ValueError, "Server leaked into the isolated Projections restore"):
-            consumer.verify_restored_candidates(assets, self.cache, self.feed, "1.2.3", ("Hexalith.Timesheets.Projections",))
+    def test_isolated_and_composed_restores_refuse_unexpected_candidate_packages(self):
+        cases = [
+            (("Hexalith.Timesheets.Projections",), "Hexalith.Timesheets.Server"),
+            (("Hexalith.Timesheets.Server",), "Hexalith.Timesheets.Projections"),
+            (("Hexalith.Timesheets.Contracts",), "Hexalith.Timesheets.Server"),
+            (("Hexalith.Timesheets.Contracts",), "Hexalith.Timesheets.Projections"),
+            (("Hexalith.Timesheets.Client",), "Hexalith.Timesheets.Server"),
+            (("Hexalith.Timesheets.Client",), "Hexalith.Timesheets.Projections"),
+            (("Hexalith.Timesheets.ReadModels",), "Hexalith.Timesheets.Server"),
+            (("Hexalith.Timesheets.ReadModels",), "Hexalith.Timesheets.Projections"),
+            (("Hexalith.Timesheets.Testing",), "Hexalith.Timesheets.Server"),
+            (("Hexalith.Timesheets.Testing",), "Hexalith.Timesheets.Projections"),
+            (consumer.COMPOSED_PACKAGES, "Hexalith.Timesheets.Client"),
+            (consumer.COMPOSED_PACKAGES, "Hexalith.Timesheets.Testing"),
+        ]
+        for requested, leaked in cases:
+            with self.subTest(requested=requested, leaked=leaked):
+                libraries = {package_id + "/1.2.3": {"type": "package"} for package_id in (*requested, leaked)}
+                with self.assertRaisesRegex(ValueError, f"Unexpected candidate package leaked.*{leaked}"):
+                    consumer.verify_restored_candidates({"libraries": libraries}, self.cache, self.feed, "1.2.3", requested)
 
     def test_exact_restored_candidate_bytes_and_local_source_pass(self):
         self.validate()
+
+    def test_mixed_case_restored_package_id_passes_and_enforces_exact_version(self):
+        self.assets["libraries"] = {"hexalith.Timesheets.CONTRACTS/1.2.3": {"type": "package"}}
+        self.validate()
+        self.assets["libraries"] = {"hexalith.Timesheets.CONTRACTS/1.2.2": {"type": "package"}}
+        with self.assertRaisesRegex(ValueError, f"Wrong restored candidate version: {self.package}"):
+            self.validate()
 
     def test_packed_consumer_refuses_host_only_sibling_contracts(self):
         for sibling in ("Projects", "Parties", "Tenants"):

@@ -21,13 +21,13 @@ public static class TimesheetsHostRouteCatalogDeclarations
     /// <summary>Gets the command intent policies for the installed Timesheets commands.</summary>
     public static IReadOnlyList<CommandIntentDeclaration> Commands => TimesheetsRouteCatalogDeclarations.Commands;
 
-    /// <summary>Gets the distinct compiled command and named projection routes.</summary>
+    /// <summary>Gets the distinct compiled command, query, and named projection routes.</summary>
     public static IReadOnlyList<RouteContractDeclaration> Routes =>
-        RequireComplete(CompiledRouteCatalogDeclarations.Read(_owners));
+        RequireComplete(CompiledRouteCatalogDeclarations.Read(_owners), static route => route.RouteId);
 
     /// <summary>Gets the compiled operation schemas for the composed routes.</summary>
     public static IReadOnlyList<RouteOperationContract> Operations =>
-        RequireComplete(CompiledRouteCatalogDeclarations.ReadOperations(_owners));
+        RequireComplete(CompiledRouteCatalogDeclarations.ReadOperations(_owners), static operation => operation.RouteId);
 
     /// <summary>Gets the receiver method for each composed route.</summary>
     public static IReadOnlyDictionary<string, string> ReceiverMethods
@@ -46,9 +46,18 @@ public static class TimesheetsHostRouteCatalogDeclarations
         }
     }
 
-    private static IReadOnlyList<T> RequireComplete<T>(IReadOnlyList<T> inventory)
+    private static IReadOnlyList<T> RequireComplete<T>(IReadOnlyList<T> inventory, Func<T, string> getRouteId)
     {
-        if (inventory.Count != TimesheetsRouteCatalogDeclarations.Routes.Count + TimesheetsProjectionRouteCatalogDeclarations.Projections.Count)
+        string[] expected =
+        [
+            .. TimesheetsRouteCatalogDeclarations.Routes
+                .Concat(TimesheetsProjectionRouteCatalogDeclarations.Routes)
+                .Select(static route => route.RouteId)
+                .Order(StringComparer.Ordinal)
+        ];
+        string[] actual = [.. inventory.Select(getRouteId).Order(StringComparer.Ordinal)];
+        if (expected.Distinct(StringComparer.Ordinal).Count() != expected.Length
+            || !actual.SequenceEqual(expected, StringComparer.Ordinal))
         {
             throw new RouteCatalogUnavailableException("The composed Timesheets owner inventory is incomplete.");
         }
