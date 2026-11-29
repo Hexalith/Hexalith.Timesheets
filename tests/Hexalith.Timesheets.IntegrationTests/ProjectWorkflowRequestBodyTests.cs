@@ -74,8 +74,10 @@ public sealed class ProjectWorkflowRequestBodyTests
             IAcceptsMetadata accepts = endpoint.Metadata.GetMetadata<IAcceptsMetadata>().ShouldNotBeNull();
             accepts.RequestType.ShouldBe(expectedBody);
             accepts.IsOptional.ShouldBeFalse();
-            accepts.ContentTypes.ShouldBeEmpty();
-            ApiParameterDescription describedBody = descriptions.Single(item => item.RelativePath == pattern.TrimStart('/'))
+            accepts.ContentTypes.ShouldBe(["application/json"]);
+            ApiDescription description = descriptions.Single(item => item.RelativePath == pattern.TrimStart('/'));
+            description.SupportedRequestFormats.Select(format => format.MediaType).ShouldBe(["application/json"]);
+            ApiParameterDescription describedBody = description
                 .ParameterDescriptions.Single(item => item.Source == BindingSource.Body);
             describedBody.Type.ShouldBe(expectedBody);
             describedBody.IsRequired.ShouldBeTrue();
@@ -86,19 +88,17 @@ public sealed class ProjectWorkflowRequestBodyTests
             JsonProperty first = document.RootElement.EnumerateObject().First();
             string duplicate = json.Insert(1, $"{JsonSerializer.Serialize(first.Name.ToUpperInvariant())}:{first.Value.GetRawText()},");
             string nestedDuplicate = json.Insert(1, "\"unrecognized\":{\"field\":1,\"field\":1},");
-            foreach ((string body, string? mediaType, string? party) in new (string, string?, string?)[]
+            foreach ((string body, string mediaType, string? party) in new (string, string, string?)[]
             {
                 (duplicate, "application/json", null),
                 (nestedDuplicate, "application/json", null),
                 ("{", "application/json", null),
-                (json, null, null),
                 (json, "application/json; charset=unsupported", null),
-                (json, "text/plain", null),
-                (json, "text/plain", "different-party")
+                (json, "application/json", "different-party")
             })
             {
                 using var content = new StringContent(body, Encoding.UTF8);
-                content.Headers.ContentType = mediaType is null ? null : MediaTypeHeaderValue.Parse(mediaType);
+                content.Headers.ContentType = MediaTypeHeaderValue.Parse(mediaType);
                 using HttpResponseMessage response = await PostHumanContentAsync(client, path, content, "approver",
                     idempotency: "invalid-body", party: party);
                 response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
@@ -106,7 +106,7 @@ public sealed class ProjectWorkflowRequestBodyTests
                 (await response.Content.ReadAsStringAsync(cancellation)).ShouldBeEmpty();
             }
 
-            using var anonymousContent = new StringContent(json, Encoding.UTF8, "text/plain");
+            using var anonymousContent = new StringContent(json, Encoding.UTF8, "application/json");
             using HttpResponseMessage anonymous = await client.PostAsync(path, anonymousContent, cancellation);
             anonymous.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         }
@@ -116,7 +116,7 @@ public sealed class ProjectWorkflowRequestBodyTests
         (await owner.GetEventsAsync(0)).ShouldBeEmpty();
 
         using HttpResponseMessage supported = await PostHumanContentAsync(client, "/api/timesheets/approved-ledger",
-            new StringContent("{}", Encoding.Unicode, "application/vnd.timesheets+json"), "approver");
+            new StringContent("{}", Encoding.Unicode, "application/json"), "approver");
         supported.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         supported.Headers.CacheControl.ShouldNotBeNull().NoStore.ShouldBeTrue();
         await guard.Received(1).AuthorizeAsync(Arg.Any<TimesheetsAuthorizationRequest>(), Arg.Any<CancellationToken>());

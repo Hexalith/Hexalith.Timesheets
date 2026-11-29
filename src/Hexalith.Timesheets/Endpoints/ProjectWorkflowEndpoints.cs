@@ -13,7 +13,6 @@ using Hexalith.Timesheets.Server.Runtime;
 using Hexalith.Timesheets.Server.TimeEntries;
 
 using Microsoft.AspNetCore.Http.Json;
-using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.Extensions.Options;
 
 namespace Hexalith.Timesheets.Endpoints;
@@ -26,19 +25,18 @@ internal static class ProjectWorkflowEndpoints
     {
         RouteGroupBuilder group = endpoints.MapGroup("/api/timesheets")
             .RequireAuthorization(TimesheetsAuthenticationDefaults.HumanPolicy);
-        // Keep the required body schema for discovery and let the authenticated handlers enforce media types.
         group.MapPost("/time-entries", (HttpContext http, ITimesheetsTrustedContextAccessor trusted,
             ProjectTimeEntryWorkflowSubmission workflow, IOptions<JsonOptions> json, CancellationToken cancellationToken) =>
             SubmitAsync<RecordTimeEntry>(null, http, trusted, workflow, json, cancellationToken))
-            .WithMetadata(new AcceptsMetadata([], typeof(RecordTimeEntry), isOptional: false));
+            .Accepts<RecordTimeEntry>("application/json");
         group.MapPost("/time-entries/{id}/submit", SubmitAsync<SubmitTimeEntriesForApproval>)
-            .WithMetadata(new AcceptsMetadata([], typeof(SubmitTimeEntriesForApproval), isOptional: false));
+            .Accepts<SubmitTimeEntriesForApproval>("application/json");
         group.MapPost("/time-entries/{id}/approve", SubmitAsync<ApproveTimeEntry>)
-            .WithMetadata(new AcceptsMetadata([], typeof(ApproveTimeEntry), isOptional: false));
+            .Accepts<ApproveTimeEntry>("application/json");
         group.MapPost("/time-entries/{id}/corrections", SubmitAsync<CorrectApprovedTimeEntry>)
-            .WithMetadata(new AcceptsMetadata([], typeof(CorrectApprovedTimeEntry), isOptional: false));
+            .Accepts<CorrectApprovedTimeEntry>("application/json");
         group.MapPost("/approved-ledger", QueryAsync)
-            .WithMetadata(new AcceptsMetadata([], typeof(QueryApprovedTimeLedger), isOptional: false));
+            .Accepts<QueryApprovedTimeLedger>("application/json");
         return endpoints;
     }
 
