@@ -57,14 +57,27 @@ namespace Hexalith.Timesheets.IntegrationTests;
 /// <summary>Exercises the release composition, mapped SDK endpoints and owner event store together.</summary>
 public sealed class ProjectWorkflowHostTests
 {
-    private const string Tenant = "workflow-tenant";
-    private const string Entry = "workflow-entry";
-    private const string Project = "workflow-project";
-    private const string ExistingApprovedEntry = "existing-approved-entry";
-    private const string Activity = "workflow-activity";
+    /// <summary>Gets the enrolled tenant identifier for Project workflow fixtures.</summary>
+    internal const string Tenant = "workflow-tenant";
+
+    /// <summary>Gets the primary Time Entry identifier for Project workflow fixtures.</summary>
+    internal const string Entry = "workflow-entry";
+
+    /// <summary>Gets the enrolled Project identifier for Project workflow fixtures.</summary>
+    internal const string Project = "workflow-project";
+
+    /// <summary>Gets the secondary seeded Time Entry identifier for Project workflow fixtures.</summary>
+    internal const string ExistingApprovedEntry = "existing-approved-entry";
+
+    /// <summary>Gets the seeded Activity Type identifier for Project workflow fixtures.</summary>
+    internal const string Activity = "workflow-activity";
+
     private const string SecretHeader = "workflow-private-transport";
     private static readonly byte[] s_signingKey = Encoding.UTF8.GetBytes(new string('w', 32));
-    private static readonly JsonSerializerOptions s_json = new(JsonSerializerDefaults.Web);
+
+    /// <summary>Gets the web JSON serializer options shared by Project workflow tests.</summary>
+    internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions s_json = Json;
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
     /// <summary>Validates enabled workflow options before accepting host traffic.</summary>
@@ -830,9 +843,11 @@ public sealed class ProjectWorkflowHostTests
         }
     }
 
-    private static async Task AssertSdkCommandRefusedAsync(
+    /// <summary>Asserts that an SDK command dispatch returns a NoOp with zero emitted events.</summary>
+    internal static async Task AssertSdkCommandRefusedAsync(
         WebApplicationFactory<Program> host, HttpClient client, HttpRouteCatalogFixture catalog, object intent,
-        string verifiedActor, string? origin = "timesheets", string owner = Entry, string domain = "timesheets", DomainServiceCurrentState? state = null)
+        string verifiedActor, string? origin = "timesheets", string owner = Entry, string domain = "timesheets",
+        DomainServiceCurrentState? state = null, string envelopeTenant = Tenant)
     {
         var extensions = new Dictionary<string, string> { [EventStoreGatewayVerifiedOrigin.ActorExtensionKey] = verifiedActor };
         if (origin is not null)
@@ -840,7 +855,7 @@ public sealed class ProjectWorkflowHostTests
             extensions[EventStoreGatewayVerifiedOrigin.ExtensionKey] = origin;
         }
 
-        var command = new CommandEnvelope("mismatched-admission", Tenant, domain, owner, intent.GetType().FullName!,
+        var command = new CommandEnvelope("mismatched-admission", envelopeTenant, domain, owner, intent.GetType().FullName!,
             JsonSerializer.SerializeToUtf8Bytes(intent, s_json), "workflow-command-mismatch", null, verifiedActor, extensions);
         if (domain != "timesheets")
         {
@@ -858,7 +873,8 @@ public sealed class ProjectWorkflowHostTests
             .Events.ShouldBeEmpty();
     }
 
-    private static async Task<QueryResult> QuerySdkAsync(
+    /// <summary>Dispatches a signed SDK query envelope to <c>/query</c>.</summary>
+    internal static async Task<QueryResult> QuerySdkAsync(
         WebApplicationFactory<Program> host, HttpClient client, HttpRouteCatalogFixture catalog, QueryEnvelope envelope)
     {
         using HttpResponseMessage response = await PostWorkloadAsync(host, client, catalog, "/query",
@@ -867,13 +883,15 @@ public sealed class ProjectWorkflowHostTests
         return (await response.Content.ReadFromJsonAsync<QueryResult>(Cancellation)).ShouldNotBeNull();
     }
 
-    private static ApprovedTimeLedgerReadModel ReadSuccessfulPage(QueryResult result)
+    /// <summary>Reads a successful approved-ledger page from an SDK <see cref="QueryResult"/>.</summary>
+    internal static ApprovedTimeLedgerReadModel ReadSuccessfulPage(QueryResult result)
     {
         result.Success.ShouldBeTrue(result.ErrorMessage);
         return result.GetPayload().Deserialize<ApprovedTimeLedgerReadModel>(s_json).ShouldNotBeNull();
     }
 
-    private static void AssertLedger(ApprovedTimeLedgerReadModel page)
+    /// <summary>Asserts the expected current and superseded row values and lineage on an approved-ledger page.</summary>
+    internal static void AssertLedger(ApprovedTimeLedgerReadModel page)
     {
         page.Items.Count.ShouldBe(2);
         ApprovedTimeLedgerRowReadModel current = page.Items.Single(row => row.RowState == ApprovedTimeLedgerRowState.Current);
@@ -890,14 +908,17 @@ public sealed class ProjectWorkflowHostTests
         }
     }
 
-    private static RecordTimeEntry Capture(string owner = Entry) => new(new(owner), TimeEntryTargetReference.ForProject(new(Project)),
+    /// <summary>Creates a fixture <see cref="RecordTimeEntry"/> command for the enrolled Project.</summary>
+    internal static RecordTimeEntry Capture(string owner = Entry) => new(new(owner), TimeEntryTargetReference.ForProject(new(Project)),
         new("contributor"), new(Activity), new(2026, 11, 28), 60, BillableState.Billable, ContributorCategory.Employee, null);
 
-    private static CorrectApprovedTimeEntry Correction(RecordTimeEntry capture) =>
+    /// <summary>Creates a fixture <see cref="CorrectApprovedTimeEntry"/> command updating duration to 75 minutes.</summary>
+    internal static CorrectApprovedTimeEntry Correction(RecordTimeEntry capture) =>
         new(capture.TimeEntryId, new("correction"), capture.Target, capture.Contributor, capture.ActivityTypeId,
             capture.ServiceDate, 75, capture.BillableState, capture.ContributorCategory, null, new("Duration correction"));
 
-    private static async Task AssertHumanRefusalAsync(HttpClient client, string path, object payload, string actor,
+    /// <summary>Asserts that a human Project workflow request fails closed with an empty 404.</summary>
+    internal static async Task AssertHumanRefusalAsync(HttpClient client, string path, object payload, string actor,
         string tenant = Tenant, string? requestKey = null, string? party = null)
     {
         using HttpResponseMessage response = await PostHumanAsync(client, path, payload, actor, tenant, requestKey, party);
@@ -905,13 +926,15 @@ public sealed class ProjectWorkflowHostTests
         (await response.Content.ReadAsStringAsync(Cancellation)).ShouldBeEmpty();
     }
 
-    private static async Task SubmitAsync(HttpClient client, string path, object command, string actor)
+    /// <summary>Submits a human Project workflow command and asserts HTTP 204 No Content.</summary>
+    internal static async Task SubmitAsync(HttpClient client, string path, object command, string actor)
     {
         using HttpResponseMessage response = await PostHumanAsync(client, path, command, actor, Tenant, $"workflow-{path}");
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync(Cancellation));
     }
 
-    private static async Task<HttpResponseMessage> PostHumanAsync(HttpClient client, string path, object payload, string actor,
+    /// <summary>Posts a signed human bearer request to the specified Project workflow route.</summary>
+    internal static async Task<HttpResponseMessage> PostHumanAsync(HttpClient client, string path, object payload, string actor,
         string tenant = Tenant, string? idempotency = null, string? party = null)
     {
         var claims = new Dictionary<string, object> { ["sub"] = actor, ["tenant_id"] = tenant };
@@ -937,7 +960,8 @@ public sealed class ProjectWorkflowHostTests
         return await client.SendAsync(request, Cancellation);
     }
 
-    private static async Task<HttpResponseMessage> PostWorkloadAsync<T>(
+    /// <summary>Posts a signed internal workload request to the specified SDK route.</summary>
+    internal static async Task<HttpResponseMessage> PostWorkloadAsync<T>(
         WebApplicationFactory<Program> host, HttpClient client, HttpRouteCatalogFixture catalog, string path, string operation, T payload,
         IReadOnlyDictionary<string, string>? bindings = null)
     {
@@ -950,7 +974,8 @@ public sealed class ProjectWorkflowHostTests
         return await client.SendAsync(request, Cancellation);
     }
 
-    private static WebApplicationFactory<Program> CreateHost(WebApplicationFactory<Program> root,
+    /// <summary>Creates a composed in-process Timesheets HTTP host with the Project workflow enabled.</summary>
+    internal static WebApplicationFactory<Program> CreateHost(WebApplicationFactory<Program> root,
         HttpRouteCatalogFixture catalog, InMemoryReadModelStore store, IEventStoreGatewayClient gateway, string? unavailable,
         bool contributorIsApprover = false, TimesheetsEvidencePolicyOptions? kernelOptions = null, ILoggerProvider? logger = null)
         => root.WithWebHostBuilder(builder =>
@@ -1022,7 +1047,8 @@ public sealed class ProjectWorkflowHostTests
             });
         });
 
-    private static async Task SeedCatalogAsync(WebApplicationFactory<Program> host)
+    /// <summary>Seeds the enrolled tenant's Activity Type catalog with the workflow Activity Type.</summary>
+    internal static async Task SeedCatalogAsync(WebApplicationFactory<Program> host)
     {
         using IServiceScope scope = host.Services.CreateScope();
         var coordinator = scope.ServiceProvider.GetRequiredService<SharedProjectionEpochCoordinator>();
@@ -1113,7 +1139,8 @@ public sealed class ProjectWorkflowHostTests
             JsonSerializer.SerializeToUtf8Bytes(item, item.GetType(), s_json), "json", index + 1, DateTimeOffset.UtcNow,
             "existing-ledger-correlation", $"existing-ledger-event-{index}", "approver", index + 20)).ToArray();
 
-    private static ProjectionEventDto[] DeliveryEvents(IEnumerable<Hexalith.EventStore.Server.Events.EventEnvelope> stored)
+    /// <summary>Maps persisted EventStore actor envelopes into projection delivery events.</summary>
+    internal static ProjectionEventDto[] DeliveryEvents(IEnumerable<Hexalith.EventStore.Server.Events.EventEnvelope> stored)
         => stored.Select(item => new ProjectionEventDto(item.EventTypeName, item.Payload, item.SerializationFormat,
             item.SequenceNumber, item.Timestamp, item.CorrelationId, item.MessageId, item.UserId, item.SequenceNumber + 10)).ToArray();
 
@@ -1125,7 +1152,8 @@ public sealed class ProjectWorkflowHostTests
         (await actor.ProcessCommandAsync(command, Cancellation)).Accepted.ShouldBeTrue();
     }
 
-    private static async Task<DomainServiceCurrentState> ReadOwnerStateAsync(AggregateActor actor)
+    /// <summary>Reads the current owner aggregate history as a <see cref="DomainServiceCurrentState"/>.</summary>
+    internal static async Task<DomainServiceCurrentState> ReadOwnerStateAsync(AggregateActor actor)
     {
         var history = await actor.GetEventsAsync(0);
         return new(null, [.. history.Select(AggregateActor.ToContractEventEnvelope)], 0, history[^1].SequenceNumber);
@@ -1165,12 +1193,16 @@ public sealed class ProjectWorkflowHostTests
         }
     }
 
-    private static AggregateActor ConnectOwner(
+    /// <summary>Connects an owner <see cref="AggregateActor"/> to the composed HTTP host and gateway mock.</summary>
+    internal static AggregateActor ConnectOwner(
         WebApplicationFactory<Program> host, HttpClient client, HttpRouteCatalogFixture catalog, IEventStoreGatewayClient gateway,
         Func<CommandStatusQueryResponse?, CommandStatusQueryResponse?>? observeStatus = null,
-        IReadOnlyList<IEventPayload>? ownerSeed = null, FakeEventPublisher? publisher = null)
+        IReadOnlyList<IEventPayload>? ownerSeed = null, FakeEventPublisher? publisher = null,
+        InMemoryStateManager? actorState = null, InMemoryCommandStatusStore? commandStatuses = null,
+        IDictionary<string, AggregateActor>? actorsByOwner = null)
     {
-        var statuses = new InMemoryCommandStatusStore();
+        InMemoryCommandStatusStore statuses = commandStatuses ?? new InMemoryCommandStatusStore();
+        InMemoryStateManager stateManager = actorState ?? new InMemoryStateManager();
         var invoker = Substitute.For<IDomainServiceInvoker>();
         invoker.InvokeAsync(Arg.Any<CommandEnvelope>(), Arg.Any<object?>(), Arg.Any<CancellationToken>())
             .Returns(async call =>
@@ -1190,7 +1222,12 @@ public sealed class ProjectWorkflowHostTests
             });
 
         AggregateActor actor = MagicLinkConfirmationHttpBoundaryTests.CreateMagicLinkActor(new TimeEntryId(Entry),
-            new InMemoryStateManager(), statuses, invoker, Tenant, publisher);
+            stateManager, statuses, invoker, Tenant, publisher);
+        if (actorsByOwner is not null)
+        {
+            actorsByOwner[Entry] = actor;
+        }
+
         gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
             .Returns(async call =>
             {
@@ -1209,7 +1246,15 @@ public sealed class ProjectWorkflowHostTests
                         [EventStoreGatewayVerifiedOrigin.ExtensionKey] = "timesheets",
                         [EventStoreGatewayVerifiedOrigin.ActorExtensionKey] = person
                     });
-                _ = await actor.ProcessCommandAsync(envelope, call.ArgAt<CancellationToken>(1));
+                AggregateActor targetActor = actor;
+                if (actorsByOwner is not null && !actorsByOwner.TryGetValue(request.AggregateId, out targetActor!))
+                {
+                    targetActor = MagicLinkConfirmationHttpBoundaryTests.CreateMagicLinkActor(
+                        new TimeEntryId(request.AggregateId), new InMemoryStateManager(), statuses, invoker, Tenant, publisher);
+                    actorsByOwner[request.AggregateId] = targetActor;
+                }
+
+                _ = await targetActor.ProcessCommandAsync(envelope, call.ArgAt<CancellationToken>(1));
                 return new SubmitCommandResponse(request.MessageId, MessageId: request.MessageId);
             });
         gateway.GetWorkloadCommandStatusAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())

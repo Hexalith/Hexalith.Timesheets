@@ -143,5 +143,39 @@ The release owner verifies the recorded events and ledger lineage after restart
 and after projection rebuild, and repeats the cross-tenant refusals from a second
 tenant.
 
+## Story 6.8 qualification tooling and local scope
+
+The repository supplies two repeatable qualification artifacts without mutating
+deployed clusters or claiming deployed acceptance:
+
+- **Deployed-target qualification CLI (`scripts/qualify_project_workflow.py`):**
+  Requires explicit HTTPS target URLs, enrolled tenant/Project/Party/Activity
+  Type/approver and second-tenant identifiers, bearer/workload credentials via
+  environment variables (plus optional `--sdk-sign-hook` for per-envelope SDK
+  assertions), and restart and rebuild hooks (or multi-owner HTTP
+  `/project/rebuild/shared/v1` inputs). Executes capture -> submit -> approve ->
+  correction, restarts, rebuilds, follows cursor pagination with supported
+  ledger filters, compares canonicalized row identities, effective values, and
+  approval/correction lineage across pre-restart, post-restart, and post-rebuild
+  human and SDK ledger reads, repeats second-tenant write/read denials at every
+  stage, and emits sanitized JSON and Markdown reports (zero tokens, secrets,
+  PII, comments, or raw payloads). Exits non-zero on missing targets/credentials
+  (`2`) or any mismatch/isolation violation (`1`). Verified against a loopback
+  stub server by `scripts/tests/test_project_workflow_qualification.py` (re-exported
+  by `scripts/test_qualify_project_workflow.py`).
+- **Composed in-process qualification (`tests/Hexalith.Timesheets.IntegrationTests/ProjectWorkflowQualificationTests.cs`):**
+  Verifies capture -> submit -> approve -> correction with populated comment
+  suppression, recreated HTTP host and `AggregateActor` over retained
+  EventStore, command-status, and read-model stores, post-restart same-key
+  idempotent retry, HTTP `/project/rebuild/shared/v1` owner-event ledger rebuild
+  (including mid-rebuild fail-closed refusals, post-rebuild live write/delivery
+  continuity, and parked malformed-fold recovery via HTTP shared rebuild plus
+  `ResolveDeliveryConflictsAsync`), exact row-ID/effective-value/lineage
+  equality across six human and SDK ledger surfaces, repeated second-tenant
+  denials at every stage, and C#-to-Python contract parity against
+  `scripts/qualify_project_workflow.py`. Local in-process execution does not
+  substitute for deployed qualification.
+
 The [launch readiness record](launch-readiness.md) tracks deployed qualification,
-tenant and legal decisions, FR14 evidence in Stories 3.6 and 3.7, and product UAT.
+named owners for unavailable deployed prerequisites, tenant and legal decisions,
+FR14 evidence in Stories 3.6 and 3.7, and product UAT.
