@@ -108,26 +108,44 @@ internal sealed class ProjectWorkflowSiblingTransport(string? unavailable) : Htt
                 return new(HttpStatusCode.BadRequest);
         }
 
-        bool projected = scope.Domain != "projects";
-        ProjectionLifecycleState lifecycle = scope.Domain == "tenants" && unavailable == "tenant-lifecycle-unknown"
-            ? ProjectionLifecycleState.Unknown : ProjectionLifecycleState.Current;
+        QueryResponseProvenance provenance = (scope.Domain, unavailable) switch
+        {
+            ("projects", _) or ("party", "party-provenance-handler-computed") => QueryResponseProvenance.HandlerComputed,
+            _ => QueryResponseProvenance.ProjectionBacked
+        };
+        ProjectionLifecycleState lifecycle = (scope.Domain, unavailable) switch
+        {
+            ("tenants", "tenant-lifecycle-unknown") or ("party", "party-lifecycle-unknown") => ProjectionLifecycleState.Unknown,
+            ("party", "party-lifecycle-stale") => ProjectionLifecycleState.Stale,
+            ("party", "party-lifecycle-degraded") => ProjectionLifecycleState.Degraded,
+            _ => ProjectionLifecycleState.Current
+        };
+        QueryResponseMetadata? metadata = provenance == QueryResponseProvenance.ProjectionBacked
+            ? new QueryResponseMetadata(
+                IsStale: lifecycle == ProjectionLifecycleState.Stale,
+                IsDegraded: lifecycle == ProjectionLifecycleState.Degraded, Paging: paging)
+            {
+                Provenance = provenance,
+                Lifecycle = lifecycle
+            }
+            : new() { Provenance = provenance };
+        if (scope.Domain == "party" && unavailable == "party-metadata-missing")
+        {
+            metadata = null;
+        }
+
         HttpResponseMessage result = Response(new
         {
             correlationId = "workflow-sibling",
             payload,
             success = true,
-            metadata = projected
-                ? new QueryResponseMetadata(IsStale: false, IsDegraded: false, Paging: paging)
-                {
-                    Provenance = QueryResponseProvenance.ProjectionBacked,
-                    Lifecycle = lifecycle
-                }
-                : new QueryResponseMetadata { Provenance = QueryResponseProvenance.HandlerComputed }
+            metadata
         });
-        if (scope.Domain != "projects")
+        if (scope.Domain != "projects" && metadata is not null)
         {
-            result.Headers.Add(QueryResponseProvenancePolicy.HeaderName, QueryResponseProvenancePolicy.Format(QueryResponseProvenance.ProjectionBacked));
-            if (lifecycle != ProjectionLifecycleState.Unknown)
+            result.Headers.Add(QueryResponseProvenancePolicy.HeaderName, QueryResponseProvenancePolicy.Format(provenance));
+            if (provenance == QueryResponseProvenance.ProjectionBacked && lifecycle != ProjectionLifecycleState.Unknown
+                && (scope.Domain, unavailable) != ("party", "party-lifecycle-header-missing"))
             {
                 result.Headers.Add(ProjectionLifecyclePolicy.HeaderName, lifecycle.ToString());
             }

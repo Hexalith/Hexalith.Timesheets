@@ -57,14 +57,22 @@ internal sealed class ProjectWorkflowSiblingQueries(IHttpClientFactory clients, 
         return membership;
     }
 
-    /// <summary>Reads a Party from the exactly scoped tenant envelope.</summary>
+    /// <summary>Reads current projection-backed Party evidence from the exactly scoped tenant envelope.</summary>
     internal async Task<PartyDetail?> ReadPartyAsync(string tenant, string party, CancellationToken cancellationToken)
     {
         EventStoreQueryResult<JsonElement>? result = await ReadAsync<JsonElement>(new(tenant, "party", party,
             "PartyDetail", "party-detail",
             JsonSerializer.SerializeToElement(new GetParty { PartyId = party }, JsonSerializerOptions.Web)),
             "party-query", cancellationToken).ConfigureAwait(false);
-        if (result?.Payload is not { ValueKind: JsonValueKind.Object } payload
+        if (result is not
+            {
+                Metadata:
+                {
+                    Provenance: QueryResponseProvenance.ProjectionBacked,
+                    Lifecycle: ProjectionLifecycleState.Current
+                },
+                Payload: { ValueKind: JsonValueKind.Object } payload
+            }
             || !HasBoolean(payload, "isRestricted") || !HasBoolean(payload, "isErased"))
         {
             return null;
