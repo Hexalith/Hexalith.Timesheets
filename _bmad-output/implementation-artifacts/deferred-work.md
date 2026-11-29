@@ -1931,3 +1931,219 @@ Local Aspire 13.6.4 qualification update, 2026-10-28: the new independent checko
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-9-reduce-repeated-ledger-folds-while-preserving-evidence.md`
   summary: Qualify the supplied-history ledger fold at the reporting owner's representative tenant volume and budgets.
   evidence: The opt-in lane measures the approved 60/240/960-entry comparison. Representative qualification needs the owner's entry count and median elapsed-time and calling-thread allocation limits before it can enforce a performance gate.
+
+## Epic 6 deferred work dispositions (2026-11-29)
+
+These entries assign IDs to the November 28–29 review findings below their Epic 6 parent. Carried findings share the same entry. Status reflects the verified scope of each finding.
+
+### DW-195: Recover workload confirmation after a retained terminal outcome
+
+origin: Story 6.4 code reviews, 2026-11-27 and 2026-11-28
+location: src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryConfirmationSubmissionService.cs
+severity: high
+reason: EventStore retains terminal outcomes for the deterministic command identity, including zero-event decisions made when required authority was temporarily unavailable.
+status: open
+
+disposition: Blocked on a supported attempt transition or equivalent authoritative replay contract. Minting a new identity without resolving the earlier outcome would bypass the existing replay identity.
+
+### DW-196: Preserve publication failure after external recording status loss
+
+origin: Story 6.5 code reviews, 2026-11-28
+location: src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkDurableSubmissionService.cs
+severity: high
+reason: An exact stored batch proves persistence. After status loss its presence does not distinguish published recording from retained PublishFailed.
+status: open
+
+disposition: Blocked on a published EventStore version that repairs authoritative terminal status on exact replay. Hexalith.Builds pins 5.6.0.
+
+### DW-197: Share authoritative Time Entry owner replay
+
+origin: Story 6.4 code reviews, 2026-11-27 and 2026-11-28
+location: src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryConfirmationSubmissionService.cs
+severity: medium
+reason: Confirmation and capability loading duplicated stream validation, event decoding, and owner folding.
+status: done 2026-11-29
+
+resolution: Commit 65d72b2190ada6e91dea6231ef0fb78cc1aca889 shares the replay and preserves each caller's evidence policy and deadline. The focused confirmation and capability loader suites passed 250 cases.
+
+### DW-198: Recover retained v2 external recording comments after status loss
+
+origin: Story 6.5 code review, 2026-11-28
+location: src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryRecordSubmissionService.cs
+severity: medium
+reason: Missing-status recovery currently treats the command as new, which requires a current publication version.
+status: open
+
+disposition: Blocked on authoritative exact-replay terminal status. A validated pre-submit stream read can identify a retained v2 effect. The published 5.6.0 gateway cannot independently establish publication when status is absent, so admitting old evidence here would relax the fresh v3 and known-failure gates.
+
+### DW-199: Verify historical actor identity on Completed external recording receipts
+
+origin: Story 6.5 code reviews, 2026-11-28
+location: src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryRecordSubmissionService.cs
+severity: medium
+reason: The Completed path binds the deterministic command identity and stored lineage. An additional stored UserId requirement needs the supported historical envelope identities.
+status: open
+
+disposition: Blocked on historical workload gateway and actor evidence. The current fixtures do not qualify deployed historical subject values.
+
+### DW-200: Exercise stored approval wrappers and Project command adapter evidence
+
+origin: Story 6.6 and 6.7 code reviews, 2026-11-28 and 2026-11-29
+location: src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryState.cs
+severity: medium
+reason: The review identified missing tests around Project intent adapters and stored approval wrapper decoding, replay and null input.
+status: done 2026-11-29
+
+resolution: Commit 2b87d3f68c6c8e11c7a8d3284559f09bc23c3f11 adds null guards and covers stored approval and correction in both owner-stream consumers. Eighteen focused Server cases and two existing projection cases passed. The carried adapter-only finding was already resolved by eb37be2f13490469b5e72dedaeeab029459192f8. The existing exact intent test passed.
+
+### DW-201: Verify split-owner AppHost admission for the current catalog
+
+origin: Story 6.6 code reviews, 2026-11-28 and 2026-11-29
+location: src/Hexalith.Timesheets.AppHost/Program.cs
+severity: medium
+reason: The disposable split-owner probe predates the 16-route Story 6.7 inventory and the current isolated runtime lane must validate the complete catalog.
+status: open
+
+disposition: Blocked in this workspace. The isolated security smoke command exited 1 during the shared Redis database observation before starting resources.
+
+### DW-202: Stop status polling on definitive gateway submit refusals
+
+origin: Story 6.5 and Story 6.7 code reviews, 2026-11-28 and 2026-11-29
+location: src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkDurableSubmissionService.cs
+severity: medium
+reason: Definitive submit refusals were treated as unknown commit results and polled until timeout.
+status: done 2026-11-29
+
+resolution: Commit 0438efd3307e4300f045b0b8426ace9690b09bce preserves same-identity observation for transport ambiguity and maps definitive refusals to the existing opaque outcomes. All 280 affected Server cases and the focused composed Project route case passed. Review follow-up a3006b9b953cf7a6e6760bda0d43019f564b8078 covers HTTP 405 and confirms the external confirmation refusal outcome.
+
+### DW-203: Qualify deployed Party and Project query provenance
+
+origin: Story 6.7 code review, 2026-11-29
+location: src/Hexalith.Timesheets/Runtime/ProjectWorkflow/ProjectWorkflowSiblingQueries.cs
+severity: medium
+reason: The review calls for authoritative metadata evidence from deployed Party detail and Project detail responses.
+status: open
+
+disposition: Blocked on production-equivalent gateway evidence. DW-206 verifies and requires the Party metadata supported by the pinned contract. The pinned Projects singleton handler returns its evidence in the payload with no authoritative SDK lifecycle metadata.
+
+### DW-204: Measure Project receiver authority latency
+
+origin: Story 6.7 code review, 2026-11-29
+location: src/Hexalith.Timesheets.Server/TimeEntries/ProjectTimeEntryEventStoreReceiver.cs
+severity: medium
+reason: Story 6.8 owns end-to-end measurement of sibling lookups and ledger readiness against EventStore actor and command budgets.
+status: open
+
+disposition: Blocked on the production-equivalent providers and a measurable deployed actor budget.
+
+### DW-205: Carry approved ledger lifecycle and paging through the SDK gateway
+
+origin: Story 6.7 second-pass code review, 2026-11-29
+location: src/Hexalith.Timesheets.Server/ApprovedTimeLedger/ApprovedTimeLedgerQueryHandler.cs
+severity: medium
+reason: The SDK result omits projection provenance, lifecycle and paging metadata.
+status: open
+
+disposition: Blocked on EventStore support for a projection response without a shared cache validator. The gateway requires the projection type to match the committed declaration and can use a tenant-wide ETag for named projections. Caller-specific disclosure can change independently of that validator.
+
+### DW-206: Require current projection-backed Party detail for Project authority
+
+origin: Story 6.6 code review of Story 6.7 behavior, 2026-11-28
+location: src/Hexalith.Timesheets/Runtime/ProjectWorkflow/ProjectWorkflowSiblingQueries.cs
+severity: medium
+reason: The reader already required explicit restriction and erasure flags but accepted evidence without confirmed SDK provenance and lifecycle.
+status: done 2026-11-29
+
+resolution: Commit cc7919204d4e7003d09bcda30d899cabbf3b9440 requires ProjectionBacked and Current and follows the pinned Parties v4.0.2 response contract. Thirty-nine composed cases passed, including six new metadata refusal cases and the successful Project journey.
+
+### DW-207: Honor explicit PublishFailed result omission on recording submissions
+
+origin: Story 6.6 code review of Story 6.5 behavior, 2026-11-28
+location: src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkDurableSubmissionService.cs
+severity: medium
+reason: An acknowledgement can report a publication failure even when command status is unavailable.
+status: open
+
+disposition: Blocked by the published EventStore 5.6.0 client response contract. EventStore 360ed041d530d22f5c1f0fc8cd6bd9e8f3964a58 added ResultPayloadOmissionReason after that release. The pinned typed client cannot surface this signal.
+
+### DW-208: Reject ambiguous paging input on the SDK ledger query
+
+origin: Story 6.6 code review of Story 6.7 behavior, 2026-11-28
+location: src/Hexalith.Timesheets.Server/ApprovedTimeLedger/ApprovedTimeLedgerQueryHandler.cs
+severity: medium
+reason: Duplicate JSON, explicit offset zero, and conflicting paging inputs were accepted.
+status: done 2026-11-29
+
+resolution: Commit c4c9223c473d8a5d95493519834257b48afb261c rejects duplicates, explicit offsets and conflicting concrete paging values. The composed SDK query lifecycle passed with payload-only, envelope-only and matching dual continuations.
+
+### DW-209: Reject duplicate JSON in the human Project workflow
+
+origin: Story 6.6 code review of Story 6.7 behavior, 2026-11-28
+location: src/Hexalith.Timesheets/Endpoints/ProjectWorkflowEndpoints.cs
+severity: medium
+reason: The existing handler resolved identity and set no-store before deserialization and handled constructor exceptions. It still accepted duplicate JSON properties.
+status: done 2026-11-29
+
+resolution: Commit 2485ed32b6e18700d041ac006fbb294c50475ce0 validates JSON after identity resolution and preserves required-body discovery on all five routes. Thirteen initial focused integration cases passed. Review follow-up e8df102311cfa7ee9881190ace622994a7d80ef2 retains the application/json media declaration for all five routes.
+
+### DW-210: Validate external recording values at the direct receiver
+
+origin: Story 6.5 review, 2026-11-28
+location: src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkEventStoreDomainProcessor.cs
+severity: medium
+reason: Direct dispatch could bypass the HTTP service's checks for a default service date and undefined billable state.
+status: done 2026-11-29
+
+resolution: Commit 8c7a7c4401ff87b0b8b3581db584d7ac9ceae9b5 adds the direct receiver checks. All 91 processor tests passed, including the five new invalid and valid value cases.
+
+### Already resolved before this batch
+
+- Gateway ledger EntityId matching, enrolled workflow evidence-policy scope, and null catch-up entries were addressed in eb37be2f13490469b5e72dedaeeab029459192f8.
+- Historical approval can proceed after Activity Type deactivation in e5823f7b41a84c49c8e9026cc180b4f539231fd0. The receiver also validates service dates, billable state and supported correction contributor categories.
+- The Project adapter intent check was already present. DW-200 records the remaining stored-wrapper work separately from that carried check.
+
+### DW-211: Preserve authoritative HTTP status on EventStore submit exceptions
+
+origin: Epic 6 deferred batch edge-case review, 2026-11-29
+location: references/Hexalith.EventStore/src/Hexalith.EventStore.Client/Gateway/EventStoreGatewayClient.cs
+severity: medium
+reason: The pinned gateway client uses ProblemDetails status in place of the wire status. A conflicting 4xx body on a 5xx transport response can obscure the distinction between a definitive refusal and an unknown submission.
+status: open
+
+disposition: The SDK exception does not expose both values. Qualify conflicts and require wire status at the platform boundary before applying an independent check in Timesheets.
+
+### DW-212: Qualify completeness and metadata of proposed capability owner replay
+
+origin: Epic 6 deferred batch code review, 2026-11-29
+location: src/Hexalith.Timesheets.Server/MagicLinks/EventStoreMagicLinkConfirmationCapabilityStateLoader.cs
+severity: medium
+reason: A proposed entry treats MissingStream as absence even after an earlier page established a stream. Historical duplicate equality also omits global position and payload version.
+status: open
+
+disposition: Establish expected later-page refusal and retained metadata compatibility through the supported gateway. The replay refactor preserves the established capability evidence policy.
+
+### DW-213: Validate direct recording submission timestamps
+
+origin: Epic 6 deferred batch code review, 2026-11-29
+location: src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkEventStoreDomainProcessor.cs
+severity: medium
+reason: The recording receiver rejects non-UTC timestamps but accepts the default value, which automatic submission can persist. The HTTP recording service rejects default timestamps and projection validation requires a nondefault timestamp on a submitted event.
+status: open
+
+### DW-214: Classify definitive refusals during magic-link issue and use
+
+origin: Epic 6 deferred batch code review, 2026-11-29
+location: src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkDurableSubmissionService.cs
+severity: medium
+reason: The separate issue and use observer can still poll until timeout after an immediate definitive gateway refusal. It also allows status observation while an acknowledgement is outstanding.
+status: open
+
+disposition: Preserve issue and use cancellation, polling and exact readback while qualifying definitive refusals on both paths.
+
+### Batch verification
+
+The final Debug source-reference restore and full solution build at e511e1197f35e952b36d1f933ed9299d9e92c8d3 passed with zero warnings or errors. All six xUnit projects completed with 3,414 passing tests, eight declared skips and zero failures or errors. The compiled AppHost configuration and construction probes passed. The real isolated Dapr run stopped at shared Redis preservation before starting resources.
+
+The first broad test attempt exposed a wall-clock deadline assertion and a streamed projection bootstrap timeout. Commit c27c6d0e83721e0df62553594861291612e73198 uses controlled time for the original submission deadline. Commit 55148a11b03523007aab82b3aad438be88ee3b85 isolates the bootstrap latency tests. Both ordinary and streamed bootstrap passed against the unchanged 10-second budget on the final rerun.
+
+The two Python suites passed 52 and 321 tests respectively.
