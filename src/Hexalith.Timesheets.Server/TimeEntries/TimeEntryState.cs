@@ -166,10 +166,18 @@ public sealed class TimeEntryState
     public void Apply(StoredTimeEntrySubmitted submitted) => Apply(submitted.Event);
 
     /// <summary>Applies an EventStore approval payload.</summary>
-    public void Apply(StoredTimeEntryApproved approved) => Apply(approved.Event);
+    public void Apply(StoredTimeEntryApproved approved)
+    {
+        ArgumentNullException.ThrowIfNull(approved);
+        Apply(approved.Event);
+    }
 
     /// <summary>Applies an EventStore approved correction payload.</summary>
-    public void Apply(StoredTimeEntryApprovedCorrected corrected) => Apply(corrected.Event);
+    public void Apply(StoredTimeEntryApprovedCorrected corrected)
+    {
+        ArgumentNullException.ThrowIfNull(corrected);
+        Apply(corrected.Event);
+    }
 
     /// <summary>Ignores a rejected command retained in the EventStore stream.</summary>
     public void Apply(MagicLinkCommitRejected rejected)

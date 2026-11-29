@@ -13,6 +13,7 @@ using Hexalith.Timesheets.Contracts.Models;
 using Hexalith.Timesheets.Contracts.Models.MagicLinks;
 using Hexalith.Timesheets.Contracts.References;
 using Hexalith.Timesheets.Contracts.ValueObjects;
+using Hexalith.Timesheets.ReadModels.TimeEntries;
 using Hexalith.Timesheets.Server.Authorization;
 using Hexalith.Timesheets.Server.MagicLinks;
 using Hexalith.Timesheets.Server.TimeEntries;
@@ -802,6 +803,8 @@ public sealed class TimeEntryConfirmationSubmissionServiceTests
     [InlineData("legacy-rejection")]
     [InlineData("rejected-correction")]
     [InlineData("approved-correction")]
+    [InlineData("wrapped-approved-correction")]
+    [InlineData("wrapped-approved-correction-missing-event")]
     [InlineData("magic-link-adjustment")]
     [InlineData("wrong-previous-scope")]
     [InlineData("wrong-adjusted-scope")]
@@ -826,6 +829,9 @@ public sealed class TimeEntryConfirmationSubmissionServiceTests
         var rejectionAuthority = new ApprovalAuthoritySourceAttribution(
             ApprovalAuthorityAction.EntryRejection, ApprovalAuthoritySource.ProjectApprover,
             ApprovalAuthorityDecisionState.Allowed, "policy-key", "v1", ProjectionFreshnessMetadata.Fresh);
+        var approvedCorrection = new TimeEntryApprovedCorrected(command.TimeEntryId, correctionId, tenant, actor, changedAtUtc,
+            previous, corrected, new TimeEntryCorrectionReason("Correct the project"), decisionId, approvalScope,
+            TimeEntryApprovalState.Approved, TimeEntryCorrectionState.Corrected);
 
         StreamReadEvent[] events = scenario switch
         {
@@ -841,9 +847,13 @@ public sealed class TimeEntryConfirmationSubmissionServiceTests
             "approved-correction" =>
             [
                 .. OwnerEvents(command, TimeEntryApprovalState.Approved),
-                OwnerEvent(4, new TimeEntryApprovedCorrected(command.TimeEntryId, correctionId, tenant, actor, changedAtUtc,
-                    previous, corrected, new TimeEntryCorrectionReason("Correct the project"), decisionId, approvalScope,
-                    TimeEntryApprovalState.Approved, TimeEntryCorrectionState.Corrected))
+                OwnerEvent(4, approvedCorrection)
+            ],
+            "wrapped-approved-correction" or "wrapped-approved-correction-missing-event" =>
+            [
+                .. OwnerEvents(command, TimeEntryApprovalState.Approved, wrapApproval: true),
+                OwnerEvent(4, new StoredTimeEntryApprovedCorrected(
+                    scenario == "wrapped-approved-correction" ? approvedCorrection : null!))
             ],
             _ =>
             [
@@ -877,8 +887,9 @@ public sealed class TimeEntryConfirmationSubmissionServiceTests
 
         bool accepted = await service.ConfirmAsync(context, command, ConfirmedAtUtc, TestContext.Current.CancellationToken);
 
-        bool valid = scenario is not ("wrong-previous-scope" or "wrong-adjusted-scope");
-        ProjectReference expectedProject = scenario is "rejected-correction" or "approved-correction" ? correctedProject : originalProject;
+        bool valid = scenario is not ("wrong-previous-scope" or "wrong-adjusted-scope" or "wrapped-approved-correction-missing-event");
+        ProjectReference expectedProject = scenario is "rejected-correction" or "approved-correction" or "wrapped-approved-correction"
+            ? correctedProject : originalProject;
         accepted.ShouldBe(valid);
         await guard.Received(valid ? 1 : 0).AuthorizeAsync(
             Arg.Is<TimesheetsAuthorizationRequest>(request => request.Project == expectedProject), Arg.Any<CancellationToken>());
@@ -1239,7 +1250,8 @@ public sealed class TimeEntryConfirmationSubmissionServiceTests
 
     private static StreamReadEvent[] OwnerEvents(
         ConfirmExternalTimeEntry command,
-        TimeEntryApprovalState approvalState)
+        TimeEntryApprovalState approvalState,
+        bool wrapApproval = false)
     {
         List<StreamReadEvent> events = [StoredRecordedEvent(1, command)];
         if (approvalState is TimeEntryApprovalState.Submitted or TimeEntryApprovalState.Approved)
@@ -1284,8 +1296,10 @@ public sealed class TimeEntryConfirmationSubmissionServiceTests
                 TimeEntryApprovalScope.IndividualEntry);
             events.Add(new StreamReadEvent(
                 3,
-                typeof(TimeEntryApproved).FullName!,
-                JsonSerializer.SerializeToUtf8Bytes(approved, _jsonOptions),
+                wrapApproval ? typeof(StoredTimeEntryApproved).FullName! : typeof(TimeEntryApproved).FullName!,
+                wrapApproval
+                    ? JsonSerializer.SerializeToUtf8Bytes(new StoredTimeEntryApproved(approved), _jsonOptions)
+                    : JsonSerializer.SerializeToUtf8Bytes(approved, _jsonOptions),
                 "json",
                 1,
                 "event-3",

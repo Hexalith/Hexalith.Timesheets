@@ -16,6 +16,7 @@ using Hexalith.Timesheets.Contracts.Models.MagicLinks;
 using Hexalith.Timesheets.Contracts.References;
 using Hexalith.Timesheets.Contracts.ValueObjects;
 using Hexalith.Timesheets.ReadModels.ActivityTypes;
+using Hexalith.Timesheets.ReadModels.TimeEntries;
 using Hexalith.Timesheets.Server.ApprovalAuthority;
 using Hexalith.Timesheets.Server.MagicLinks;
 using Hexalith.Timesheets.Server.Runtime;
@@ -1059,9 +1060,13 @@ public sealed class EventStoreMagicLinkConfirmationCapabilityStateLoaderTests
         ShouldBeOpaqueFailClosed(state);
     }
 
-    [Fact]
-    public async Task LoadTokenStateAsyncPreservesSerializedApprovedCorrectionScopeLineage()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LoadTokenStateAsyncPreservesSerializedApprovedCorrectionScopeLineage(bool wrapped)
     {
+        TimeEntryApproved approved = Approved();
+        TimeEntryApprovedCorrected corrected = ApprovedCorrected();
         var gateway = new ScriptedGatewayClient()
             .WithStream(Tenant().TenantId, CapabilityId().Value, Event(1, "capability-1", Issued()))
             .WithStream(
@@ -1069,8 +1074,8 @@ public sealed class EventStoreMagicLinkConfirmationCapabilityStateLoaderTests
                 TimeEntryId().Value,
                 Event(1, "time-1", Recorded(activityTypeScope: ActivityTypeScope.Project)),
                 Event(2, "time-2", Submitted(Tenant())),
-                Event(3, "time-3", Approved()),
-                Event(4, "time-4", ApprovedCorrected()));
+                Event(3, "time-3", wrapped ? new StoredTimeEntryApproved(approved) : approved),
+                Event(4, "time-4", wrapped ? new StoredTimeEntryApprovedCorrected(corrected) : corrected));
 
         MagicLinkEndpointTokenState state = await CreateLoader(
                 gateway,
@@ -1081,6 +1086,28 @@ public sealed class EventStoreMagicLinkConfirmationCapabilityStateLoaderTests
         timeEntry.ActivityTypeScope.ShouldBe(ActivityTypeScope.Tenant);
         timeEntry.PreviousValues.ShouldNotBeNull().ActivityTypeScope.ShouldBe(ActivityTypeScope.Project);
         timeEntry.CorrectedValues.ShouldNotBeNull().ActivityTypeScope.ShouldBe(ActivityTypeScope.Tenant);
+        timeEntry.DurationMinutes.ShouldBe(corrected.CorrectedValues.DurationMinutes);
+        timeEntry.ApprovalTenant.ShouldBe(approved.Tenant);
+        timeEntry.SourceApprovalDecisionId.ShouldBe(approved.TimeEntryApprovalDecisionId);
+        timeEntry.SourceApprovalScope.ShouldBe(approved.ApprovalScope);
+    }
+
+    [Fact]
+    public async Task LoadTokenStateAsyncRefusesStoredApprovalWithoutDomainEvent()
+    {
+        var gateway = new ScriptedGatewayClient()
+            .WithStream(Tenant().TenantId, CapabilityId().Value, Event(1, "capability-1", Issued()))
+            .WithStream(
+                Tenant().TenantId,
+                TimeEntryId().Value,
+                Event(1, "time-1", Recorded()),
+                Event(2, "time-2", Submitted(Tenant())),
+                Event(3, "time-3", new StoredTimeEntryApproved(null!)));
+
+        MagicLinkEndpointTokenState state = await CreateLoader(gateway, new InMemoryReadModelStore(IndexWith(Hash())))
+            .LoadTokenStateAsync("opaque-once", TestContext.Current.CancellationToken);
+
+        ShouldBeOpaqueFailClosed(state);
     }
 
     [Fact]

@@ -5,6 +5,7 @@ using Hexalith.Timesheets.Contracts.Events.TimeEntries;
 using Hexalith.Timesheets.Contracts.Models;
 using Hexalith.Timesheets.Contracts.References;
 using Hexalith.Timesheets.Contracts.ValueObjects;
+using Hexalith.Timesheets.ReadModels.TimeEntries;
 using Hexalith.Timesheets.Server.MagicLinks;
 using Hexalith.Timesheets.Server.TimeEntries;
 
@@ -137,11 +138,35 @@ public sealed class TimeEntryStateTests
         var approved = new TimeEntryState();
         approved.Apply(Recorded() with { ActivityTypeScope = ActivityTypeScope.Project });
         approved.Apply(Submitted());
-        approved.Apply(Approved());
-        approved.Apply(ApprovedCorrected() with { PreviousValues = Values(null), CorrectedValues = Values(null) });
+        approved.Apply(new StoredTimeEntryApproved(Approved()));
+        approved.Apply(new StoredTimeEntryApprovedCorrected(ApprovedCorrected() with
+        {
+            PreviousValues = Values(null), CorrectedValues = Values(null) with { DurationMinutes = 75 }
+        }));
         approved.ActivityTypeScope.ShouldBe(ActivityTypeScope.Project);
+        approved.DurationMinutes.ShouldBe(75);
+        approved.ApprovalTenant.ShouldBe(Approved().Tenant);
         approved.SourceApprovalDecisionId.ShouldBe(Approved().TimeEntryApprovalDecisionId);
+        approved.SourceApprovalScope.ShouldBe(Approved().ApprovalScope);
         approved.LockState.ShouldBe(TimeEntryLockState.LockedFromDirectEdit);
+    }
+
+    [Fact]
+    public void NullStoredApprovalAndCorrectionLeaveOwnerStateUnchanged()
+    {
+        var state = new TimeEntryState();
+        state.Apply(Recorded());
+        state.Apply(Submitted());
+        string before = JsonSerializer.Serialize(state);
+        Should.Throw<ArgumentNullException>(() => state.Apply((StoredTimeEntryApproved)null!));
+        Should.Throw<ArgumentNullException>(() => state.Apply(new StoredTimeEntryApproved(null!)));
+        JsonSerializer.Serialize(state).ShouldBe(before);
+
+        state.Apply(new StoredTimeEntryApproved(Approved()));
+        before = JsonSerializer.Serialize(state);
+        Should.Throw<ArgumentNullException>(() => state.Apply((StoredTimeEntryApprovedCorrected)null!));
+        Should.Throw<ArgumentNullException>(() => state.Apply(new StoredTimeEntryApprovedCorrected(null!)));
+        JsonSerializer.Serialize(state).ShouldBe(before);
     }
 
     [Fact]
