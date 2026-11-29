@@ -36,10 +36,18 @@ public sealed class ProjectionBackedApprovedTimeLedgerReader(
             SharedProjectionReadResult<ApprovedTimeLedgerSnapshot> selected = await ReadSelectedAsync(
                 tenant.TenantId, cancellationToken).ConfigureAwait(false);
             // A registered writer establishes an epoch before the first owner event. Ordinary
-            // pending delivery leaves that epoch writable, while rebuild catch-up fences it.
+            // pending delivery and rebuild capture both appear stale, but only the former is writable.
             bool available = selected is { IsAvailable: true, IsDegraded: false } && (selected.Value is { } snapshot
                 ? !string.IsNullOrWhiteSpace(selected.SelectedETag) && IsTenantSnapshot(snapshot, tenant.TenantId)
                 : selected.SelectedETag is null);
+            if (available && selected.IsStale)
+            {
+                SharedProjectionEpochStatus status = await coordinator.GetStatusAsync(ApprovedTimeLedgerEpoch.CreateScope(tenant.TenantId),
+                    cancellationToken).ConfigureAwait(false);
+                available = status is { IsBuilding: false, IsAborting: false, IsOffboarded: false, IsDegraded: false }
+                    && status.ActiveGeneration == selected.Generation;
+            }
+
             return available ? true : DeliveryUnavailable();
         }
         catch (Exception) when (!cancellationToken.IsCancellationRequested)

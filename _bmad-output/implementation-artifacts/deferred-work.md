@@ -1908,3 +1908,15 @@ Local Aspire 13.6.4 qualification update, 2026-10-28: the new independent checko
 ## Deferred from: code review of spec-6-7-wire-one-project-capture-to-ledger-workflow (2026-11-29, second pass)
 
 - [MEDIUM] `ApprovedTimeLedgerQueryHandler.ExecuteAsync` (`src/Hexalith.Timesheets.Server/ApprovedTimeLedger/ApprovedTimeLedgerQueryHandler.cs:55-57`) returns `QueryResult.FromPayload(...)` with `projectionType: null` and `metadata: null`, omitting SDK provenance (`ProjectionBacked`), lifecycle (`Current`), and `QueryPagingMetadata` headers for gateway callers — deferred: pre-existing from `5e2cf95`; surfacing EventStore `QueryResponseMetadata` requires plumbing `SharedProjectionReadResult` metadata through `ApprovedTimeLedgerQueryService` / `ApprovedTimeLedgerQueryResult` (clients currently read `ApprovedTimeLedgerReadModel.NextCursor` and `ProjectionFreshness` from the payload).
+
+## Deferred from: Story 6.7 follow-up implementation review (2026-11-29)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-7-wire-one-project-capture-to-ledger-workflow.md`
+  summary: Qualify individual evidence size and aggregate tenant volume against the deployed ledger mutation limit in Story 6.8.
+  evidence: Existing owner contracts allow nonblank approval decision IDs without a length bound. Encoded ledger evidence shares one 256 KiB mutation slot, including on rebuild.
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-7-wire-one-project-capture-to-ledger-workflow.md`
+  summary: Measure composed ledger page latency and sibling authority calls at representative volume in Story 6.8.
+  evidence: The query service evaluates the current and historical authorization scopes for every row, including distinct lineage scopes. The local host journey uses controlled sibling responses.
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-7-wire-one-project-capture-to-ledger-workflow.md`
+  summary: Qualify EventStore catalog target selection and automatic owner-event delivery to the ledger in Story 6.8.
+  evidence: The local workflow passes actor events explicitly to the mapped SDK projection route. The deployed gateway and publication path need end-to-end proof.

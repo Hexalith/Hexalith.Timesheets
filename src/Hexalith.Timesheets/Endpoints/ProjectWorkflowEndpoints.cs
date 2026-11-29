@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json;
 
 using Hexalith.Timesheets.Contracts.Commands.TimeEntries;
 using Hexalith.Timesheets.Contracts.Queries.Reporting;
@@ -11,6 +12,9 @@ using Hexalith.Timesheets.Server.Authorization;
 using Hexalith.Timesheets.Server.Runtime;
 using Hexalith.Timesheets.Server.TimeEntries;
 
+using Microsoft.AspNetCore.Http.Json;
+using Microsoft.Extensions.Options;
+
 namespace Hexalith.Timesheets.Endpoints;
 
 /// <summary>Maps the authenticated human Project capture-to-ledger workflow.</summary>
@@ -21,37 +25,44 @@ internal static class ProjectWorkflowEndpoints
     {
         RouteGroupBuilder group = endpoints.MapGroup("/api/timesheets")
             .RequireAuthorization(TimesheetsAuthenticationDefaults.HumanPolicy);
-        group.MapPost("/time-entries", (RecordTimeEntry body, HttpContext http, ITimesheetsTrustedContextAccessor trusted,
-            ProjectTimeEntryWorkflowSubmission workflow, CancellationToken cancellationToken) =>
-            SubmitAsync(body.TimeEntryId?.Value, body, http, trusted, workflow, cancellationToken));
-        group.MapPost("/time-entries/{id}/submit", (string id, SubmitTimeEntriesForApproval body, HttpContext http,
-            ITimesheetsTrustedContextAccessor trusted, ProjectTimeEntryWorkflowSubmission workflow, CancellationToken cancellationToken) =>
-            SubmitAsync(id, body, http, trusted, workflow, cancellationToken));
-        group.MapPost("/time-entries/{id}/approve", (string id, ApproveTimeEntry body, HttpContext http,
-            ITimesheetsTrustedContextAccessor trusted, ProjectTimeEntryWorkflowSubmission workflow, CancellationToken cancellationToken) =>
-            SubmitAsync(id, body, http, trusted, workflow, cancellationToken));
-        group.MapPost("/time-entries/{id}/corrections", (string id, CorrectApprovedTimeEntry body, HttpContext http,
-            ITimesheetsTrustedContextAccessor trusted, ProjectTimeEntryWorkflowSubmission workflow, CancellationToken cancellationToken) =>
-            SubmitAsync(id, body, http, trusted, workflow, cancellationToken));
-        group.MapPost("/approved-ledger", QueryAsync);
+        group.MapPost("/time-entries", (HttpContext http, ITimesheetsTrustedContextAccessor trusted,
+            ProjectTimeEntryWorkflowSubmission workflow, IOptions<JsonOptions> json, CancellationToken cancellationToken) =>
+            SubmitAsync<RecordTimeEntry>(null, http, trusted, workflow, json, cancellationToken))
+            .Accepts<RecordTimeEntry>("application/json");
+        group.MapPost("/time-entries/{id}/submit", SubmitAsync<SubmitTimeEntriesForApproval>)
+            .Accepts<SubmitTimeEntriesForApproval>("application/json");
+        group.MapPost("/time-entries/{id}/approve", SubmitAsync<ApproveTimeEntry>)
+            .Accepts<ApproveTimeEntry>("application/json");
+        group.MapPost("/time-entries/{id}/corrections", SubmitAsync<CorrectApprovedTimeEntry>)
+            .Accepts<CorrectApprovedTimeEntry>("application/json");
+        group.MapPost("/approved-ledger", QueryAsync)
+            .Accepts<QueryApprovedTimeLedger>("application/json");
         return endpoints;
     }
 
-    private static async Task<IResult> SubmitAsync(string? id, object body, HttpContext http,
-        ITimesheetsTrustedContextAccessor trusted, ProjectTimeEntryWorkflowSubmission workflow, CancellationToken cancellationToken)
+    private static async Task<IResult> SubmitAsync<TCommand>(string? id, HttpContext http, ITimesheetsTrustedContextAccessor trusted,
+        ProjectTimeEntryWorkflowSubmission workflow, IOptions<JsonOptions> json, CancellationToken cancellationToken)
+        where TCommand : class
     {
         http.Response.Headers.CacheControl = "no-store";
         TimesheetsRequestContext? context = CreateContext(http, trusted);
-        if (context is not { Tenant: { } tenant, Actor: { } actor } || string.IsNullOrWhiteSpace(id)
+        if (context is not { Tenant: { } tenant, Actor: { } actor }
             || !http.Request.Headers.TryGetValue("Idempotency-Key", out var keys) || keys.Count != 1
             || string.IsNullOrWhiteSpace(keys[0]))
         {
             return Results.NotFound();
         }
 
+        TCommand? body = await ReadBodyAsync<TCommand>(http.Request, json, cancellationToken).ConfigureAwait(false);
+        string? owner = body is RecordTimeEntry capture ? capture.TimeEntryId?.Value : id;
+        if (body is null || string.IsNullOrWhiteSpace(owner))
+        {
+            return Results.NotFound();
+        }
+
         http.Features.Set(new ProjectWorkflowActorBinding(tenant, actor));
         ProjectTimeEntrySubmissionOutcome outcome = await workflow.SubmitAsync(
-            context, new TimeEntryId(id), body, keys[0]!, cancellationToken).ConfigureAwait(false);
+            context, new TimeEntryId(owner), body, keys[0]!, cancellationToken).ConfigureAwait(false);
         if (outcome == ProjectTimeEntrySubmissionOutcome.Indeterminate)
         {
             http.Response.Headers.RetryAfter = "1";
@@ -66,8 +77,8 @@ internal static class ProjectWorkflowEndpoints
         };
     }
 
-    private static async Task<IResult> QueryAsync(QueryApprovedTimeLedger query, HttpContext http,
-        ITimesheetsTrustedContextAccessor trusted, ApprovedTimeLedgerQueryService ledger, CancellationToken cancellationToken)
+    private static async Task<IResult> QueryAsync(HttpContext http, ITimesheetsTrustedContextAccessor trusted,
+        ApprovedTimeLedgerQueryService ledger, IOptions<JsonOptions> json, CancellationToken cancellationToken)
     {
         http.Response.Headers.CacheControl = "no-store";
         TimesheetsRequestContext? context = CreateContext(http, trusted);
@@ -76,8 +87,34 @@ internal static class ProjectWorkflowEndpoints
             return Results.NotFound();
         }
 
+        QueryApprovedTimeLedger? query = await ReadBodyAsync<QueryApprovedTimeLedger>(http.Request, json, cancellationToken)
+            .ConfigureAwait(false);
+        if (query is null)
+        {
+            return Results.NotFound();
+        }
+
         ApprovedTimeLedgerQueryResult result = await ledger.QueryAsync(context, query, cancellationToken).ConfigureAwait(false);
         return result.WasDisclosed ? Results.Ok(result.Page) : Results.NotFound();
+    }
+
+    private static async ValueTask<T?> ReadBodyAsync<T>(HttpRequest request, IOptions<JsonOptions> json, CancellationToken cancellationToken)
+        where T : class
+    {
+        if (!request.HasJsonContentType())
+        {
+            return null;
+        }
+
+        try
+        {
+            return await request.ReadFromJsonAsync<T>(json.Value.SerializerOptions, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested
+            && exception is ArgumentException or JsonException or InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     private static TimesheetsRequestContext? CreateContext(HttpContext http, ITimesheetsTrustedContextAccessor trusted)

@@ -34,9 +34,16 @@ gateway catalog and grant the service identity `tenants:read`. Assign its
 authenticated subject the `TenantOwner` role scoped to the enrolled tenant. The
 schema-three catalog uses the authority credential's
 `eventstore:surface=service` claim. Grant the service identity read access to
-Party detail and Project lifecycle in that tenant. The host uses the Timesheets
-workload identity on the existing Dapr transport for owner command and status
-requests.
+Party detail in that tenant. Project lifecycle reads require an authenticated
+workload identity with `projects.read`, the audience configured by Projects,
+the `TenantOperator` or `TenantProjectAdministrator` role, and fresh Tenant
+authorization for the enrolled tenant. On the gateway, include
+`Hexalith.Projects.Queries.GetProject.v1` in
+`Authentication:QueryAuthority:RequiredQueries:projects` so Projects receives
+the verified caller binding. Include `QueryApprovedTimeLedger` in
+`Authentication:QueryAuthority:RequiredQueries:timesheets` for the SDK ledger
+query. The host uses the Timesheets workload identity on the existing Dapr
+transport for owner command and status requests.
 
 The reusable Server kernel supplies deny or unavailable defaults. The host
 authorizes authenticated tenant and actor evidence against the providers and
@@ -52,13 +59,16 @@ authenticated subject must match the actor's Party ID. Confirmed mutations retur
 `204 No Content`, ledger reads return `200 OK`, and workflow refusals return an
 empty `404 Not Found`. An observation deadline without a terminal EventStore
 status returns an empty `503 Service Unavailable` with `Retry-After`. Retrying
-with the same body and key can recover a status once it becomes observable.
+with the same body and key can recover an observable status while the required
+workflow providers continue to admit the request.
 An exact `PublishFailed` status confirming one stored event returns `204`.
 The release owner must rebuild the ledger before relying on that event's ledger
-evidence. A terminal `TimedOut` status, a terminal publication failure without
-commit proof, or an infrastructure rejection without an armed retry returns an
-empty `504 Gateway Timeout` with no `Retry-After`. An infrastructure rejection
-with a retry already armed returns `503` with `Retry-After`.
+evidence. A terminal `TimedOut` status, a `Completed` status without verified
+event-count evidence, a terminal publication failure without commit proof, or
+a terminal `Rejected` status without verified domain rejection evidence returns
+an empty `504 Gateway Timeout` with no `Retry-After`. A publication failure
+without commit proof or a rejection returns `503` with `Retry-After` when
+EventStore has armed a retry.
 A `504` means the outcome is unknown. Verify the owner stream before
 attempting the mutation under a new key.
 
@@ -74,11 +84,13 @@ Capture, submission, and correction require current Activity Type eligibility.
 Approval can proceed for an already submitted entry after its Activity Type is
 deactivated.
 
-Ledger reads return 50 rows by default and cap each page at 500 rows. Follow the
-returned cursor with the same filters. Each cursor is bound to the selected
-generation, its ETag, and the snapshot position. A ledger write in the tenant
-invalidates open cursors. On an empty `404` while following a cursor, start from
-the first page. The SDK ledger query requires cursor paging when continuing.
+Ledger reads return 50 rows by default. Timesheets caps its query payload page
+size at 500 rows. An explicit paging override in the EventStore gateway query
+envelope has a maximum of 200 rows. Follow the returned cursor with the same
+filters. Each cursor is bound to the selected generation, its ETag, and the
+snapshot position. A ledger write in the tenant invalidates open cursors. On an
+empty `404` while following a cursor, start from the first page. The SDK ledger
+query requires cursor paging when continuing.
 
 The EventStore SDK exposes the four Project command receivers on `POST /process`,
 delivers the named `approved-time-ledger` projection on `POST /project/v2`, and
@@ -107,17 +119,25 @@ Party and Project, a populated Activity Type catalog, designated approvers, and
 approved evidence policy. Enroll the ledger writer and prepare an opening
 generation through EventStore before serving commands. For existing owner
 streams, rebuild from complete histories so ordinary delivery can validate
-future suffixes against the correct prefix. Qualify a tenant volume whose
+future suffixes against the correct prefix. Project commands and ledger reads
+are withheld during a rebuild. During ordinary pending delivery, commands can
+proceed while ledger reads wait for catch-up. Qualify a tenant volume whose
 accumulated ledger fits the SDK shared rebuild candidate limit, which defaults
 to 1 MiB. The encoded ledger snapshot must also fit the SDK's 256 KiB limit
 for a single batch mutation.
 
 Monitor the ledger's degraded status and SDK parking evidence. After two failed
-fold attempts on invalid evidence or an oversized ledger mutation, the delivery
-is parked and the tenant's Project writes and ledger reads are refused. Rebuild
-from authoritative owner histories, promote an epoch that covers the parked
-source position, and resolve any remaining parking evidence through the SDK's
+fold attempts, the delivery is parked and the tenant's Project writes and
+ledger reads are refused. For invalid evidence, rebuild from authoritative owner
+histories once they can be folded, promote an epoch that covers the parked source
+position, and resolve any remaining parking evidence through the SDK's
 `SharedProjectionEpochCoordinator.ResolveDeliveryConflictsAsync` operation.
+
+An oversized ledger mutation requires resolving the single-slot capacity limit
+before restoring service. Rebuild finalization uses the same 256 KiB limit as
+ordinary delivery. Keep the tenant's workflow closed until a supported storage
+layout or SDK capacity change can hold its ledger, then qualify and promote the
+rebuilt generation.
 
 The release owner verifies the recorded events and ledger lineage after restart
 and after projection rebuild, and repeats the cross-tenant refusals from a second

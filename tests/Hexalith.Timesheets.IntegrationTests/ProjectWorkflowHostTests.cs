@@ -23,6 +23,7 @@ using Hexalith.Timesheets.Contracts.Events.ActivityTypes;
 using Hexalith.Timesheets.Contracts.Events.TimeEntries;
 using Hexalith.Timesheets.Contracts.Models;
 using Hexalith.Timesheets.Contracts.Models.ActivityTypes;
+using Hexalith.Timesheets.Contracts.Policies;
 using Hexalith.Timesheets.Contracts.Queries.Reporting;
 using Hexalith.Timesheets.Contracts.ValueObjects;
 using Hexalith.Timesheets.Projections.ActivityTypes;
@@ -31,19 +32,20 @@ using Hexalith.Timesheets.ReadModels.ActivityTypes;
 using Hexalith.Timesheets.ReadModels.ApprovedTimeLedger;
 using Hexalith.Timesheets.ReadModels.TimeEntries;
 using Hexalith.Timesheets.Server.ApprovalAuthority;
+using Hexalith.Timesheets.Server.ApprovedTimeLedger;
 using Hexalith.Timesheets.Server.Authorization;
 using Hexalith.Timesheets.Server.MagicLinks;
 using Hexalith.Timesheets.Server.Policies;
-using Hexalith.Timesheets.Server.TimeEntries.Commands;
-using Hexalith.Timesheets.Server.ApprovedTimeLedger;
 using Hexalith.Timesheets.Server.Runtime;
+using Hexalith.Timesheets.Server.TimeEntries;
+using Hexalith.Timesheets.Server.TimeEntries.Commands;
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -79,8 +81,11 @@ public sealed class ProjectWorkflowHostTests
     [Theory]
     [InlineData("publication-failed", CommandStatus.PublishFailed, HttpStatusCode.NoContent)]
     [InlineData("publication-unverified", CommandStatus.PublishFailed, HttpStatusCode.GatewayTimeout)]
+    [InlineData("publication-retrying", CommandStatus.PublishFailed, HttpStatusCode.ServiceUnavailable)]
+    [InlineData("completed-unverified", CommandStatus.Completed, HttpStatusCode.GatewayTimeout)]
     [InlineData("timed-out", CommandStatus.TimedOut, HttpStatusCode.GatewayTimeout)]
     [InlineData("infrastructure-rejected", CommandStatus.Rejected, HttpStatusCode.GatewayTimeout)]
+    [InlineData("rejected-without-evidence", CommandStatus.Rejected, HttpStatusCode.GatewayTimeout)]
     [InlineData("infrastructure-retrying", CommandStatus.Rejected, HttpStatusCode.ServiceUnavailable)]
     [InlineData("domain-rejected", CommandStatus.Rejected, HttpStatusCode.NotFound)]
     public async Task CommandStatusReturnsTheMatchingRetryContract(string scenario, CommandStatus observed, HttpStatusCode expected)
@@ -106,7 +111,7 @@ public sealed class ProjectWorkflowHostTests
                 CommittedEventSequence = null,
                 RejectionEventType = scenario == "domain-rejected" ? "FixtureDomainRejection" : null,
                 FailureReason = scenario is "infrastructure-rejected" or "infrastructure-retrying" ? "FixtureInfrastructureFailure" : null,
-                Retryable = scenario == "infrastructure-retrying"
+                Retryable = scenario is "infrastructure-retrying" or "publication-retrying"
             };
             return terminal;
         });
@@ -154,6 +159,11 @@ public sealed class ProjectWorkflowHostTests
             requestKey: "capture-missing-date");
         await AssertHumanRefusalAsync(client, capturePath, capture with { BillableState = (BillableState)999 }, "contributor",
             requestKey: "capture-undefined-billable");
+        foreach ((string field, AiEffortMetrics? metrics, TimeEntryComment? comment) in InvalidOptionalLedgerValues())
+        {
+            await AssertHumanRefusalAsync(client, capturePath, capture with { AiMetrics = metrics, Comment = comment },
+                "contributor", requestKey: $"capture-undefined-{field}");
+        }
         (await actor.GetEventsAsync(0)).ShouldBeEmpty();
 
         for (int index = 0; index < 3; index++)
@@ -169,9 +179,39 @@ public sealed class ProjectWorkflowHostTests
             requestKey: "correction-undefined-billable");
         await AssertHumanRefusalAsync(client, correctionPath,
             correction with { ContributorCategory = (ContributorCategory)999 }, "approver", requestKey: "correction-undefined-category");
+        foreach ((string field, AiEffortMetrics? metrics, TimeEntryComment? comment) in InvalidOptionalLedgerValues())
+        {
+            await AssertHumanRefusalAsync(client, correctionPath, correction with { AiMetrics = metrics, Comment = comment },
+                "approver", requestKey: $"correction-undefined-{field}");
+        }
         (await actor.GetEventsAsync(0)).Length.ShouldBe(3);
-        await SubmitAsync(client, correctionPath, correction with { ContributorCategory = ContributorCategory.AutomatedAgent }, "approver");
+        await SubmitAsync(client, correctionPath, correction with
+        {
+            ContributorCategory = ContributorCategory.AutomatedAgent,
+            AiMetrics = AiEffortMetrics.Unavailable,
+            Comment = new("Valid evidence", TimeEntryCommentPolicy.SensitiveDefault)
+        }, "approver");
         (await actor.GetEventsAsync(0)).Length.ShouldBe(4);
+    }
+
+    private static (string Field, AiEffortMetrics? Metrics, TimeEntryComment? Comment)[] InvalidOptionalLedgerValues()
+    {
+        AiEffortMetrics metrics = AiEffortMetrics.Unavailable;
+        TimeEntryCommentPolicy policy = TimeEntryCommentPolicy.SensitiveDefault;
+        const TimesheetsCommentPolicyDecision undefinedDecision = (TimesheetsCommentPolicyDecision)999;
+        return
+        [
+            ("metric-availability", metrics with { Availability = (AiMetricAvailability)999 }, null),
+            ("metric-token-availability", metrics with { TokenAvailability = (AiTokenMetricAvailability)999 }, null),
+            ("metric-source", metrics with
+            {
+                Source = AiEffortMetricSourceMetadata.Unavailable with { SourceCategory = (AiEffortMetricSourceCategory)999 }
+            }, null),
+            ("comment-internal-display", null, new("Evidence", policy with { InternalDisplay = undefinedDecision })),
+            ("comment-export-inclusion", null, new("Evidence", policy with { ExportInclusion = undefinedDecision })),
+            ("comment-support-diagnostics", null, new("Evidence", policy with { SupportDiagnostics = undefinedDecision })),
+            ("comment-retention-category", null, new("Evidence", policy with { RetentionCategory = (TimesheetsEvidenceRetentionCategory)999 }))
+        ];
     }
 
     /// <summary>Uses the kernel's configured policy outside the enrolled Project request scope.</summary>
@@ -195,7 +235,8 @@ public sealed class ProjectWorkflowHostTests
         {
             request with { Context = new(new(Tenant), new("contributor"), "unscoped-policy") },
             request with { Context = TimesheetsRequestContext.ForProjectWorkflow(new("different-tenant"), new("contributor"), "foreign-policy") },
-            request with { Project = new("different-project") }
+            request with { Project = new("different-project") },
+            request with { Work = new("different-work") }
         })
         {
             TimesheetsPolicyEvaluationResult result = await evaluator.EvaluateAsync(fallback, Cancellation);
@@ -210,6 +251,7 @@ public sealed class ProjectWorkflowHostTests
     [InlineData("badümer")]
     [InlineData("-owner")]
     [InlineData("owner.")]
+    [InlineData("finance-export-01ARZ3NDEKTSV4RRFFQ69G5FAV")]
     [InlineData(null)]
     public async Task InvalidOwnerIsRefusedBeforeDispatch(string? owner)
     {
@@ -224,6 +266,62 @@ public sealed class ProjectWorkflowHostTests
             ApprovedTimeLedgerEpoch.CreateScope(Tenant), ApprovedTimeLedgerEpoch.OrdinaryWriterId, Cancellation);
         await AssertHumanRefusalAsync(client, "/api/timesheets/time-entries", Capture(owner ?? new string('a', 257)),
             "contributor", requestKey: "invalid-owner");
+        await gateway.DidNotReceive().SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        (await actor.GetEventsAsync(0)).ShouldBeEmpty();
+    }
+
+    /// <summary>Refuses well-formed JSON whose nested identifier cannot be constructed.</summary>
+    [Fact]
+    public async Task InvalidNestedIdentifierIsRefusedWithoutDispatchOrDisclosure()
+    {
+        using var root = new WebApplicationFactory<Program>();
+        var catalog = new HttpRouteCatalogFixture();
+        var gateway = Substitute.For<IEventStoreGatewayClient>();
+        using WebApplicationFactory<Program> host = CreateHost(root, catalog, new(), gateway, unavailable: null);
+        using HttpClient client = host.CreateClient();
+        AggregateActor actor = ConnectOwner(host, client, catalog, gateway);
+        await SeedCatalogAsync(host);
+        await SeedLedgerAsync(host, requireOwnerHandoff: false);
+
+        string entryPath = $"/api/timesheets/time-entries/{Entry}";
+        RecordTimeEntry capture = Capture();
+        (string Path, object Body, string Reference, string Property)[] requests =
+        [
+            ("/api/timesheets/time-entries", capture, "contributor", "partyId"),
+            ($"{entryPath}/submit", new SubmitTimeEntriesForApproval(new("submission"), [new(Entry)], TimeEntrySubmissionScope.SelectedEntries),
+                "timeEntrySubmissionId", "value"),
+            ($"{entryPath}/approve", new ApproveTimeEntry(new(Entry), new("decision")), "timeEntryApprovalDecisionId", "value"),
+            ($"{entryPath}/corrections", Correction(capture), "timeEntryCorrectionId", "value"),
+            ("/api/timesheets/approved-ledger", new QueryApprovedTimeLedger { Project = new(Project) }, "project", "projectId")
+        ];
+        foreach ((string path, object body, string reference, string property) in requests)
+        {
+            JsonObject invalid = JsonSerializer.SerializeToNode(body, s_json)!.AsObject();
+            invalid[reference]![property] = " ";
+            await AssertHumanRefusalAsync(client, path, invalid, "approver", requestKey: "invalid-nested-id");
+        }
+
+        await gateway.DidNotReceive().SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        (await actor.GetEventsAsync(0)).ShouldBeEmpty();
+    }
+
+    /// <summary>Rejects a bearer subject reserved for workload authentication before accepting human workflow requests.</summary>
+    [Fact]
+    public async Task WorkloadSubjectCannotSubmitOrReadThroughTheHumanWorkflow()
+    {
+        const string workload = "workload:eventstore";
+        using var root = new WebApplicationFactory<Program>();
+        var catalog = new HttpRouteCatalogFixture();
+        var gateway = Substitute.For<IEventStoreGatewayClient>();
+        using WebApplicationFactory<Program> host = CreateHost(root, catalog, new(), gateway, unavailable: null);
+        using HttpClient client = host.CreateClient();
+        AggregateActor actor = ConnectOwner(host, client, catalog, gateway);
+        await SeedCatalogAsync(host);
+        await RebuildLedgerAsync(host, ExistingApprovedEntry, FixtureLedgerEvents(ExistingApprovedEntry, workload));
+
+        await AssertHumanRefusalAsync(client, "/api/timesheets/time-entries", Capture() with { Contributor = new(workload) },
+            workload, requestKey: "workload-subject");
+        await AssertHumanRefusalAsync(client, "/api/timesheets/approved-ledger", new QueryApprovedTimeLedger(), workload);
         await gateway.DidNotReceive().SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
         (await actor.GetEventsAsync(0)).ShouldBeEmpty();
     }
@@ -285,7 +383,8 @@ public sealed class ProjectWorkflowHostTests
         using var root = new WebApplicationFactory<Program>();
         var catalog = new HttpRouteCatalogFixture();
         var gateway = Substitute.For<IEventStoreGatewayClient>();
-        using WebApplicationFactory<Program> host = CreateHost(root, catalog, new(), gateway, unavailable: null);
+        using var logs = new ExternalContributionConfirmationPersistenceTests.TestLoggerProvider();
+        using WebApplicationFactory<Program> host = CreateHost(root, catalog, new(), gateway, unavailable: null, logger: logs);
         using HttpClient client = host.CreateClient();
         AggregateActor actor = ConnectOwner(host, client, catalog, gateway);
         await SeedCatalogAsync(host);
@@ -294,21 +393,45 @@ public sealed class ProjectWorkflowHostTests
             ApprovedTimeLedgerEpoch.OrdinaryWriterId, Cancellation);
         await SubmitAsync(client, "/api/timesheets/time-entries", Capture(), "contributor");
 
-        await DeliverCatalogEventAsync(host, "workflow-activity-policy", 1, new ProjectActivityTypeCatalogRestrictionConfigured(
-            new(Project), IsRestricted: true, [], []));
-        SharedProjectionReadResult<ActivityTypeCatalogReadModel> selected = await coordinator.ReadAsync<ActivityTypeCatalogReadModel>(
-            TenantActivityTypeCatalogEpoch.CreateScope(Tenant), TenantActivityTypeCatalogReadModelAddress.StateKey(new(Tenant)), Cancellation);
-        selected.IsStale.ShouldBeFalse();
-        ActivityTypeCatalogReadModel current = selected.Value.ShouldNotBeNull();
-        ActivityTypeCatalogItem activity = current.Items.ShouldHaveSingleItem();
-        activity.IsActive.ShouldBeTrue();
-        activity.IsAvailableForCapture.ShouldBeTrue();
-        current.ProjectPolicy.ShouldNotBeNull().Restrictions.ShouldHaveSingleItem().IsRestricted.ShouldBeTrue();
-
+        await RestrictActiveActivityAsync(host, coordinator);
         await AssertHumanRefusalAsync(client, $"/api/timesheets/time-entries/{Entry}/submit",
             new SubmitTimeEntriesForApproval(new("submission"), [new(Entry)], TimeEntrySubmissionScope.SelectedEntries),
             "contributor", requestKey: "submit-disallowed-activity");
         (await actor.GetEventsAsync(0)).ShouldHaveSingleItem().EventTypeName.ShouldBe(typeof(StoredTimeEntryRecorded).FullName);
+        logs.MessagesFor(typeof(ProjectTimeEntryEventStoreReceiver).FullName!).ShouldHaveSingleItem()
+            .ShouldContain("decision=activity-type");
+    }
+
+    /// <summary>Refuses capture and correction when fresh Project policy excludes a still-active Activity Type.</summary>
+    [Fact]
+    public async Task CaptureAndCorrectionRefuseAnActiveActivityTypeExcludedByCurrentProjectPolicy()
+    {
+        using var root = new WebApplicationFactory<Program>();
+        var catalog = new HttpRouteCatalogFixture();
+        var gateway = Substitute.For<IEventStoreGatewayClient>();
+        using WebApplicationFactory<Program> host = CreateHost(root, catalog, new(), gateway, unavailable: null);
+        using HttpClient client = host.CreateClient();
+        AggregateActor actor = ConnectOwner(host, client, catalog, gateway, ownerSeed: ApprovedOwnerEvents(Entry, "contributor"));
+        await SeedCatalogAsync(host);
+        var coordinator = host.Services.GetRequiredService<SharedProjectionEpochCoordinator>();
+        _ = await coordinator.RegisterWriterAsync(ApprovedTimeLedgerEpoch.CreateScope(Tenant),
+            ApprovedTimeLedgerEpoch.OrdinaryWriterId, Cancellation);
+        await RestrictActiveActivityAsync(host, coordinator);
+
+        RecordTimeEntry capture = Capture();
+        await AssertHumanRefusalAsync(client, "/api/timesheets/time-entries", capture, "contributor", requestKey: "capture-disallowed-activity");
+        (await actor.GetEventsAsync(0)).ShouldBeEmpty();
+
+        for (int index = 0; index < 3; index++)
+        {
+            await SeedOwnerAsync(actor, index);
+        }
+
+        string[] history = (await actor.GetEventsAsync(0)).Select(item => item.MessageId).ToArray();
+        history.Length.ShouldBe(3);
+        await AssertHumanRefusalAsync(client, $"/api/timesheets/time-entries/{Entry}/corrections",
+            Correction(capture), "approver", requestKey: "correction-disallowed-activity");
+        (await actor.GetEventsAsync(0)).Select(item => item.MessageId).ShouldBe(history);
     }
 
     /// <summary>Verifies durable owner order and current and superseded lineage through both ledger surfaces.</summary>
@@ -330,20 +453,17 @@ public sealed class ProjectWorkflowHostTests
             ApprovedTimeLedgerEpoch.OrdinaryWriterId, Cancellation);
         host.Services.GetRequiredService<TimesheetsEvidencePolicyOptions>().AllowsProjectionPublication().ShouldBeFalse();
         RecordTimeEntry capture = Capture();
-        await AssertSdkCommandRefusedAsync(host, client, catalog, capture, "different-tenant", "contributor", "contributor");
-        await AssertSdkCommandRefusedAsync(host, client, catalog, capture, Tenant, "contributor", "approver");
-        await AssertSdkCommandRefusedAsync(host, client, catalog, capture, Tenant, "approver", "approver");
-        await AssertSdkCommandRefusedAsync(host, client, catalog, capture, Tenant, "contributor", "contributor",
-            origin: null);
-        await AssertSdkCommandRefusedAsync(host, client, catalog, capture, Tenant, "contributor", "contributor",
-            origin: "different-owner");
-        await AssertSdkCommandRefusedAsync(host, client, catalog, capture, Tenant, "contributor", "contributor",
-            owner: "different-entry");
+        var captureIntent = new CommitProjectTimeEntryRecord(capture, new(Tenant), new("contributor"));
+        await AssertSdkCommandRefusedAsync(host, client, catalog, captureIntent with { Tenant = new("different-tenant") }, "contributor");
+        await AssertSdkCommandRefusedAsync(host, client, catalog, captureIntent, "approver");
+        await AssertSdkCommandRefusedAsync(host, client, catalog, captureIntent with { Actor = new("approver") }, "approver");
+        await AssertSdkCommandRefusedAsync(host, client, catalog, captureIntent, "contributor", origin: null);
+        await AssertSdkCommandRefusedAsync(host, client, catalog, captureIntent, "contributor", origin: "different-owner");
+        await AssertSdkCommandRefusedAsync(host, client, catalog, captureIntent, "contributor", owner: "different-entry");
         const string receiptOwner = "finance-export-01ARZ3NDEKTSV4RRFFQ69G5FAV";
-        await AssertSdkCommandRefusedAsync(host, client, catalog, Capture(receiptOwner), Tenant, "contributor", "contributor",
+        await AssertSdkCommandRefusedAsync(host, client, catalog, captureIntent with { Command = Capture(receiptOwner) }, "contributor",
             owner: receiptOwner);
-        await AssertSdkCommandRefusedAsync(host, client, catalog, capture, Tenant, "contributor", "contributor",
-            domain: "foreign-domain");
+        await AssertSdkCommandRefusedAsync(host, client, catalog, captureIntent, "contributor", domain: "foreign-domain");
         (await actor.GetEventsAsync(0)).ShouldBeEmpty();
 
         const string capturePath = "/api/timesheets/time-entries";
@@ -470,18 +590,25 @@ public sealed class ProjectWorkflowHostTests
 
         var otherHistory = FixtureLedgerEvents(ExistingApprovedEntry, "other-contributor");
         long beforeDelivery = (await coordinator.GetStatusAsync(ledgerScope, Cancellation)).ActiveGeneration;
-        var additionalDelivery = new ProjectionDispatchRequest(new(Tenant, "timesheets", ExistingApprovedEntry, [otherHistory[0]]),
-            [ApprovedTimeLedgerEpoch.ProjectionName], "next-workflow-ledger-delivery", fingerprint);
-        using HttpResponseMessage additionalResponse = await PostWorkloadAsync(host, client, catalog, "/project/v2",
-            EventStoreWorkloadOperations.DomainServiceProject, additionalDelivery);
-        additionalResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await additionalResponse.Content.ReadFromJsonAsync<ProjectionDispatchResponse>(Cancellation)).ShouldNotBeNull()
-            .Outcomes.Single().Status.ShouldBe(ProjectionDispatchStatus.Completed);
+        ProjectionEventDto nextCaptured = otherHistory[0];
+        var nextPending = new ProjectionRequest(Tenant, "timesheets", ExistingApprovedEntry, [nextCaptured]);
+        var nextJournal = new SharedProjectionDelivery(ExistingApprovedEntry, nextCaptured.GlobalPosition,
+            JsonSerializer.SerializeToUtf8Bytes(nextPending, s_json), [2], OwnerSequenceNumber: 1);
+        (await coordinator.JournalAsync(ledgerScope, lease, nextJournal, Cancellation)).ShouldBe(SharedProjectionJournalResult.Journaled);
+        var populatedPending = await coordinator.ReadAsync<JsonObject>(ledgerScope, ApprovedTimeLedgerEpoch.SlotName, Cancellation);
+        populatedPending.Value.ShouldNotBeNull();
+        populatedPending.IsAvailable.ShouldBeTrue();
+        populatedPending.IsStale.ShouldBeTrue();
+        await AssertHumanRefusalAsync(client, "/api/timesheets/approved-ledger", query, "approver");
+        (await coordinator.CatchUpAsync(ledgerScope, (item, generation, token) =>
+            ledgerHandler.FoldCatchUpAsync(item, generation, coordinator, token), Cancellation)).ShouldBe(1);
         (await coordinator.GetStatusAsync(ledgerScope, Cancellation)).ActiveGeneration.ShouldBe(beforeDelivery);
         QueryResult expiredAfterDelivery = await QuerySdkAsync(host, client, catalog, continuation);
         expiredAfterDelivery.Success.ShouldBeFalse();
         expiredAfterDelivery.PayloadBytes.ShouldBeNull();
         ApprovedTimeLedgerReadModel refreshed = ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, pagedEnvelope));
+        refreshed.ProjectionFreshness.State.ShouldBe(ProjectionFreshnessState.Fresh);
+        refreshed.Items.ShouldHaveSingleItem();
         refreshed.NextCursor.ShouldNotBeNullOrWhiteSpace();
         QueryEnvelope refreshedContinuation = pagedEnvelope with { Paging = new(PageSize: 1, Cursor: refreshed.NextCursor) };
         ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, refreshedContinuation)).Items.ShouldHaveSingleItem();
@@ -514,6 +641,54 @@ public sealed class ProjectWorkflowHostTests
         (await foreign.Content.ReadAsStringAsync(Cancellation)).ShouldBeEmpty();
     }
 
+    /// <summary>Discloses a reassigned entry only when the actor can read both sides of its correction lineage.</summary>
+    [Fact]
+    public async Task ReassignedLedgerRetainsBothContributorsOnlyForAuthorizedApprover()
+    {
+        using var root = new WebApplicationFactory<Program>();
+        var catalog = new HttpRouteCatalogFixture();
+        var gateway = Substitute.For<IEventStoreGatewayClient>();
+        using WebApplicationFactory<Program> host = CreateHost(root, catalog, new(), gateway, unavailable: null);
+        using HttpClient client = host.CreateClient();
+        AggregateActor actor = ConnectOwner(host, client, catalog, gateway, ownerSeed: ApprovedOwnerEvents(Entry, "contributor"));
+        await SeedCatalogAsync(host);
+        _ = await host.Services.GetRequiredService<SharedProjectionEpochCoordinator>().RegisterWriterAsync(
+            ApprovedTimeLedgerEpoch.CreateScope(Tenant), ApprovedTimeLedgerEpoch.OrdinaryWriterId, Cancellation);
+        for (int index = 0; index < 3; index++)
+        {
+            await SeedOwnerAsync(actor, index);
+        }
+
+        CorrectApprovedTimeEntry correction = Correction(Capture()) with { Contributor = new("other-contributor") };
+        await SubmitAsync(client, $"/api/timesheets/time-entries/{Entry}/corrections", correction, "approver");
+        var stored = await actor.GetEventsAsync(0);
+        stored.Length.ShouldBe(4);
+        stored[^1].EventTypeName.ShouldBe(typeof(StoredTimeEntryApprovedCorrected).FullName);
+        await RebuildLedgerAsync(host, Entry, DeliveryEvents(stored));
+
+        const string path = "/api/timesheets/approved-ledger";
+        var query = new QueryApprovedTimeLedger { IncludeSupersededRows = true };
+        using HttpResponseMessage approved = await PostHumanAsync(client, path, query, "approver");
+        approved.StatusCode.ShouldBe(HttpStatusCode.OK);
+        ApprovedTimeLedgerReadModel page = (await approved.Content.ReadFromJsonAsync<ApprovedTimeLedgerReadModel>(Cancellation)).ShouldNotBeNull();
+        page.Items.Count.ShouldBe(2);
+        page.Items.Single(row => row.RowState == ApprovedTimeLedgerRowState.Current).Contributor.PartyId.ShouldBe("other-contributor");
+        page.Items.Single(row => row.RowState == ApprovedTimeLedgerRowState.Superseded).Contributor.PartyId.ShouldBe("contributor");
+        foreach (ApprovedTimeLedgerRowReadModel row in page.Items)
+        {
+            TimeEntryApprovedCorrectionEvidence lineage = row.ApprovedCorrection.ShouldNotBeNull();
+            lineage.PreviousValues.Contributor.PartyId.ShouldBe("contributor");
+            lineage.CorrectedValues.Contributor.PartyId.ShouldBe("other-contributor");
+        }
+
+        foreach (string contributor in new[] { "contributor", "other-contributor" })
+        {
+            using HttpResponseMessage denied = await PostHumanAsync(client, path, query, contributor);
+            denied.StatusCode.ShouldBe(HttpStatusCode.OK);
+            (await denied.Content.ReadFromJsonAsync<ApprovedTimeLedgerReadModel>(Cancellation)).ShouldNotBeNull().Items.ShouldBeEmpty();
+        }
+    }
+
     /// <summary>Verifies that a missing workflow authority leaves the owner stream empty and withholds reads.</summary>
     [Theory]
     [InlineData("tenants")]
@@ -542,6 +717,7 @@ public sealed class ProjectWorkflowHostTests
     [InlineData("policy")]
     [InlineData("ledger")]
     [InlineData("ledger-unenrolled")]
+    [InlineData("ledger-building")]
     [InlineData("ledger-offboarded")]
     [InlineData("ledger-catching-up")]
     [InlineData("ledger-degraded")]
@@ -573,6 +749,16 @@ public sealed class ProjectWorkflowHostTests
         {
             await coordinator.OffboardTenantAsync(ledgerScope, "workflow-offboarding-fixture", Cancellation);
         }
+        else if (unavailable == "ledger-building")
+        {
+            _ = await coordinator.BeginAsync(ledgerScope, "rebuild-admission-fixture", "workflow-ledger-inventory",
+                new Dictionary<string, long> { [ExistingApprovedEntry] = 22 }, Cancellation);
+            (await coordinator.GetStatusAsync(ledgerScope, Cancellation)).IsBuilding.ShouldBeTrue();
+            var rebuilding = await coordinator.ReadAsync<JsonObject>(ledgerScope, ApprovedTimeLedgerEpoch.SlotName, Cancellation);
+            rebuilding.Value.ShouldNotBeNull();
+            rebuilding.IsAvailable.ShouldBeTrue();
+            rebuilding.IsStale.ShouldBeTrue();
+        }
         else if (unavailable == "ledger-degraded")
         {
             using IServiceScope scope = host.Services.CreateScope();
@@ -595,6 +781,8 @@ public sealed class ProjectWorkflowHostTests
         string tenant = unavailable == "cross-tenant" ? "different-tenant" : Tenant;
         if (unavailable != "approval-unavailable")
         {
+            await AssertSdkCommandRefusedAsync(host, client, catalog,
+                new CommitProjectTimeEntryRecord(Capture(), new(tenant), new("contributor")), "contributor");
             await AssertHumanRefusalAsync(client, "/api/timesheets/time-entries", Capture(), "contributor", tenant, "refused-capture");
             (await actor.GetEventsAsync(0)).ShouldBeEmpty();
         }
@@ -602,8 +790,11 @@ public sealed class ProjectWorkflowHostTests
         await SeedOwnerAsync(actor, 0);
         if (unavailable != "approval-unavailable")
         {
-            await AssertHumanRefusalAsync(client, $"/api/timesheets/time-entries/{Entry}/submit",
-                new SubmitTimeEntriesForApproval(new("submission"), [new(Entry)], TimeEntrySubmissionScope.SelectedEntries),
+            var submit = new SubmitTimeEntriesForApproval(new("submission"), [new(Entry)], TimeEntrySubmissionScope.SelectedEntries);
+            await AssertSdkCommandRefusedAsync(host, client, catalog,
+                new CommitProjectTimeEntrySubmit(submit, new(tenant), new("contributor")), "contributor",
+                state: await ReadOwnerStateAsync(actor));
+            await AssertHumanRefusalAsync(client, $"/api/timesheets/time-entries/{Entry}/submit", submit,
                 "contributor", tenant, "refused-submit");
             (await actor.GetEventsAsync(0)).Length.ShouldBe(1);
         }
@@ -611,14 +802,20 @@ public sealed class ProjectWorkflowHostTests
         await SeedOwnerAsync(actor, 1);
         if (unavailable != "catalog")
         {
-            await AssertHumanRefusalAsync(client, $"/api/timesheets/time-entries/{Entry}/approve",
-                new ApproveTimeEntry(new(Entry), new("decision")), "approver", tenant, "refused-approval");
+            var approve = new ApproveTimeEntry(new(Entry), new("decision"));
+            await AssertSdkCommandRefusedAsync(host, client, catalog,
+                new CommitProjectTimeEntryApprove(approve, new(tenant), new("approver")), "approver",
+                state: await ReadOwnerStateAsync(actor));
+            await AssertHumanRefusalAsync(client, $"/api/timesheets/time-entries/{Entry}/approve", approve,
+                "approver", tenant, "refused-approval");
             (await actor.GetEventsAsync(0)).Length.ShouldBe(2);
         }
 
         await SeedOwnerAsync(actor, 2);
-        await AssertHumanRefusalAsync(client, $"/api/timesheets/time-entries/{Entry}/corrections",
-            Correction(Capture()), "approver", tenant, "refused-correction");
+        CorrectApprovedTimeEntry correction = Correction(Capture());
+        await AssertSdkCommandRefusedAsync(host, client, catalog,
+            new CommitProjectTimeEntryCorrect(correction, new(tenant), new("approver")), "approver", state: await ReadOwnerStateAsync(actor));
+        await AssertHumanRefusalAsync(client, $"/api/timesheets/time-entries/{Entry}/corrections", correction, "approver", tenant, "refused-correction");
         (await actor.GetEventsAsync(0)).Length.ShouldBe(3);
 
         if (unavailable != "approval-unavailable")
@@ -626,14 +823,17 @@ public sealed class ProjectWorkflowHostTests
             await AssertHumanRefusalAsync(client, "/api/timesheets/approved-ledger",
                 new QueryApprovedTimeLedger { IncludeSupersededRows = true }, "contributor", tenant);
         }
+
+        if (unavailable == "ledger-building")
+        {
+            await gateway.DidNotReceive().SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        }
     }
 
     private static async Task AssertSdkCommandRefusedAsync(
-        WebApplicationFactory<Program> host, HttpClient client, HttpRouteCatalogFixture catalog, RecordTimeEntry capture,
-        string payloadTenant, string payloadActor, string verifiedActor, string? origin = "timesheets", string owner = Entry,
-        string domain = "timesheets")
+        WebApplicationFactory<Program> host, HttpClient client, HttpRouteCatalogFixture catalog, object intent,
+        string verifiedActor, string? origin = "timesheets", string owner = Entry, string domain = "timesheets", DomainServiceCurrentState? state = null)
     {
-        var intent = new CommitProjectTimeEntryRecord(capture, new(payloadTenant), new(payloadActor));
         var extensions = new Dictionary<string, string> { [EventStoreGatewayVerifiedOrigin.ActorExtensionKey] = verifiedActor };
         if (origin is not null)
         {
@@ -647,12 +847,12 @@ public sealed class ProjectWorkflowHostTests
             // The SDK routes foreign domains elsewhere. Verify the processor's own scope gate directly.
             using IServiceScope scope = host.Services.CreateScope();
             var processor = scope.ServiceProvider.GetRequiredService<MagicLinkEventStoreDomainProcessor>();
-            (await processor.ProcessAsync(command, null, Cancellation)).Events.ShouldBeEmpty();
+            (await processor.ProcessAsync(command, state, Cancellation)).Events.ShouldBeEmpty();
             return;
         }
 
         using HttpResponseMessage response = await PostWorkloadAsync(host, client, catalog, "/process",
-            EventStoreWorkloadOperations.DomainServiceProcess, new DomainServiceRequest(command, null));
+            EventStoreWorkloadOperations.DomainServiceProcess, new DomainServiceRequest(command, state));
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await response.Content.ReadFromJsonAsync<DomainServiceWireResult>(s_json, Cancellation)).ShouldNotBeNull()
             .Events.ShouldBeEmpty();
@@ -752,7 +952,7 @@ public sealed class ProjectWorkflowHostTests
 
     private static WebApplicationFactory<Program> CreateHost(WebApplicationFactory<Program> root,
         HttpRouteCatalogFixture catalog, InMemoryReadModelStore store, IEventStoreGatewayClient gateway, string? unavailable,
-        bool contributorIsApprover = false, TimesheetsEvidencePolicyOptions? kernelOptions = null)
+        bool contributorIsApprover = false, TimesheetsEvidencePolicyOptions? kernelOptions = null, ILoggerProvider? logger = null)
         => root.WithWebHostBuilder(builder =>
         {
             builder.UseSetting(DaprAppChannelToken.ConfigurationKey, SecretHeader);
@@ -784,7 +984,14 @@ public sealed class ProjectWorkflowHostTests
             builder.UseSetting("EventStore:Authentication:TokenEndpoint", "https://workflow-authority.example/root/token");
             builder.UseSetting("EventStore:Authentication:ClientId", "workflow-authority");
             builder.UseSetting("EventStore:Authentication:ClientSecret", "isolated-test-credential");
-            builder.ConfigureLogging(logging => logging.ClearProviders());
+            builder.ConfigureLogging(logging =>
+            {
+                logging.ClearProviders();
+                if (logger is not null)
+                {
+                    logging.AddProvider(logger);
+                }
+            });
             builder.ConfigureServices(services =>
             {
                 catalog.Configure(services);
@@ -848,6 +1055,20 @@ public sealed class ProjectWorkflowHostTests
     private static Task DeactivateActivityAsync(WebApplicationFactory<Program> host)
         => DeliverCatalogEventAsync(host, Activity, 2, new ActivityTypeDeactivated(new(Activity)));
 
+    private static async Task RestrictActiveActivityAsync(WebApplicationFactory<Program> host, SharedProjectionEpochCoordinator coordinator)
+    {
+        await DeliverCatalogEventAsync(host, "workflow-activity-policy", 1, new ProjectActivityTypeCatalogRestrictionConfigured(
+            new(Project), IsRestricted: true, [], []));
+        SharedProjectionReadResult<ActivityTypeCatalogReadModel> selected = await coordinator.ReadAsync<ActivityTypeCatalogReadModel>(
+            TenantActivityTypeCatalogEpoch.CreateScope(Tenant), TenantActivityTypeCatalogReadModelAddress.StateKey(new(Tenant)), Cancellation);
+        selected.IsStale.ShouldBeFalse();
+        ActivityTypeCatalogReadModel current = selected.Value.ShouldNotBeNull();
+        ActivityTypeCatalogItem activity = current.Items.ShouldHaveSingleItem();
+        activity.IsActive.ShouldBeTrue();
+        activity.IsAvailableForCapture.ShouldBeTrue();
+        current.ProjectPolicy.ShouldNotBeNull().Restrictions.ShouldHaveSingleItem().IsRestricted.ShouldBeTrue();
+    }
+
     private static async Task DeliverCatalogEventAsync(WebApplicationFactory<Program> host, string owner, long sequence, object payload)
     {
         const long position = 2;
@@ -902,6 +1123,12 @@ public sealed class ProjectWorkflowHostTests
         var command = new CommandEnvelope(message, Tenant, "timesheets", Entry, "fixture-seed",
             JsonSerializer.SerializeToUtf8Bytes(index), message, message, "approver", null);
         (await actor.ProcessCommandAsync(command, Cancellation)).Accepted.ShouldBeTrue();
+    }
+
+    private static async Task<DomainServiceCurrentState> ReadOwnerStateAsync(AggregateActor actor)
+    {
+        var history = await actor.GetEventsAsync(0);
+        return new(null, [.. history.Select(AggregateActor.ToContractEventEnvelope)], 0, history[^1].SequenceNumber);
     }
 
     private static async Task RebuildLedgerAsync(

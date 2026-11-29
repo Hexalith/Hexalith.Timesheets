@@ -43,7 +43,7 @@ internal sealed class ProjectWorkflowSiblingTransport(string? unavailable) : Htt
                     || scope.Paging is not { PageSize: 2, Cursor: null, Offset: null }
                     || scope.Payload is not { ValueKind: JsonValueKind.Object } input
                     || !input.TryGetProperty("UserId", out JsonElement target)
-                    || target.GetString() is not ("contributor" or "approver" or "other-contributor")
+                    || target.GetString() is not ("contributor" or "approver" or "other-contributor" or "workload:eventstore")
                     || scope.EntityId != target.GetString())
                 {
                     return new(HttpStatusCode.BadRequest);

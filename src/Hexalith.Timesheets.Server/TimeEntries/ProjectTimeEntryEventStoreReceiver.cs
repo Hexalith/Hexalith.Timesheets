@@ -12,8 +12,8 @@ using Hexalith.Timesheets.Contracts.References;
 using Hexalith.Timesheets.Contracts.ValueObjects;
 using Hexalith.Timesheets.ReadModels.TimeEntries;
 using Hexalith.Timesheets.Server.ActivityTypes;
-using Hexalith.Timesheets.Server.Authorization;
 using Hexalith.Timesheets.Server.ApprovedTimeLedger;
+using Hexalith.Timesheets.Server.Authorization;
 using Hexalith.Timesheets.Server.MagicLinks;
 using Hexalith.Timesheets.Server.TimeEntries.Commands;
 
@@ -105,8 +105,8 @@ public sealed class ProjectTimeEntryEventStoreReceiver(
                 return Refuse("command-scope");
             }
 
-            if (command is RecordTimeEntry record && !HasLedgerValues(record.ServiceDate, record.BillableState)
-                || command is CorrectApprovedTimeEntry correct && (!HasLedgerValues(correct.ServiceDate, correct.BillableState)
+            if (command is RecordTimeEntry record && !HasLedgerValues(record.ServiceDate, record.BillableState, record.AiMetrics, record.Comment)
+                || command is CorrectApprovedTimeEntry correct && (!HasLedgerValues(correct.ServiceDate, correct.BillableState, correct.AiMetrics, correct.Comment)
                     || correct.ContributorCategory is not (ContributorCategory.Employee or ContributorCategory.ExternalContributor
                         or ContributorCategory.AutomatedAgent)))
             {
@@ -140,11 +140,14 @@ public sealed class ProjectTimeEntryEventStoreReceiver(
             }
 
             DateTimeOffset now = clock.GetUtcNow();
+            if (command is SubmitTimeEntriesForApproval submit)
+            {
+                return await SubmitAsync(context, owner, state, submit, catalog!, now, cancellationToken).ConfigureAwait(false);
+            }
+
             TimesheetsDomainResult? result = command switch
             {
                 RecordTimeEntry item => (await capture.RecordAsync(context, item, state, catalog!, cancellationToken).ConfigureAwait(false)).DomainResult,
-                SubmitTimeEntriesForApproval item => await SubmitAsync(context, owner, state, item, catalog!, now, cancellationToken)
-                    .ConfigureAwait(false),
                 ApproveTimeEntry item => (await approval.ApproveAsync(context, item, state, now, cancellationToken).ConfigureAwait(false)).DomainResult,
                 CorrectApprovedTimeEntry item => (await correction.CorrectAsync(context, item, state, catalog!, now, cancellationToken).ConfigureAwait(false)).DomainResult,
                 _ => null
@@ -152,7 +155,6 @@ public sealed class ProjectTimeEntryEventStoreReceiver(
             return result?.Events switch
             {
                 [TimeEntryRecorded item] => DomainResult.Success([new StoredTimeEntryRecorded(item)]),
-                [TimeEntrySubmitted item] => DomainResult.Success([new StoredTimeEntrySubmitted(item)]),
                 [TimeEntryApproved item] => DomainResult.Success([new StoredTimeEntryApproved(item)]),
                 [TimeEntryApprovedCorrected item] => DomainResult.Success([new StoredTimeEntryApprovedCorrected(item)]),
                 _ => Refuse("owner-transition")
@@ -166,22 +168,26 @@ public sealed class ProjectTimeEntryEventStoreReceiver(
         }
     }
 
-    private static bool HasLedgerValues(DateOnly serviceDate, BillableState billableState)
-        => serviceDate != default && billableState is BillableState.Billable or BillableState.NonBillable;
+    private static bool HasLedgerValues(
+        DateOnly serviceDate, BillableState billableState, AiEffortMetrics? metrics, TimeEntryComment? comment)
+        => serviceDate != default && billableState is BillableState.Billable or BillableState.NonBillable
+            && (metrics is null || Enum.IsDefined(metrics.Availability) && Enum.IsDefined(metrics.TokenAvailability)
+                && metrics.Source is { } source && Enum.IsDefined(source.SourceCategory))
+            // Publication issuance preserves these policy fields in the stored comment.
+            && (comment is null || comment.Policy is { } policy && Enum.IsDefined(policy.InternalDisplay)
+                && Enum.IsDefined(policy.ExportInclusion) && Enum.IsDefined(policy.SupportDiagnostics)
+                && Enum.IsDefined(policy.RetentionCategory));
 
-    private async Task<TimesheetsDomainResult?> SubmitAsync(
+    private async Task<DomainResult> SubmitAsync(
         TimesheetsRequestContext context, TimeEntryId owner, TimeEntryState? state, SubmitTimeEntriesForApproval command,
         ActivityTypeCatalogReadModel catalog, DateTimeOffset now, CancellationToken cancellationToken)
     {
         TimeEntrySubmissionEntryResult result = (await submission.SubmitAsync(context, command,
             new Dictionary<TimeEntryId, TimeEntryState?> { [owner] = state }, catalog, now,
             cancellationToken).ConfigureAwait(false)).Entries.Single();
-        if (result.Authorization.IsAuthorized && !result.AggregateDispatched)
-        {
-            ProjectWorkflowLog.Withheld(logger, "activity-type");
-        }
-
-        return result.DomainResult;
+        return result.DomainResult?.Events is [TimeEntrySubmitted item]
+            ? DomainResult.Success([new StoredTimeEntrySubmitted(item)])
+            : Refuse(result.Authorization.IsAuthorized && !result.AggregateDispatched ? "activity-type" : "owner-transition");
     }
 
     private DomainResult Refuse(string gate)

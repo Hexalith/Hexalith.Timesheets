@@ -362,15 +362,20 @@ public sealed class ApprovedTimeLedgerProjectionTests
         page.CanUseForExport.ShouldBeTrue();
     }
 
-    [Fact]
-    public void LedgerPreservesApprovedCorrectionLineageAndIncludesSupersededRowsOnlyWhenRequested()
+    /// <summary>Preserves the same correction evidence when owner events are wrapped for storage.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LedgerPreservesApprovedCorrectionLineageAndIncludesSupersededRowsOnlyWhenRequested(bool wrapped)
     {
-        TimeEntryProjectionEvent duplicateCorrection = Event("m4", 4, ApprovedCorrected("time-entry-1", 75));
+        TimeEntryApproved approved = Approved(LedgerEntry);
+        TimeEntryApprovedCorrected corrected = ApprovedCorrected(LedgerEntry, 75);
+        TimeEntryProjectionEvent duplicateCorrection = Event("m4", 4, wrapped ? new StoredTimeEntryApprovedCorrected(corrected) : corrected);
         TimeEntryProjectionEvent[] events =
         [
-            Event("m1", 1, Recorded("time-entry-1", 45)),
-            Event("m2", 2, Submitted("time-entry-1")),
-            Event("m3", 3, Approved("time-entry-1")),
+            Event("m1", 1, Recorded(LedgerEntry, 45)),
+            Event("m2", 2, Submitted(LedgerEntry)),
+            Event("m3", 3, wrapped ? new StoredTimeEntryApproved(approved) : approved),
             duplicateCorrection,
             duplicateCorrection
         ];
@@ -387,7 +392,8 @@ public sealed class ApprovedTimeLedgerProjectionTests
         ApprovedTimeLedgerRowReadModel current = currentOnly.Items.ShouldHaveSingleItem();
         current.DurationMinutes.ShouldBe(75);
         current.RowState.ShouldBe(ApprovedTimeLedgerRowState.Current);
-        current.ApprovedCorrection.ShouldNotBeNull();
+        current.ApprovalDecision.TimeEntryApprovalDecisionId.ShouldBe(approved.TimeEntryApprovalDecisionId);
+        current.ApprovedCorrection.ShouldNotBeNull().TimeEntryCorrectionId.ShouldBe(corrected.TimeEntryCorrectionId);
         current.Comment.ShouldBeNull();
         current.CommentProjectionState.ShouldBe(TimesheetsCommentPolicyDecision.PolicyRequired);
         current.EventLineage.Select(static item => item.EventName)

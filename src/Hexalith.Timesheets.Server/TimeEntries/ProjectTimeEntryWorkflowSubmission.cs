@@ -4,8 +4,9 @@ using Hexalith.EventStore.Contracts.Commands;
 using Hexalith.Timesheets.Contracts;
 using Hexalith.Timesheets.Contracts.Commands.TimeEntries;
 using Hexalith.Timesheets.Contracts.ValueObjects;
-using Hexalith.Timesheets.Server.Authorization;
 using Hexalith.Timesheets.Server.ApprovedTimeLedger;
+using Hexalith.Timesheets.Server.Authorization;
+using Hexalith.Timesheets.Server.Exports;
 using Hexalith.Timesheets.Server.MagicLinks;
 using Hexalith.Timesheets.Server.TimeEntries.Commands;
 
@@ -23,6 +24,7 @@ public sealed class ProjectTimeEntryWorkflowSubmission(
         TimesheetsRequestContext context, TimeEntryId owner, object command, string requestKey, CancellationToken cancellationToken)
     {
         if (!context.IsProjectWorkflow || context.Tenant is null || context.Actor is null || owner is null
+            || ApprovedTimeExportReceipt.IsReceiptOwner(owner.Value)
             || owner.Value.Length > 256 || !char.IsAsciiLetterOrDigit(owner.Value[0])
             || !char.IsAsciiLetterOrDigit(owner.Value[^1]) || owner.Value.Any(character => !char.IsAsciiLetterOrDigit(character)
                 && character is not ('.' or '_' or '-'))
@@ -98,11 +100,11 @@ public sealed class ProjectTimeEntryWorkflowSubmission(
                 return ProjectTimeEntrySubmissionOutcome.Committed;
             }
 
-            if (exactStatus && (status is
-                { Status: nameof(CommandStatus.PublishFailed), StatusCode: (int)CommandStatus.PublishFailed }
+            if (exactStatus && status is
+                { Status: nameof(CommandStatus.PublishFailed), StatusCode: (int)CommandStatus.PublishFailed, Retryable: not true }
+                or { Status: nameof(CommandStatus.Completed), StatusCode: (int)CommandStatus.Completed }
                 or { Status: nameof(CommandStatus.TimedOut), StatusCode: (int)CommandStatus.TimedOut }
-                || status is { Status: nameof(CommandStatus.Rejected), StatusCode: (int)CommandStatus.Rejected, Retryable: not true }
-                    && !string.IsNullOrWhiteSpace(status.FailureReason)))
+                or { Status: nameof(CommandStatus.Rejected), StatusCode: (int)CommandStatus.Rejected, Retryable: not true })
             {
                 ProjectWorkflowLog.Withheld(logger, "terminal-outcome-unknown");
                 return ProjectTimeEntrySubmissionOutcome.TerminalOutcomeUnknown;
