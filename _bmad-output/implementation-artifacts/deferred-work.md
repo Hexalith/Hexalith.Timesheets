@@ -1904,3 +1904,7 @@ Local Aspire 13.6.4 qualification update, 2026-10-28: the new independent checko
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-7-wire-one-project-capture-to-ledger-workflow.md`
   summary: Return a controlled HTTP response for an unsupported JSON charset on external recording requests.
   evidence: A disposable ASP.NET probe reproduced HTTP 500 with the prior framework binder and the existing manual binder. External recording media handling belongs to Story 6.5.
+
+## Deferred from: code review of spec-6-7-wire-one-project-capture-to-ledger-workflow (2026-11-29, second pass)
+
+- [MEDIUM] `ApprovedTimeLedgerQueryHandler.ExecuteAsync` (`src/Hexalith.Timesheets.Server/ApprovedTimeLedger/ApprovedTimeLedgerQueryHandler.cs:55-57`) returns `QueryResult.FromPayload(...)` with `projectionType: null` and `metadata: null`, omitting SDK provenance (`ProjectionBacked`), lifecycle (`Current`), and `QueryPagingMetadata` headers for gateway callers — deferred: pre-existing from `5e2cf95`; surfacing EventStore `QueryResponseMetadata` requires plumbing `SharedProjectionReadResult` metadata through `ApprovedTimeLedgerQueryService` / `ApprovedTimeLedgerQueryResult` (clients currently read `ApprovedTimeLedgerReadModel.NextCursor` and `ProjectionFreshness` from the payload).
