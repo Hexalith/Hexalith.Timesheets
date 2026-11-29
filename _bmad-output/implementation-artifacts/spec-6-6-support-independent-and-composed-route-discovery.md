@@ -2,7 +2,7 @@
 title: 'Support independent and composed route discovery'
 type: 'feature'
 created: '2026-11-28'
-status: 'done'
+status: 'in-progress'
 baseline_commit: 'e28c715ce90da75e86e55f1b0eefb1c955cbfc8b'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -90,6 +90,27 @@ context:
 - `low` (`blind-hunter`): Spec frontmatter `status: 'done'` vs `sprint-status.yaml` `review` — rejected per review triage rule (findings whose fix is to edit the spec under review are rejected; sprint status is synced at review completion).
 - `low` (`edge-case-hunter`): `verify_restored_candidates` empty `package_ids` tuple — unreachable from any caller (`main()` always supplies 1-tuples from `load_manifest()` or 2-tuple `COMPOSED_PACKAGES`), so adding a defensive branch adds complexity for an unreachable internal input.
 - `false` (`edge-case-hunter`): `write_consumer` empty or dotless `package_ids` — disproven because `main()` only passes manifest-validated `Hexalith.Timesheets.*` IDs and `COMPOSED_PACKAGES`, and a dotless ID already fails loudly with `IndexError`.
+
+### Review Findings — Re-review 2026-11-29 (`e28c715..b8fbbb7`, Story 6.6 paths)
+
+- [ ] [Review][Patch] Tell package-consumer hosts how to obtain single-assembly composed discovery: the guide's Aspire split-owner instruction names `Hexalith.Timesheets.dll`, which exists only in this repository's unpacked HTTP host, and no packed assembly carries the complete inventory, so an external host naming `Projections.dll` (empty `Commands`) or `Server.dll` (no projections) is refused by `ValidateSplitAdapters` or a single-declaration reader; document declaring the host's own composed `[assembly: RouteCatalogDeclarationSource]` (the `TimesheetsHostRouteCatalogDeclarations` pattern) or discovering both owner assemblies (`medium`, `blind-hunter+edge-case-hunter`) [docs/ci-cd.md:193-197]
+- [ ] [Review][Patch] Cover `main()` orchestration with a unit test asserting the six manifest consumers plus `("Composed", COMPOSED_PACKAGES)` each pass through write, restore, verify, build, and run; deleting the `consumers.append` line currently leaves every Python test and the CI lane green (`medium`, `blind-hunter+verification-gap`) [scripts/validate-consumer-package-references.py:154-166]
+- [ ] [Review][Patch] Complete the before/after migration list with direct `TimesheetsProjectionRouteCatalogDeclarations.Routes` / `.Operations` replacements (`TimesheetsRouteCatalogDeclarations.Routes` / `.Operations` or the composed host members) and note that 3.0.0 receiver methods include `query` alongside `process` and `project/v2` (`low`, `blind-hunter+acceptance-auditor`) [docs/ci-cd.md:173-191]
+- [ ] [Review][Patch] Correct the `[Obsolete]` rationale: EventStore reads `Commands` through `GetProperty("Commands")`, which `[Obsolete]` does not affect; the member must exist because `ValidateSplitAdapters` and catalog readers require a `Commands` inventory on every declaration source (`low`, `blind-hunter`) [docs/ci-cd.md:160-167]
+- [ ] [Review][Patch] Assert the `missing-server-owner` refusal category (`RouteCatalogUnavailableException.Category`, expected `RouteCatalogRefusalReason.Inventory`) so the case proves the projections-only candidate disagrees with the untransformed live host inventory rather than any of the many authority refusals (`low`, `blind-hunter+acceptance-auditor`) [tests/Hexalith.Timesheets.IntegrationTests/MagicLinkConfirmationHttpBoundaryTests.RouteCatalog.cs:77-80]
+- [ ] [Review][Patch] Delete the stale maintainer release note from the consumer-linked migration section; `67eca81` already carries the `!` marker and `BREAKING CHANGE` footer that drive the 3.0.0 release (`low`, `blind-hunter`) [docs/ci-cd.md:199-201]
+- [x] [Review][Defer] AppHost split-owner artifact selection remains unverified, and the only recorded `PrepareEventStoreDevelopmentOwnerAsync` probe (10 routes, 10 operations, 6 policies, 10 receivers) predates Story 6.7's 16-route inventory and `query` receiver (`medium`, `verification-gap+blind-hunter+acceptance-auditor`) [src/Hexalith.Timesheets.AppHost/Program.cs:259-260] — deferred: carried; requires Story 3.6's isolated Dapr/Aspire lane, which must verify the current 16-route inventory.
+- [x] [Review][Defer] `CreateIntent` is never exercised for the four `CommitProjectTimeEntry*` adapters (`medium`, `verification-gap`) [src/Hexalith.Timesheets.Server/Runtime/TimesheetsRouteCatalogDeclarations.cs:74-75] — deferred: carried; introduced by Story 6.7 (`5e2cf95`), not Story 6.6.
+
+#### Rejected
+
+- `false` (`blind-hunter`): Server `ReceiverMethods` chooses `query` by object identity, so a second query would silently get `process` — `RouteContractDeclaration` is a record compared by value, and `DevelopmentDomainRouteCatalog` derives `query` independently from installed handlers, so a wrong mapping fails the fixture receiver check and `ComposedCatalogRequiresEveryInstalledOwnerAndMatchingReceiver` loudly.
+- `low` (`blind-hunter+acceptance-auditor`): `TimesheetsHostRouteCatalogDeclarations` incomplete/duplicate/receiver-drift guards lack failing-case tests — the static `_owners` need a new test seam to reach those branches, and attribute removal is already caught by the per-assembly discovery tests.
+- `low` (`blind-hunter`): `SURFACES`, `ALLOWED_CANDIDATE_DEPENDENCIES`, and `HOST_ONLY_CONTRACTS` can drift from the project graph — a new manifest package fails loudly with `KeyError`, a new candidate edge fails the leak check, and deriving the tables from project files adds complexity for an unlikely change.
+- `false`/`low` (`blind-hunter`): Leak diagnostics became less specific — the previous message also printed only the requested package ID; the untested leak combinations exercise table data through already-covered generic set logic.
+- `low` (`blind-hunter`): Inventory counts (16/10/5) are hard-coded in the fixture and route-catalog tests — the counts are deliberate pins that fail loudly with an obvious one-line update.
+- `false`/`low` (`blind-hunter`): Boundary decision record and architecture link were not updated — `architecture.md` still links the Projections file, which is now exactly the projection inventory, and its rule already states the composed-enrollment requirement; no named reader is misled by the missing boundary-record entry.
+- `low` (`acceptance-auditor`): Frozen intent and acceptance counts (10 routes, 6 commands, 4 projections) no longer match the 16-route inventory after Story 6.7 — rejected per triage rule because the fix edits the spec under review; renegotiating the frozen counts remains a human decision.
 
 ## Implementation Notes
 

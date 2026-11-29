@@ -1875,3 +1875,8 @@ Local Aspire 13.6.4 qualification update, 2026-10-28: the new independent checko
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-6-support-independent-and-composed-route-discovery.md`
   summary: Prevent `tryRecoverCommit` from reporting committed when `SubmitWorkloadCommandAsync` returns `ResultPayloadOmissionReason.PublishFailed` with absent status (Story 6.5 `2204928`/`5af6ab2`).
   evidence: Verified at `src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkDurableSubmissionService.cs:700-706` and `SubmitCommandResponse.cs:19`; `canRecover` checks only `accepted.CorrelationId == messageId` without excluding `ResultPayloadOmissionReason.PublishFailed`.
+
+## Deferred from: code review of spec-6-6-support-independent-and-composed-route-discovery (2026-11-29)
+
+- [MEDIUM] AppHost split-owner artifact selection (`src/Hexalith.Timesheets.AppHost/Program.cs:259-260`) remains unverified, and the only recorded `PrepareEventStoreDevelopmentOwnerAsync` probe (10 routes, 10 operations, 6 policies, 10 receiver methods) predates Story 6.7's 16-route inventory (10 commands, 5 projections, 1 `query` route) — carried; when Story 3.6's isolated Dapr/Aspire lane runs, verify the current inventory, including the `query` receiver, through `ValidateSplitAdapters` and `BuildCatalog` (extends the existing Story 6.6 deferral).
+- [MEDIUM] `CreateIntent` is never exercised for the four `CommitProjectTimeEntry*` idempotency adapters (`src/Hexalith.Timesheets.Server/Runtime/TimesheetsRouteCatalogDeclarations.cs:74-75`) — carried; introduced by Story 6.7 (`5e2cf95`), not Story 6.6; track under the existing Story 6.7 test-coverage deferral.
