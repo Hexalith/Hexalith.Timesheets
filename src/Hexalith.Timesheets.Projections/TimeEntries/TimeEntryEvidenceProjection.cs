@@ -26,23 +26,64 @@ public sealed class TimeEntryEvidenceProjection
 
         checkpoint.ValidateTenant(tenantId);
 
+        TimeEntryProjectionEvent[] delivered = [.. events];
+        ValidateDeliveryTenants(delivered, tenantId);
+
+        IEnumerable<TimeEntryProjectionEvent> canonical = TimeEntryStoredEventNormalizer.Normalize(delivered)
+            .Select(item =>
+            {
+                ValidatePayloadTenant(item.Payload, tenantId);
+                return item;
+            });
+        return Fold(timeEntryId, canonical, checkpoint);
+    }
+
+    /// <summary>Projects each lifecycle owner from the same canonical tenant history.</summary>
+    /// <remarks>The caller validates that the checkpoint belongs to the requested tenant.</remarks>
+    internal IEnumerable<TimeEntryEvidenceReadModel> ProjectTenantHistory(
+        string tenantId,
+        IEnumerable<TimeEntryProjectionEvent> events,
+        TimesheetsProjectionCheckpoint checkpoint)
+    {
+        IReadOnlyList<TimeEntryProjectionEvent> canonical = TimeEntryStoredEventNormalizer.Normalize(events);
+        ILookup<TimeEntryId, TimeEntryProjectionEvent> streams = canonical
+            .Select(static item => (Owner: LifecycleOwnerOf(item.Payload), Event: item))
+            .Where(static item => item.Owner is not null)
+            .ToLookup(static item => item.Owner!, static item => item.Event);
+
+        if (streams.Count == 0)
+        {
+            yield break;
+        }
+
+        // Validate all retained deliveries, including terminal and unrecognized events,
+        // before inspecting their payload tenants.
+        ValidateDeliveryTenants(canonical, tenantId);
+        foreach (TimeEntryProjectionEvent item in canonical)
+        {
+            ValidatePayloadTenant(item.Payload, tenantId);
+        }
+
+        foreach (IGrouping<TimeEntryId, TimeEntryProjectionEvent> stream in streams)
+        {
+            TimeEntryEvidenceReadModel? evidence = Fold(stream.Key, stream, checkpoint);
+            if (evidence is not null)
+            {
+                yield return evidence;
+            }
+        }
+    }
+
+    private static TimeEntryEvidenceReadModel? Fold(
+        TimeEntryId timeEntryId,
+        IEnumerable<TimeEntryProjectionEvent> canonical,
+        TimesheetsProjectionCheckpoint checkpoint)
+    {
         TimeEntryEvidenceReadModel? model = null;
         List<TimeEntryEventLineageItem> lineage = [];
 
-        TimeEntryProjectionEvent[] delivered = [.. events];
-        if (delivered.Any(item => !StringComparer.Ordinal.Equals(item.TenantId, tenantId)))
+        foreach (TimeEntryProjectionEvent projectionEvent in canonical)
         {
-            throw new InvalidOperationException("Time Entry delivery tenant does not match the requested projection.");
-        }
-
-        foreach (TimeEntryProjectionEvent projectionEvent in TimeEntryStoredEventNormalizer.Normalize(delivered))
-        {
-            if (!StringComparer.Ordinal.Equals(projectionEvent.TenantId, tenantId)
-                || !MatchesTenant(projectionEvent.Payload, tenantId))
-            {
-                throw new InvalidOperationException("Time Entry event tenant does not match the requested projection.");
-            }
-
             TimeEntryEvidenceReadModel? next = ProjectNextCore(timeEntryId, model, projectionEvent, checkpoint, []);
             if (next is not null)
             {
@@ -122,7 +163,7 @@ public sealed class TimeEntryEvidenceProjection
                 && corrected.SourceApprovalDecisionId == current.ApprovalDecision.TimeEntryApprovalDecisionId
                 && corrected.SourceApprovalScope == current.ApprovalDecision.ApprovalScope
                 => Apply(corrected, current, checkpoint, lineage),
-            _ when IsSelectedOwnerEvent(item.Payload, timeEntryId)
+            _ when LifecycleOwnerOf(item.Payload) == timeEntryId
                 => throw new InvalidOperationException("Time Entry evidence contradicts its preceding lifecycle or scope."),
             _ => null
         };
@@ -130,19 +171,35 @@ public sealed class TimeEntryEvidenceProjection
     private static bool MatchesPreviousScope(TimeEntryCorrectionValues previous, TimeEntryEvidenceReadModel current)
         => previous.ActivityTypeScope is null || previous.ActivityTypeScope == current.ActivityTypeScope;
 
-    private static bool IsSelectedOwnerEvent(object payload, TimeEntryId owner)
+    private static TimeEntryId? LifecycleOwnerOf(object payload)
         => payload switch
         {
-            TimeEntryRecorded item => item.TimeEntryId == owner,
-            TimeEntrySubmitted item => item.TimeEntryId == owner,
-            TimeEntryContributorConfirmed item => item.TimeEntryId == owner,
-            TimeEntryAdjustedThroughMagicLink item => item.TimeEntryId == owner,
-            TimeEntryApproved item => item.TimeEntryId == owner,
-            TimeEntryRejected item => item.TimeEntryId == owner,
-            TimeEntryCorrected item => item.TimeEntryId == owner,
-            TimeEntryApprovedCorrected item => item.TimeEntryId == owner,
-            _ => false
+            TimeEntryRecorded item => item.TimeEntryId,
+            TimeEntrySubmitted item => item.TimeEntryId,
+            TimeEntryContributorConfirmed item => item.TimeEntryId,
+            TimeEntryAdjustedThroughMagicLink item => item.TimeEntryId,
+            TimeEntryApproved item => item.TimeEntryId,
+            TimeEntryRejected item => item.TimeEntryId,
+            TimeEntryCorrected item => item.TimeEntryId,
+            TimeEntryApprovedCorrected item => item.TimeEntryId,
+            _ => null
         };
+
+    private static void ValidateDeliveryTenants(IEnumerable<TimeEntryProjectionEvent> events, string tenantId)
+    {
+        if (events.Any(item => !StringComparer.Ordinal.Equals(item.TenantId, tenantId)))
+        {
+            throw new InvalidOperationException("Time Entry delivery tenant does not match the requested projection.");
+        }
+    }
+
+    private static void ValidatePayloadTenant(object payload, string tenantId)
+    {
+        if (!MatchesTenant(payload, tenantId))
+        {
+            throw new InvalidOperationException("Time Entry event tenant does not match the requested projection.");
+        }
+    }
 
     /// <summary>Checks the tenant reference of recognized stored payloads.</summary>
     internal static bool MatchesTenant(object payload, string tenantId)

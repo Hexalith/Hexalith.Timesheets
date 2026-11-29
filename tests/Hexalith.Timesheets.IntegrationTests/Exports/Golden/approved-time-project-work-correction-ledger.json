@@ -1,0 +1,567 @@
+[
+  {
+    "TimeEntryId": {
+      "Value": "time-entry-1"
+    },
+    "Contributor": {
+      "PartyId": "party-1"
+    },
+    "Target": {
+      "TargetKind": "Project",
+      "TargetId": "project-1"
+    },
+    "ServiceDate": "2026-06-19",
+    "DurationMinutes": 30,
+    "ActivityTypeId": {
+      "Value": "activity-type-1"
+    },
+    "ActivityTypeScope": "Tenant",
+    "BillableState": "Billable",
+    "ContributorCategory": "Employee",
+    "ApprovalDecision": {
+      "TimeEntryId": {
+        "Value": "time-entry-1"
+      },
+      "TimeEntryApprovalDecisionId": {
+        "Value": "decision-1"
+      },
+      "Approver": {
+        "PartyId": "approver-1"
+      },
+      "Tenant": {
+        "TenantId": "tenant-1"
+      },
+      "DecidedAtUtc": "2026-06-19T13:00:00+00:00",
+      "ApprovalState": "Approved",
+      "ApprovalScope": "IndividualEntry",
+      "AuthoritySource": {
+        "Action": "EntryApproval",
+        "Source": "ProjectApprover",
+        "DecisionState": "Allowed",
+        "PolicyKey": "timesheets.approval-authority.v1",
+        "PolicyVersion": "v1",
+        "Freshness": {
+          "State": "Fresh",
+          "Cursor": null,
+          "AsOfUtc": null,
+          "Detail": null
+        }
+      },
+      "Reason": null
+    },
+    "LockEvidence": {
+      "LockState": "LockedFromDirectEdit",
+      "SourceApprovalDecisionId": {
+        "Value": "decision-1"
+      },
+      "SourceApprovalScope": "IndividualEntry",
+      "LockedBy": {
+        "PartyId": "approver-1"
+      },
+      "LockedAtUtc": "2026-06-19T13:00:00+00:00",
+      "Explanation": "Approved entries are locked from direct edits."
+    },
+    "RowState": "Current",
+    "ProjectionFreshness": {
+      "State": "Fresh",
+      "Cursor": "7",
+      "AsOfUtc": null,
+      "Detail": null
+    },
+    "AiMetrics": {
+      "Availability": "Unavailable",
+      "WallClockDurationMilliseconds": null,
+      "ModelRuntimeMilliseconds": null,
+      "BillableEffortMinutes": null,
+      "ProviderInputTokenCount": null,
+      "ProviderOutputTokenCount": null,
+      "ProviderTotalTokenCount": null,
+      "Source": {
+        "SourceCategory": "Unavailable",
+        "ProviderName": null,
+        "ToolName": null,
+        "WorkExecutionId": null
+      },
+      "TokenAvailability": "Unavailable"
+    },
+    "ApprovedCorrection": null,
+    "Correction": null,
+    "EventLineage": [
+      {
+        "EventName": "TimeEntryRecorded",
+        "Ordinal": 1,
+        "SourceAuthority": "TimesheetsDomainEvents"
+      },
+      {
+        "EventName": "TimeEntrySubmitted",
+        "Ordinal": 2,
+        "SourceAuthority": "TimesheetsDomainEvents"
+      },
+      {
+        "EventName": "TimeEntryApproved",
+        "Ordinal": 3,
+        "SourceAuthority": "TimesheetsDomainEvents"
+      }
+    ],
+    "DisplayHydration": {
+      "Contributor": {
+        "State": "Unavailable",
+        "Label": null,
+        "AsOfUtc": null,
+        "Detail": "Display hydration is unavailable."
+      },
+      "Target": {
+        "State": "Unavailable",
+        "Label": null,
+        "AsOfUtc": null,
+        "Detail": "Display hydration is unavailable."
+      },
+      "ActivityType": {
+        "State": "Unavailable",
+        "Label": null,
+        "AsOfUtc": null,
+        "Detail": "Display hydration is unavailable."
+      }
+    },
+    "CommentProjectionState": "Unknown",
+    "Comment": null
+  },
+  {
+    "TimeEntryId": {
+      "Value": "time-entry-2"
+    },
+    "Contributor": {
+      "PartyId": "party-1"
+    },
+    "Target": {
+      "TargetKind": "Work",
+      "TargetId": "work-1"
+    },
+    "ServiceDate": "2026-06-19",
+    "DurationMinutes": 60,
+    "ActivityTypeId": {
+      "Value": "activity-type-1"
+    },
+    "ActivityTypeScope": "Tenant",
+    "BillableState": "Billable",
+    "ContributorCategory": "Employee",
+    "ApprovalDecision": {
+      "TimeEntryId": {
+        "Value": "time-entry-2"
+      },
+      "TimeEntryApprovalDecisionId": {
+        "Value": "decision-2"
+      },
+      "Approver": {
+        "PartyId": "approver-1"
+      },
+      "Tenant": {
+        "TenantId": "tenant-1"
+      },
+      "DecidedAtUtc": "2026-06-19T13:00:00+00:00",
+      "ApprovalState": "Approved",
+      "ApprovalScope": "IndividualEntry",
+      "AuthoritySource": {
+        "Action": "EntryApproval",
+        "Source": "ProjectApprover",
+        "DecisionState": "Allowed",
+        "PolicyKey": "timesheets.approval-authority.v1",
+        "PolicyVersion": "v1",
+        "Freshness": {
+          "State": "Fresh",
+          "Cursor": null,
+          "AsOfUtc": null,
+          "Detail": null
+        }
+      },
+      "Reason": null
+    },
+    "LockEvidence": {
+      "LockState": "LockedFromDirectEdit",
+      "SourceApprovalDecisionId": {
+        "Value": "decision-2"
+      },
+      "SourceApprovalScope": "IndividualEntry",
+      "LockedBy": {
+        "PartyId": "approver-1"
+      },
+      "LockedAtUtc": "2026-06-19T13:00:00+00:00",
+      "Explanation": "Approved entries are locked from direct edits."
+    },
+    "RowState": "Current",
+    "ProjectionFreshness": {
+      "State": "Fresh",
+      "Cursor": "7",
+      "AsOfUtc": null,
+      "Detail": null
+    },
+    "AiMetrics": {
+      "Availability": "Unavailable",
+      "WallClockDurationMilliseconds": null,
+      "ModelRuntimeMilliseconds": null,
+      "BillableEffortMinutes": null,
+      "ProviderInputTokenCount": null,
+      "ProviderOutputTokenCount": null,
+      "ProviderTotalTokenCount": null,
+      "Source": {
+        "SourceCategory": "Unavailable",
+        "ProviderName": null,
+        "ToolName": null,
+        "WorkExecutionId": null
+      },
+      "TokenAvailability": "Unavailable"
+    },
+    "ApprovedCorrection": {
+      "TimeEntryId": {
+        "Value": "time-entry-2"
+      },
+      "TimeEntryCorrectionId": {
+        "Value": "approved-correction-1"
+      },
+      "CorrectedBy": {
+        "PartyId": "operator-1"
+      },
+      "Tenant": {
+        "TenantId": "tenant-1"
+      },
+      "CorrectedAtUtc": "2026-06-20T09:30:00+00:00",
+      "Reason": {
+        "Value": "Correct approved duration after audit review."
+      },
+      "SourceApprovalDecisionId": {
+        "Value": "decision-2"
+      },
+      "SourceApprovalScope": "IndividualEntry",
+      "PreviousValues": {
+        "Target": {
+          "TargetKind": "Work",
+          "TargetId": "work-1"
+        },
+        "Contributor": {
+          "PartyId": "party-1"
+        },
+        "ActivityTypeId": {
+          "Value": "activity-type-1"
+        },
+        "ServiceDate": "2026-06-19",
+        "DurationMinutes": 45,
+        "BillableState": "Billable",
+        "ContributorCategory": "Employee",
+        "AiMetrics": {
+          "Availability": "Unavailable",
+          "WallClockDurationMilliseconds": null,
+          "ModelRuntimeMilliseconds": null,
+          "BillableEffortMinutes": null,
+          "ProviderInputTokenCount": null,
+          "ProviderOutputTokenCount": null,
+          "ProviderTotalTokenCount": null,
+          "Source": {
+            "SourceCategory": "Unavailable",
+            "ProviderName": null,
+            "ToolName": null,
+            "WorkExecutionId": null
+          },
+          "TokenAvailability": "Unavailable"
+        },
+        "Comment": null
+      },
+      "CorrectedValues": {
+        "Target": {
+          "TargetKind": "Work",
+          "TargetId": "work-1"
+        },
+        "Contributor": {
+          "PartyId": "party-1"
+        },
+        "ActivityTypeId": {
+          "Value": "activity-type-1"
+        },
+        "ServiceDate": "2026-06-19",
+        "DurationMinutes": 60,
+        "BillableState": "Billable",
+        "ContributorCategory": "Employee",
+        "AiMetrics": {
+          "Availability": "Unavailable",
+          "WallClockDurationMilliseconds": null,
+          "ModelRuntimeMilliseconds": null,
+          "BillableEffortMinutes": null,
+          "ProviderInputTokenCount": null,
+          "ProviderOutputTokenCount": null,
+          "ProviderTotalTokenCount": null,
+          "Source": {
+            "SourceCategory": "Unavailable",
+            "ProviderName": null,
+            "ToolName": null,
+            "WorkExecutionId": null
+          },
+          "TokenAvailability": "Unavailable"
+        },
+        "Comment": null
+      },
+      "ApprovalState": "Approved",
+      "CorrectionState": "Corrected"
+    },
+    "Correction": null,
+    "EventLineage": [
+      {
+        "EventName": "TimeEntryRecorded",
+        "Ordinal": 1,
+        "SourceAuthority": "TimesheetsDomainEvents"
+      },
+      {
+        "EventName": "TimeEntrySubmitted",
+        "Ordinal": 2,
+        "SourceAuthority": "TimesheetsDomainEvents"
+      },
+      {
+        "EventName": "TimeEntryApproved",
+        "Ordinal": 3,
+        "SourceAuthority": "TimesheetsDomainEvents"
+      },
+      {
+        "EventName": "TimeEntryApprovedCorrected",
+        "Ordinal": 4,
+        "SourceAuthority": "TimesheetsDomainEvents"
+      }
+    ],
+    "DisplayHydration": {
+      "Contributor": {
+        "State": "Unavailable",
+        "Label": null,
+        "AsOfUtc": null,
+        "Detail": "Display hydration is unavailable."
+      },
+      "Target": {
+        "State": "Unavailable",
+        "Label": null,
+        "AsOfUtc": null,
+        "Detail": "Display hydration is unavailable."
+      },
+      "ActivityType": {
+        "State": "Unavailable",
+        "Label": null,
+        "AsOfUtc": null,
+        "Detail": "Display hydration is unavailable."
+      }
+    },
+    "CommentProjectionState": "Unknown",
+    "Comment": null
+  },
+  {
+    "TimeEntryId": {
+      "Value": "time-entry-2"
+    },
+    "Contributor": {
+      "PartyId": "party-1"
+    },
+    "Target": {
+      "TargetKind": "Work",
+      "TargetId": "work-1"
+    },
+    "ServiceDate": "2026-06-19",
+    "DurationMinutes": 45,
+    "ActivityTypeId": {
+      "Value": "activity-type-1"
+    },
+    "ActivityTypeScope": "Tenant",
+    "BillableState": "Billable",
+    "ContributorCategory": "Employee",
+    "ApprovalDecision": {
+      "TimeEntryId": {
+        "Value": "time-entry-2"
+      },
+      "TimeEntryApprovalDecisionId": {
+        "Value": "decision-2"
+      },
+      "Approver": {
+        "PartyId": "approver-1"
+      },
+      "Tenant": {
+        "TenantId": "tenant-1"
+      },
+      "DecidedAtUtc": "2026-06-19T13:00:00+00:00",
+      "ApprovalState": "Approved",
+      "ApprovalScope": "IndividualEntry",
+      "AuthoritySource": {
+        "Action": "EntryApproval",
+        "Source": "ProjectApprover",
+        "DecisionState": "Allowed",
+        "PolicyKey": "timesheets.approval-authority.v1",
+        "PolicyVersion": "v1",
+        "Freshness": {
+          "State": "Fresh",
+          "Cursor": null,
+          "AsOfUtc": null,
+          "Detail": null
+        }
+      },
+      "Reason": null
+    },
+    "LockEvidence": {
+      "LockState": "SupersededLocked",
+      "SourceApprovalDecisionId": null,
+      "SourceApprovalScope": "Unknown",
+      "LockedBy": null,
+      "LockedAtUtc": null,
+      "Explanation": "Superseded entries are locked from direct edits."
+    },
+    "RowState": "Superseded",
+    "ProjectionFreshness": {
+      "State": "Fresh",
+      "Cursor": "7",
+      "AsOfUtc": null,
+      "Detail": null
+    },
+    "AiMetrics": {
+      "Availability": "Unavailable",
+      "WallClockDurationMilliseconds": null,
+      "ModelRuntimeMilliseconds": null,
+      "BillableEffortMinutes": null,
+      "ProviderInputTokenCount": null,
+      "ProviderOutputTokenCount": null,
+      "ProviderTotalTokenCount": null,
+      "Source": {
+        "SourceCategory": "Unavailable",
+        "ProviderName": null,
+        "ToolName": null,
+        "WorkExecutionId": null
+      },
+      "TokenAvailability": "Unavailable"
+    },
+    "ApprovedCorrection": {
+      "TimeEntryId": {
+        "Value": "time-entry-2"
+      },
+      "TimeEntryCorrectionId": {
+        "Value": "approved-correction-1"
+      },
+      "CorrectedBy": {
+        "PartyId": "operator-1"
+      },
+      "Tenant": {
+        "TenantId": "tenant-1"
+      },
+      "CorrectedAtUtc": "2026-06-20T09:30:00+00:00",
+      "Reason": {
+        "Value": "Correct approved duration after audit review."
+      },
+      "SourceApprovalDecisionId": {
+        "Value": "decision-2"
+      },
+      "SourceApprovalScope": "IndividualEntry",
+      "PreviousValues": {
+        "Target": {
+          "TargetKind": "Work",
+          "TargetId": "work-1"
+        },
+        "Contributor": {
+          "PartyId": "party-1"
+        },
+        "ActivityTypeId": {
+          "Value": "activity-type-1"
+        },
+        "ServiceDate": "2026-06-19",
+        "DurationMinutes": 45,
+        "BillableState": "Billable",
+        "ContributorCategory": "Employee",
+        "AiMetrics": {
+          "Availability": "Unavailable",
+          "WallClockDurationMilliseconds": null,
+          "ModelRuntimeMilliseconds": null,
+          "BillableEffortMinutes": null,
+          "ProviderInputTokenCount": null,
+          "ProviderOutputTokenCount": null,
+          "ProviderTotalTokenCount": null,
+          "Source": {
+            "SourceCategory": "Unavailable",
+            "ProviderName": null,
+            "ToolName": null,
+            "WorkExecutionId": null
+          },
+          "TokenAvailability": "Unavailable"
+        },
+        "Comment": null
+      },
+      "CorrectedValues": {
+        "Target": {
+          "TargetKind": "Work",
+          "TargetId": "work-1"
+        },
+        "Contributor": {
+          "PartyId": "party-1"
+        },
+        "ActivityTypeId": {
+          "Value": "activity-type-1"
+        },
+        "ServiceDate": "2026-06-19",
+        "DurationMinutes": 60,
+        "BillableState": "Billable",
+        "ContributorCategory": "Employee",
+        "AiMetrics": {
+          "Availability": "Unavailable",
+          "WallClockDurationMilliseconds": null,
+          "ModelRuntimeMilliseconds": null,
+          "BillableEffortMinutes": null,
+          "ProviderInputTokenCount": null,
+          "ProviderOutputTokenCount": null,
+          "ProviderTotalTokenCount": null,
+          "Source": {
+            "SourceCategory": "Unavailable",
+            "ProviderName": null,
+            "ToolName": null,
+            "WorkExecutionId": null
+          },
+          "TokenAvailability": "Unavailable"
+        },
+        "Comment": null
+      },
+      "ApprovalState": "Approved",
+      "CorrectionState": "Corrected"
+    },
+    "Correction": null,
+    "EventLineage": [
+      {
+        "EventName": "TimeEntryRecorded",
+        "Ordinal": 1,
+        "SourceAuthority": "TimesheetsDomainEvents"
+      },
+      {
+        "EventName": "TimeEntrySubmitted",
+        "Ordinal": 2,
+        "SourceAuthority": "TimesheetsDomainEvents"
+      },
+      {
+        "EventName": "TimeEntryApproved",
+        "Ordinal": 3,
+        "SourceAuthority": "TimesheetsDomainEvents"
+      },
+      {
+        "EventName": "TimeEntryApprovedCorrected",
+        "Ordinal": 4,
+        "SourceAuthority": "TimesheetsDomainEvents"
+      }
+    ],
+    "DisplayHydration": {
+      "Contributor": {
+        "State": "Unavailable",
+        "Label": null,
+        "AsOfUtc": null,
+        "Detail": "Display hydration is unavailable."
+      },
+      "Target": {
+        "State": "Unavailable",
+        "Label": null,
+        "AsOfUtc": null,
+        "Detail": "Display hydration is unavailable."
+      },
+      "ActivityType": {
+        "State": "Unavailable",
+        "Label": null,
+        "AsOfUtc": null,
+        "Detail": "Display hydration is unavailable."
+      }
+    },
+    "CommentProjectionState": "Unknown",
+    "Comment": null
+  }
+]

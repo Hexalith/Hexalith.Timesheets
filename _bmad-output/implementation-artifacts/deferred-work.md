@@ -1927,3 +1927,7 @@ Local Aspire 13.6.4 qualification update, 2026-10-28: the new independent checko
 - source_spec: `_bmad-output/implementation-artifacts/spec-project-workflow-sdk-qualification.md`
   summary: Retain authoritative EventStore generation promotion evidence for deployed hook-driven rebuilds.
   evidence: The ledger snapshot ID includes the generation, selected ETag, and ledger position. Ordinary delivery can change the ID. The release owner pairs hook results with the EventStore promotion receipt.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-9-reduce-repeated-ledger-folds-while-preserving-evidence.md`
+  summary: Qualify the supplied-history ledger fold at the reporting owner's representative tenant volume and budgets.
+  evidence: The opt-in lane measures the approved 60/240/960-entry comparison. Representative qualification needs the owner's entry count and median elapsed-time and calling-thread allocation limits before it can enforce a performance gate.

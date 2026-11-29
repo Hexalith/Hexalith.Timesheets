@@ -9,9 +9,34 @@ Verdict vocabulary used below: **pass / concern / fail / waived**.
 
 ## Current Evidence Scope — 2026-10-20
 
-The measurements below are historical in-process results on their stated SDK/runtime and fixtures; this documentation sync does not remeasure them on SDK `10.0.403`. The default release run leaves `TIMESHEETS_PERF` unset and retains both opt-in skips. The static EventStore-backed wire-path placeholder remains skipped. Historical local persisted magic-link correctness (latest passing journey 2026-10-18 on the earlier AppHost graph) is not latency qualification of the current graph or deployed topology.
+The NFR10 and NFR11 measurements below are historical in-process results on the SDKs, runtimes, and fixtures listed with each run. The default release run leaves `TIMESHEETS_PERF` unset and skips the opt-in lanes. The static EventStore-backed wire-path placeholder remains skipped. The earlier AppHost graph last demonstrated local persisted magic-link correctness on 2026-10-18. Latency qualification for the current graph and deployed topology remains open.
 
 Wire-path waiver approval: the approved [2026-09-12 course correction](../_bmad-output/planning-artifacts/sprint-change-proposal-2026-09-12.md) §3 carries forward the existing performance waiver from Stories 1.11/4.10 and the approved 2026-06-20 readiness repair. Owners: Stories 1.11 and 4.10, aggregated by the release owner. Risk: in-process timings exclude persistence, Dapr transport, state store, and deployed contention. Revisit condition: realistic persisted runtime fixtures support NFR10/NFR11 measurements. Local correctness proof does not close this waiver. The overall launch verdict stays **FAIL** for unfinished deployed acceptance; see [launch readiness](launch-readiness.md).
+
+## Story 6.9 — Approved-Time Ledger supplied-history page
+
+The comparison on 2026-11-29 used baseline commit `5538628b97d2dc311d787f4bba6bd2524f21f91a` and the Story 6.9 working-tree revision on the same commit. The revised Git blobs are `1682cf0ffa859059a1b8a8e6ba7c3a09772f149d` for `ApprovedTimeLedgerProjection.cs` and `359f9d1d54c7a97ad5d6240b9f1858c0248bff20` for `TimeEntryEvidenceProjection.cs`.
+
+Both variants used the Debug source-reference graph (`UseHexalithProjectReferences=true`), .NET SDK `11.0.100`, and .NET runtime `11.0.0` on Ubuntu 26.04 x64 under WSL2, with an AMD Ryzen 9 9950X3D and 14 visible logical processors. The baseline came from a disposable Git archive with the same dependency sources and a MinVer override matching the working-tree version (`2.2.1-preview.0.16`). The two executables ran back to back. The one-minute system load average was 17.02 at the start and 15.90 at the end of the baseline run, and 15.90 at both points in the revised run.
+
+The lane runs five warm-up calls and five measured calls per volume in one test class. It measures one synchronous, 50-row page over three lifecycle events per entry (record, submit, approve), then checks the expected ordered row IDs, row state, continuation cursor, and freshness. Fixture setup and assertions occur outside the samples. Allocations are measured on the calling thread.
+
+| Entries | Lifecycle events | Baseline median (ms) | Revised median (ms) | Baseline median allocation (bytes) | Revised median allocation (bytes) |
+|---:|---:|---:|---:|---:|---:|
+| 60 | 180 | 3.7315 | 0.3382 | 2,064,064 | 192,680 |
+| 240 | 720 | 70.8044 | 0.8241 | 32,784,560 | 796,904 |
+| 960 | 2,880 | 620.2548 | 3.2128 | 542,787,584 | 3,213,472 |
+
+To reproduce the baseline, use an isolated checkout of the baseline commit and copy `tests/Hexalith.Timesheets.IntegrationTests/ApprovedTimeLedgerFoldPerformanceLaneTests.cs` from the revised checkout to the same path in the baseline checkout. Restore and build each checkout with the matching Debug source-reference commands below, then run the same harness in both checkouts.
+
+```bash
+TIMESHEETS_PERF=1 run-with-temp \
+  tests/Hexalith.Timesheets.IntegrationTests/bin/Debug/net11.0/Hexalith.Timesheets.IntegrationTests \
+  -class "Hexalith.Timesheets.IntegrationTests.ApprovedTimeLedgerFoldPerformanceLaneTests" \
+  -showLiveOutput
+```
+
+Representative qualification remains open with the reporting owner, who must set the entry count, the median elapsed-time budget, and the median calling-thread allocation budget. Repeat the supplied-history comparison at that volume and revisit materialization only if either budget is missed. The SDK ledger generation and production reader use a separate storage path outside this measurement.
 
 ## NFR10 — Capture and governance command acknowledgement evidence
 
@@ -102,28 +127,26 @@ Evidence should be collected in the integration/performance lane and should dist
 - Common operational Time Entry query latency over bounded tenant/project/period filters with stable ordering and opaque cursor paging, rather than unbounded read-model scans.
 - Infrastructure-dependent setup cost, which must not be counted as fast unit baseline time.
 
-## How to run the performance lane
+## How to run the performance lanes
 
-The lane is **skipped by default** so it never enters the fast unit baseline. Opt in with `TIMESHEETS_PERF=1`:
+Use .NET SDK `11.0.100`. The lanes are skipped by default. Set `TIMESHEETS_PERF=1` on the executable invocation to opt in.
 
 ```bash
 # Restore and build in the same source-reference mode as the README.
-DOTNET_CLI_HOME=/tmp/dotnet-cli-home dotnet restore Hexalith.Timesheets.slnx -p:Configuration=Debug -p:UseHexalithProjectReferences=true -m:1 /nr:false
-DOTNET_CLI_HOME=/tmp/dotnet-cli-home dotnet build Hexalith.Timesheets.slnx --configuration Debug --no-restore -p:UseHexalithProjectReferences=true -warnaserror -m:1 /nr:false
+run-with-temp dotnet restore Hexalith.Timesheets.slnx -p:Configuration=Debug -p:UseHexalithProjectReferences=true -m:1 /nr:false
+run-with-temp dotnet build Hexalith.Timesheets.slnx --configuration Debug --no-restore -p:UseHexalithProjectReferences=true -warnaserror -m:1 /nr:false
 
-# Opt-in NFR10 capture/governance lane through its xUnit v3 executable:
-TIMESHEETS_PERF=1 DOTNET_CLI_HOME=/tmp/dotnet-cli-home \
-  tests/Hexalith.Timesheets.IntegrationTests/bin/Debug/net10.0/Hexalith.Timesheets.IntegrationTests \
+# NFR10 capture/governance lane.
+TIMESHEETS_PERF=1 run-with-temp \
+  tests/Hexalith.Timesheets.IntegrationTests/bin/Debug/net11.0/Hexalith.Timesheets.IntegrationTests \
   -class "Hexalith.Timesheets.IntegrationTests.CaptureAndGovernanceCommandPerformanceLaneTests" \
-  -xml /tmp/timesheets-nfr10-performance.xml
+  -showLiveOutput
 
-# NFR11 report/export/dashboard lane:
-TIMESHEETS_PERF=1 DOTNET_CLI_HOME=/tmp/dotnet-cli-home \
-  tests/Hexalith.Timesheets.IntegrationTests/bin/Debug/net10.0/Hexalith.Timesheets.IntegrationTests \
+# NFR11 report/export/dashboard lane.
+TIMESHEETS_PERF=1 run-with-temp \
+  tests/Hexalith.Timesheets.IntegrationTests/bin/Debug/net11.0/Hexalith.Timesheets.IntegrationTests \
   -class "Hexalith.Timesheets.IntegrationTests.ReportExportDashboardQueryPerformanceLaneTests" \
-  -xml /tmp/timesheets-nfr11-performance.xml
+  -showLiveOutput
 ```
 
-Use the direct executables for the current SDK `10.0.403`: the repository's `dotnet test` configuration fails with the unsupported Microsoft.Testing.Platform VSTest-target error. Keep `TIMESHEETS_PERF=1` on the executable invocation that runs the selected lane.
-
-Without `TIMESHEETS_PERF=1` the test dynamically skips (`Assert.Skip`) and the fast baseline is unaffected. The per-scenario p95/min/median/max are emitted via `ITestOutputHelper` (timing aggregates and scenario names only — no command bodies, payloads, comments, or personal data, per NFR12); the two distinct `-xml` reports above capture that output for copy-pasting into this document.
+The NFR10 and NFR11 lanes emit per-scenario p95, minimum, median, and maximum timings through `ITestOutputHelper`. `-showLiveOutput` displays those timing aggregates and scenario names in the console.

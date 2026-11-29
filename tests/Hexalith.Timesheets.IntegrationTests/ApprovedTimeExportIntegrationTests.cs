@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 
 using Hexalith.Timesheets.Contracts.Commands.Exports;
@@ -10,9 +11,11 @@ using Hexalith.Timesheets.Contracts.ValueObjects;
 using Hexalith.Timesheets.Projections;
 using Hexalith.Timesheets.Projections.ApprovedTimeLedger;
 using Hexalith.Timesheets.Projections.TimeEntries;
+using Hexalith.Timesheets.ReadModels.TimeEntries;
 using Hexalith.Timesheets.Server.ApprovedTimeLedger;
 using Hexalith.Timesheets.Server.Authorization;
 using Hexalith.Timesheets.Server.Exports;
+using Hexalith.Timesheets.Server.MagicLinks;
 using Hexalith.Timesheets.Server.TimeEntries;
 using Hexalith.Timesheets.Server.Policies;
 using Hexalith.Timesheets.Server.References;
@@ -95,15 +98,24 @@ public sealed partial class ApprovedTimeExportIntegrationTests
     [Fact]
     public async Task SeededApprovedBillableProjectAndWorkRowsExportWithFreshnessLineageAndNoEmptyFile()
     {
+        var workRecorded = Recorded("time-entry-2", TimeEntryTargetReference.ForWork(Work()), 45);
+        var projectSubmitted = Submitted("time-entry-1");
         TimeEntryProjectionEvent[] events =
         [
+            Event("m7", 4, new StoredTimeEntryApprovedCorrected(
+                ApprovedCorrected("time-entry-2", TimeEntryTargetReference.ForWork(Work()), 60))),
             Event("m1", 1, Recorded("time-entry-1", TimeEntryTargetReference.ForProject(Project()), 30)),
-            Event("m2", 2, Submitted("time-entry-1")),
+            Event("m5", 2, new StoredTimeEntrySubmitted(Submitted("time-entry-2"))),
             Event("m3", 3, Approved("time-entry-1", "decision-1")),
-            Event("m4", 4, Recorded("time-entry-2", TimeEntryTargetReference.ForWork(Work()), 45)),
-            Event("m5", 5, Submitted("time-entry-2")),
-            Event("m6", 6, Approved("time-entry-2", "decision-2")),
-            Event("m7", 7, ApprovedCorrected("time-entry-2", TimeEntryTargetReference.ForWork(Work()), 60))
+            Event("m4", 1, new StoredTimeEntryRecorded(workRecorded)),
+            Event("m6", 3, new StoredTimeEntryApproved(Approved("time-entry-2", "decision-2"))),
+            Event("m2", 2, projectSubmitted)
+        ];
+        TimeEntryProjectionEvent[] replay =
+        [
+            Event("replayed-record", 1, workRecorded with { }),
+            .. events.Reverse(),
+            Event("replayed-submit", 2, new StoredTimeEntrySubmitted(projectSubmitted with { }))
         ];
         ApprovedTimeLedgerProjection ledgerProjection = new();
         TimesheetsProjectionCheckpoint checkpoint = new(
@@ -111,14 +123,7 @@ public sealed partial class ApprovedTimeExportIntegrationTests
             ApprovedTimeLedgerProjection.ProjectionName,
             7,
             ProjectionFreshness.Fresh);
-        ApprovedTimeExportService service = new(
-            new AllowAllAccessGuard(),
-            new ApprovedTimeLedgerQueryService(
-                new AllowAllAccessGuard(),
-                new FrozenLedgerTestReader(ledgerProjection, events, checkpoint),
-                new StaticHydrator()),
-            new AcknowledgingExportTestRecorder(),
-            FinanceExportTestPolicy.Configured);
+        ApprovedTimeExportService service = CreateExportService(events);
 
         GenerateApprovedTimeExport command = new()
         {
@@ -151,11 +156,32 @@ public sealed partial class ApprovedTimeExportIntegrationTests
         export.CsvContent.ShouldNotBeNull().ShouldContain("time-entry-2");
         export.CsvContent.ShouldNotBeNull().ShouldContain("TimeEntryApproved");
 
+        QueryApprovedTimeLedger fullQuery = command.LedgerQuery with { PageSize = 50 };
+        IReadOnlyList<ApprovedTimeLedgerRowReadModel> ledgerRows = ledgerProjection.Project(
+            "tenant-1", events, checkpoint, fullQuery).Items;
+        IReadOnlyList<ApprovedTimeLedgerRowReadModel> replayRows = ledgerProjection.Project(
+            "tenant-1", replay, checkpoint, fullQuery).Items;
+        string GoldenPath(string filename) => TestRepositoryRoot.PathTo(
+            "tests", "Hexalith.Timesheets.IntegrationTests", "Exports", "Golden", filename);
+        string rowFixture = GoldenPath("approved-time-project-work-correction-ledger.json");
+        string csvFixture = GoldenPath("approved-time-project-work-correction.csv");
+        using JsonDocument expectedRows = JsonDocument.Parse(File.ReadAllBytes(rowFixture));
+        JsonElement.DeepEquals(JsonSerializer.SerializeToElement(ledgerRows), expectedRows.RootElement).ShouldBeTrue();
+        JsonElement.DeepEquals(JsonSerializer.SerializeToElement(replayRows), expectedRows.RootElement).ShouldBeTrue();
+        byte[] expectedCsv = File.ReadAllBytes(csvFixture);
+        Encoding.UTF8.GetBytes(export.CsvContent.ShouldNotBeNull()).ShouldBe(expectedCsv);
+
+        ApprovedTimeExportResult replayed = await CreateExportService(replay).GenerateAsync(
+            Context(), command, export.Audit.RequestedAtUtc, TestContext.Current.CancellationToken);
+        replayed.WasGenerated.ShouldBeTrue();
+        Encoding.UTF8.GetBytes(replayed.Export.ShouldNotBeNull().CsvContent.ShouldNotBeNull()).ShouldBe(expectedCsv);
+        JsonSerializer.Serialize(replayed.Export.Rows).ShouldBe(JsonSerializer.Serialize(export.Rows));
+
         var singlePage = await service.GenerateAsync(
-            Context(), command with { LedgerQuery = command.LedgerQuery with { PageSize = 50 } },
+            Context(), command with { LedgerQuery = fullQuery },
             export.Audit.RequestedAtUtc, TestContext.Current.CancellationToken);
         singlePage.WasGenerated.ShouldBeTrue();
-        singlePage.Export.ShouldNotBeNull().CsvContent.ShouldBe(export.CsvContent);
+        Encoding.UTF8.GetBytes(singlePage.Export.ShouldNotBeNull().CsvContent.ShouldNotBeNull()).ShouldBe(expectedCsv);
         JsonSerializer.Serialize(singlePage.Export.Rows).ShouldBe(JsonSerializer.Serialize(export.Rows));
 
         GenerateApprovedTimeExport noResultsCommand = command with
@@ -177,6 +203,15 @@ public sealed partial class ApprovedTimeExportIntegrationTests
         blocked.Readiness.ShouldBe(ApprovedTimeExportReadinessState.Blocked);
         blocked.CsvContent.ShouldBeNull();
         blocked.Audit.BlockedReason.ShouldBe("No approved ledger rows are available for export preview.");
+
+        ApprovedTimeExportService CreateExportService(IReadOnlyList<TimeEntryProjectionEvent> history) => new(
+            new AllowAllAccessGuard(),
+            new ApprovedTimeLedgerQueryService(
+                new AllowAllAccessGuard(),
+                new FrozenLedgerTestReader(ledgerProjection, history, checkpoint),
+                new StaticHydrator()),
+            new AcknowledgingExportTestRecorder(),
+            FinanceExportTestPolicy.Configured);
     }
 
     [Theory]

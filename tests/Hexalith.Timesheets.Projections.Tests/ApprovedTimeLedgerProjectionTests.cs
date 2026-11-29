@@ -6,8 +6,10 @@ using Hexalith.EventStore.Client.Queries;
 using Hexalith.EventStore.Contracts.Projections;
 using Hexalith.EventStore.DomainService;
 using Hexalith.EventStore.Testing.Fakes;
+using Hexalith.Timesheets.Contracts.Events.MagicLinks;
 using Hexalith.Timesheets.Contracts.Events.TimeEntries;
 using Hexalith.Timesheets.Contracts.Models;
+using Hexalith.Timesheets.Contracts.Models.MagicLinks;
 using Hexalith.Timesheets.Contracts.Policies;
 using Hexalith.Timesheets.Contracts.Queries.Reporting;
 using Hexalith.Timesheets.Contracts.References;
@@ -19,6 +21,7 @@ using Hexalith.Timesheets.ReadModels.ApprovedTimeLedger;
 using Hexalith.Timesheets.ReadModels.TimeEntries;
 using Hexalith.Timesheets.Server.ApprovedTimeLedger;
 using Hexalith.Timesheets.Server.Authorization;
+using Hexalith.Timesheets.Server.MagicLinks;
 using Hexalith.Timesheets.Server.Policies;
 
 using Microsoft.AspNetCore.DataProtection;
@@ -317,6 +320,152 @@ public sealed class ApprovedTimeLedgerProjectionTests
             FreshCheckpoint(1), new QueryApprovedTimeLedger()));
     }
 
+    [Theory]
+    [InlineData("contradiction", "contradictory evidence")]
+    [InlineData("lifecycle", "lifecycle or scope")]
+    [InlineData("foreign envelope", "tenant")]
+    [InlineData("foreign payload", "tenant")]
+    [InlineData("foreign terminal envelope", "tenant")]
+    [InlineData("foreign terminal payload", "tenant")]
+    [InlineData("terminal contradiction", "contradictory evidence")]
+    public void LedgerValidatesInterleavedHistoryEvenForEntriesOutsideTheQuery(string violation, string diagnostic)
+    {
+        const string WorkEntry = "work-entry";
+        var work = Recorded(WorkEntry, 30, TimeEntryTargetReference.ForWork(new WorkReference("work-1")));
+        var workApproval = Approved(WorkEntry, "work-decision");
+        var foreignTenant = new TenantReference("tenant-2");
+        TimeEntryProjectionEvent workApprovalDelivery = Event("work-approved", 3, workApproval);
+        var terminal = CapabilityUsed("terminal-only-entry", LedgerTenant);
+        TimeEntryProjectionEvent[] history =
+        [
+            Event("work-recorded", 1, work),
+            Event("project-approved", 3, Approved(LedgerEntry)),
+            Event("project-recorded", 1, Recorded(LedgerEntry, 45)),
+            Event("work-submitted", 2, Submitted(WorkEntry)),
+            violation == "foreign payload"
+                ? workApprovalDelivery with { Payload = new StoredTimeEntryApproved(workApproval with { Tenant = foreignTenant }) }
+                : workApprovalDelivery,
+            Event("project-submitted", 2, Submitted(LedgerEntry))
+        ];
+        TimeEntryProjectionEvent[] invalidHistory = violation switch
+        {
+            "contradiction" => [.. history, Event("conflicting-work-record", 1, work with { DurationMinutes = 60 })],
+            "lifecycle" => [.. history, Event("late-submission", 4, Submitted(WorkEntry, "late-submission"))],
+            "foreign envelope" => [.. history, Event("foreign-work-event", 4, new object()) with { TenantId = foreignTenant.TenantId }],
+            "foreign payload" => history,
+            "foreign terminal envelope" => [.. history, Event("foreign-terminal", 1, new StoredMagicLinkUsed(terminal)) with { TenantId = foreignTenant.TenantId }],
+            "foreign terminal payload" => [.. history, Event("foreign-terminal", 1, new StoredMagicLinkUsed(terminal with { Tenant = foreignTenant }))],
+            "terminal contradiction" => [.. history, Event("terminal", 1, terminal),
+                Event("conflicting-terminal", 1, new StoredMagicLinkUsed(terminal with { UsedAtUtc = terminal.UsedAtUtc.AddSeconds(1) }))],
+            _ => throw new ArgumentOutOfRangeException(nameof(violation))
+        };
+        QueryApprovedTimeLedger query = new() { Project = Project() };
+
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() =>
+            Projector().Project(LedgerTenant, invalidHistory, FreshCheckpoint(4), query));
+
+        exception.Message.ShouldContain(diagnostic);
+    }
+
+    [Fact]
+    public void LedgerRejectsAForeignEnvelopeBeforeReadingMalformedPayloadTenants()
+    {
+        TimeEntryProjectionEvent[] history =
+        [
+            Event("project-recorded", 1, Recorded(LedgerEntry, 45)),
+            Event("malformed-submission", 2, new StoredTimeEntrySubmitted(Submitted(LedgerEntry) with { Tenant = null! })),
+            Event("foreign-terminal", 3, CapabilityUsed("terminal-only-entry", LedgerTenant)) with { TenantId = "tenant-2" }
+        ];
+
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() =>
+            Projector().Project(LedgerTenant, history, FreshCheckpoint(3), new()));
+
+        exception.Message.ShouldContain("delivery tenant");
+    }
+
+    [Fact]
+    public void LedgerRejectsAnOrphanedWorkCorrectionOutsideTheProjectFilter()
+    {
+        var workTarget = TimeEntryTargetReference.ForWork(new WorkReference("work-1"));
+        var correction = ApprovedCorrected("orphaned-work-entry", 60);
+        correction = correction with
+        {
+            PreviousValues = correction.PreviousValues with { Target = workTarget },
+            CorrectedValues = correction.CorrectedValues with { Target = workTarget }
+        };
+        TimeEntryProjectionEvent[] history =
+        [
+            Event("project-recorded", 1, Recorded(LedgerEntry, 45)),
+            Event("orphaned-correction", 4, new StoredTimeEntryApprovedCorrected(correction)),
+            Event("project-approved", 3, Approved(LedgerEntry)),
+            Event("project-submitted", 2, Submitted(LedgerEntry))
+        ];
+
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() =>
+            Projector().Project(LedgerTenant, history, FreshCheckpoint(4), new() { Project = Project() }));
+
+        exception.Message.ShouldContain("lifecycle or scope");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LedgerReturnsAnEmptyPageWhenNormalizationFindsNoLifecycleEvents(bool terminalOnly)
+    {
+        var terminal = CapabilityUsed("terminal-only-entry", "tenant-2");
+        TimeEntryProjectionEvent[] history = terminalOnly
+            ? [Event("terminal", 1, new StoredMagicLinkUsed(terminal)) with { TenantId = "tenant-2" },
+                Event("terminal-replay", 1, terminal)]
+            : [];
+
+        ApprovedTimeLedgerReadModel page = Projector().Project(LedgerTenant, history, FreshCheckpoint(1), new());
+
+        page.Items.ShouldBeEmpty();
+        page.NextCursor.ShouldBeNull();
+        page.ProjectionFreshness.State.ShouldBe(ProjectionFreshnessState.Fresh);
+        page.CanUseForExport.ShouldBeTrue();
+        page.ExportReadinessDetail.ShouldBe("No approved ledger rows are available for export preview.");
+    }
+
+    [Fact]
+    public void LedgerRejectsContradictoryDeliveriesInTerminalOnlyHistory()
+    {
+        var terminal = CapabilityUsed("terminal-only-entry", LedgerTenant);
+        TimeEntryProjectionEvent[] history =
+        [
+            Event("terminal", 1, terminal),
+            Event("conflicting-terminal", 1, new StoredMagicLinkUsed(terminal with { UsedAtUtc = terminal.UsedAtUtc.AddSeconds(1) }))
+        ];
+
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() =>
+            Projector().Project(LedgerTenant, history, FreshCheckpoint(1), new()));
+
+        exception.Message.ShouldContain("contradictory evidence");
+    }
+
+    [Fact]
+    public void LedgerChecksTheFirstRetainedEnvelopeForIdenticalTerminalDeliveries()
+    {
+        var terminal = CapabilityUsed("terminal-only-entry", LedgerTenant);
+        TimeEntryProjectionEvent local = Event("terminal", 1, terminal);
+        TimeEntryProjectionEvent foreign = Event("terminal-replay", 1, new StoredMagicLinkUsed(terminal with { }))
+            with { TenantId = "tenant-2" };
+        TimeEntryProjectionEvent[] history =
+        [
+            Event("project-recorded", 1, Recorded(LedgerEntry, 45)),
+            Event("project-submitted", 2, Submitted(LedgerEntry)),
+            Event("project-approved", 3, Approved(LedgerEntry))
+        ];
+
+        ApprovedTimeLedgerReadModel page = Projector().Project(
+            LedgerTenant, [.. history, local, foreign], FreshCheckpoint(3), new());
+
+        page.Items.ShouldHaveSingleItem().EventLineage.Select(item => item.EventName).ShouldBe(
+            [nameof(TimeEntryRecorded), nameof(TimeEntrySubmitted), nameof(TimeEntryApproved)]);
+        Should.Throw<InvalidOperationException>(() => Projector().Project(
+            LedgerTenant, [.. history, foreign, local], FreshCheckpoint(3), new()));
+    }
+
     [Fact]
     public void LedgerAcceptsIndependentOwnerStreamsWithTheSameLocalSequences()
     {
@@ -336,6 +485,56 @@ public sealed class ApprovedTimeLedgerProjectionTests
         page.Items.Select(static row => row.TimeEntryId.Value)
             .OrderBy(static id => id, StringComparer.Ordinal)
             .ShouldBe(["time-entry-1", "time-entry-2"]);
+    }
+
+    [Fact]
+    public void LedgerFoldsWrappedMagicLinkAdjustmentAndConfirmationInOwnerSequence()
+    {
+        const string WorkEntry = "work-entry";
+        var tenant = new TenantReference(LedgerTenant);
+        var source = new ExternalContributionSource("magic-link", "capability-1");
+        var recorded = Recorded(LedgerEntry, 45) with
+        {
+            ContributorCategory = ContributorCategory.ExternalContributor,
+            ExternalSource = source
+        };
+        var previous = new TimeEntryCorrectionValues(
+            recorded.Target, recorded.Contributor, recorded.ActivityTypeId, recorded.ServiceDate,
+            recorded.DurationMinutes, recorded.BillableState, recorded.ContributorCategory, recorded.AiMetrics)
+        {
+            ActivityTypeScope = recorded.ActivityTypeScope,
+            Comment = recorded.Comment
+        };
+        var adjustedAt = new DateTimeOffset(2026, 6, 19, 11, 0, 0, TimeSpan.Zero);
+        var adjusted = new TimeEntryAdjustedThroughMagicLink(
+            recorded.TimeEntryId, tenant, recorded.Contributor, adjustedAt, recorded.ActivityTypeScope,
+            previous, previous with { DurationMinutes = 75 }, source);
+        var confirmed = new TimeEntryContributorConfirmed(
+            recorded.TimeEntryId, recorded.Contributor, tenant, adjustedAt.AddMinutes(15), source);
+        TimeEntryProjectionEvent[] history =
+        [
+            Event("project-confirmed", 3, new StoredTimeEntryConfirmed(confirmed)),
+            Event("work-recorded", 1, Recorded(WorkEntry, 30, TimeEntryTargetReference.ForWork(new WorkReference("work-1")))),
+            Event("project-approved", 5, Approved(LedgerEntry)),
+            Event("project-adjusted", 2, new StoredTimeEntryAdjusted(adjusted)),
+            Event("work-submitted", 2, Submitted(WorkEntry)),
+            Event("project-recorded", 1, recorded),
+            Event("work-approved", 3, Approved(WorkEntry, "work-decision")),
+            Event("project-submitted", 4, Submitted(LedgerEntry))
+        ];
+
+        ApprovedTimeLedgerReadModel page = Projector().Project(
+            LedgerTenant, history, FreshCheckpoint(5), new() { Project = Project() });
+
+        ApprovedTimeLedgerRowReadModel row = page.Items.ShouldHaveSingleItem();
+        row.TimeEntryId.ShouldBe(recorded.TimeEntryId);
+        row.DurationMinutes.ShouldBe(75);
+        row.EventLineage.Select(static item => (item.EventName, item.Ordinal)).ShouldBe(
+            [(nameof(TimeEntryRecorded), 1L),
+                (nameof(TimeEntryAdjustedThroughMagicLink), 2L),
+                (nameof(TimeEntryContributorConfirmed), 3L),
+                (nameof(TimeEntrySubmitted), 4L),
+                (nameof(TimeEntryApproved), 5L)]);
     }
 
     [Fact]
@@ -668,6 +867,10 @@ public sealed class ApprovedTimeLedgerProjectionTests
 
     private static TimeEntryProjectionEvent Event(string messageId, long sequenceNumber, object payload)
         => new(messageId, sequenceNumber, payload, "tenant-1");
+
+    private static MagicLinkConfirmationCapabilityUsed CapabilityUsed(string owner, string tenant)
+        => new(new("capability-1"), new(tenant), Contributor(), new(owner), DateTimeOffset.UnixEpoch,
+            new MagicLinkAuditMetadata("timesheets", "terminal"));
 
     private static TimeEntryRecorded Recorded(
         string id,

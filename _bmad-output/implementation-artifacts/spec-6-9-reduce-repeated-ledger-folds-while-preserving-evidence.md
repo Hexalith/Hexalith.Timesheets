@@ -1,0 +1,89 @@
+---
+title: '6.9 Reduce repeated ledger folds while preserving evidence'
+type: 'refactor'
+created: '2026-11-29'
+status: 'done'
+route: 'dispatch'
+review_loop_iteration: 0
+baseline_commit: '5538628b97d2dc311d787f4bba6bd2524f21f91a'
+context:
+  - '{project-root}/AGENTS.md'
+  - '{project-root}/references/Hexalith.AI.Tools/hexalith-llm-instructions.md'
+  - '{project-root}/references/Hexalith.AI.Tools/hexalith-state-instructions.md'
+---
+
+<frozen-after-approval reason="human-owned intent">
+
+## Intent
+
+The Approved-Time Ledger supplied-history projection scans and normalizes the tenant history again for each entry it encounters. Normalize once per page request, then apply the existing lifecycle fold to each owner’s canonical events.
+
+## Boundaries & Constraints
+
+- Preserve checkpoint and tenant checks, owner-local sequence semantics, deterministic duplicate selection and replay, and existing lifecycle validation. A query filter cannot hide a bad lifecycle in the supplied history.
+- Preserve row identity, current values, original values, superseded lineage, comment policy, filters, sorting, cursors, freshness, and finance CSV bytes.
+- Measure only the supplied-history page fold. The SDK ledger generation and production query reader have a separate storage path. Consider new materialization only if the agreed budget is missed.
+- Proceed with the local comparison at 60, 240 and 960 entries. Representative qualification stays open for the reporting owner to set the entry count and both budgets.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input | Expected behavior |
+|---|---|---|
+| Replay | Interleaved owners, equal local sequences across owners, wrapped events, identical duplicates, approved correction | Stable replay with one canonical delivery per owner and sequence. Retain current and superseded evidence and exact CSV bytes. |
+| Invalid input | Contradictory same-owner sequence, illegal lifecycle, wrong checkpoint tenant, or foreign retained envelope or payload in a history with ledger candidates | Fail closed even when the query would exclude that owner. |
+| No ledger events | Empty or terminal-only history | Preserve the existing empty ledger behavior after normalization. |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `src/Hexalith.Timesheets.Projections/ApprovedTimeLedger/ApprovedTimeLedgerProjection.cs` uses `CandidateIds` and projects each candidate from the entire supplied history. `OperationalReports/ActualTimeReportProjection.cs` also uses this entry point.
+- `src/Hexalith.Timesheets.Projections/TimeEntries/TimeEntryStoredEventNormalizer.cs` unwraps payloads, stably sorts by sequence, and deduplicates by owner and sequence, including magic-link terminal events.
+- `src/Hexalith.Timesheets.Projections/TimeEntries/TimeEntryEvidenceProjection.cs` owns lifecycle validation, payload tenant checks and event lineage. Its public entry point also serves other projection callers.
+- `tests/Hexalith.Timesheets.IntegrationTests/FrozenLedgerTestReader.cs` feeds the supplied-history fold through the finance path. The existing CSV-writer golden uses prebuilt rows.
+
+## Tasks & Acceptance
+
+- [x] `tests/Hexalith.Timesheets.IntegrationTests/ApprovedTimeExportIntegrationTests.cs` and `Exports/Golden/` — Freeze row evidence and exact UTF-8 CSV from the pre-change Project/Work correction journey. Compare replay and paged export to these expectations.
+- [x] `tests/Hexalith.Timesheets.IntegrationTests/ApprovedTimeLedgerFoldPerformanceLaneTests.cs` — Add an opt-in synchronous lane using the record/submit/approve fixture pattern in `ReportExportDashboardQueryPerformanceLaneTests.cs`. Run it against the baseline before editing the fold.
+- [x] `ApprovedTimeLedgerProjection.cs` and `TimeEntryEvidenceProjection.cs` — Group the normalized lifecycle events by owner in canonical order and share the bulk evidence fold. Validate retained envelopes and payloads across the whole history before producing rows. Keep the public single-owner input checks and normalization intact.
+- [x] `tests/Hexalith.Timesheets.Projections.Tests/ApprovedTimeLedgerProjectionTests.cs` — Pin contradiction, lifecycle, and tenant guards across interleaved streams, including terminal evidence and owners excluded by filters.
+- [x] `docs/performance-evidence.md` — Record before and after revisions, build/runtime/load, median elapsed and median calling-thread allocation, and the reporting owner’s qualification status.
+
+Given the same Debug/source build graph and one synchronous 50-row request, when each variant is warmed and measured five times at 60, 240, and 960 entries with three lifecycle events per entry, then the results report both medians and verify that each call returns the expected page.
+
+Given the approved representative workload and budgets, when the same comparison is run at that volume, then report the result against both limits and revisit materialization only on a miss.
+
+## Implementation Notes
+
+- Pre-change AppHost inspection completed using Aspire CLI 17.0.0 in isolated mode. Aspire reported the Timesheets resource healthy and the EventStore resources finished. The session was stopped before the local builds.
+- The matrix is covered by the Project/Work correction golden integration test and the ledger tests for mismatched checkpoints, invalid interleaved histories, stable retained duplicates, and empty or terminal-only history. These passed before and after the change.
+- The revised Debug/source build completed with no warnings or errors. The focused lanes passed 98 projection tests, 34 finance and ledger integration tests, and all three performance cases. The [measurement record](../../docs/performance-evidence.md#story-69--approved-time-ledger-supplied-history-page) includes the fixture, configuration, results, and pending reporting-owner qualification.
+- Review restored whole-history envelope validation before payload tenant checks. Added regression tests for the compound tenant fault, an orphaned Work lifecycle, contradictory terminal-only delivery, and wrapped magic-link adjustment and confirmation.
+- The final Debug/source solution build passed with zero warnings and errors. The final focused runs passed 130 projection tests and 103 integration tests. Architecture, Contracts, Server, and Works passed 95, 109, 1,080, and 76 tests respectively. All three benchmark cases passed for each variant in the paired run at one-minute load averages of 17.02 to 15.90.
+- The unfiltered Integration run was stopped at the review-fix handoff after more than 16 minutes without a summary. The unfiltered Projections executable reported `MagicLinkV6MigrationTests.ExplicitMigrationPreservesAmbiguityAndEveryTenantAcrossRepeatedSourceScans` failing its retired-shard cleanup assertion and was stopped later. The same method passed in isolation on both the revised and baseline builds.
+
+## Spec Change Log
+
+## Review Triage Log
+
+| Layer | Finding | Verdict | Route and evidence |
+|---|---|---|---|
+| Blind | Terminal-only contradiction lacks a test | medium | Patch. The mixed contradiction and benign terminal-only tests allow an early return that bypasses normalization. |
+| Blind | A filtered owner without a recording lacks a test | medium | Patch. The current invalid lifecycle fixture discovers the owner from a recording, so skipping orphan owners would pass it. |
+| Blind | Wrapped adjustment and confirmation lack a grouped ledger exercise | medium | Patch. The single-owner evidence tests bypass the new grouping and the export golden contains other lifecycle events. |
+| Blind | Baseline benchmark instructions omit harness setup | medium | Patch. The new test class is absent at the named baseline revision. |
+| Blind | Host contention makes individual sample comparisons uncertain | low | Reject. Both runs report matching configuration, high host load and five warmed samples. A controlled, paired run belongs with representative qualification. |
+| Blind | The measurement only runs the fixed entry counts | low | Reject for this run. The approved local workload fixes the three sizes. The reporting-owner follow-up can set its eventual fixture once the volume is known. |
+| Blind | General run instructions use obsolete SDK paths | medium | Patch. The documented paths differ from the SDK-pinned build output for the same executable. |
+| Blind | Spec and sprint status differ during review | false | Reject. The spec tracks local workflow progression. Sprint status remains in progress for outstanding representative qualification. |
+| Edge case | Payload validation can preempt the delivery tenant guard | medium | Patch. An earlier null payload tenant and later foreign envelope change the failure type in the grouped path. |
+| Verification gap | Wrapped magic-link lifecycle is absent from grouped ledger coverage | medium | Patch. Cover the effective adjusted duration and both lineage entries directly. |
+| Verification gap | Contradictory terminal-only input is absent from normalization coverage | medium | Patch. Pin the conflicting owner/sequence behavior when there are no ledger candidates. |
+| Verification gap | The performance lane lacks an approved workload and budget gate | medium | Defer. The reporting owner must supply tenant volume and both limits before an acceptance check can enforce them. |
+
+## Verification
+
+- Run the Projections ledger and evidence tests and the Integration finance export tests against the revised Debug/source graph.
+- Run the same filtered ledger fold executable with `TIMESHEETS_PERF=1` before and after. Verify the golden test passes on both variants.
+- Broad verification used `run-with-temp tests/Hexalith.Timesheets.IntegrationTests/bin/Debug/net11.0/Hexalith.Timesheets.IntegrationTests` (interrupted without a summary) and `run-with-temp tests/Hexalith.Timesheets.Projections.Tests/bin/Debug/net11.0/Hexalith.Timesheets.Projections.Tests` (one retired-shard cleanup assertion failed before termination, exit 143). The focused check with `-method Hexalith.Timesheets.Projections.Tests.MagicLinkV6MigrationTests.ExplicitMigrationPreservesAmbiguityAndEveryTenantAcrossRepeatedSourceScans` passed on both variants.

@@ -1,5 +1,5 @@
 # generated: 06-18-2026 23:50
-# last_updated: 11-29-2026 13:45 (Story 6.8 started)
+# last_updated: 11-29-2026 19:45 (Story 6.9 local implementation verified)
 # project: timesheets
 # project_key: NOKEY
 # tracking_system: file-system
@@ -35,7 +35,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 
 generated: 06-18-2026 23:50
-last_updated: 11-29-2026 13:45
+last_updated: 11-29-2026 19:45
 project: timesheets
 project_key: NOKEY
 tracking_system: file-system
@@ -114,6 +114,6 @@ development_status:
   6-6-support-independent-and-composed-route-discovery: done
   6-7-wire-one-project-capture-to-ledger-workflow: review
   6-8-qualify-the-deployed-project-workflow: in-progress
-  6-9-reduce-repeated-ledger-folds-while-preserving-evidence: backlog
+  6-9-reduce-repeated-ledger-folds-while-preserving-evidence: review
   6-10-recover-interrupted-period-submissions-and-reviews: backlog
   epic-6-retrospective: optional
