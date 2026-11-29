@@ -526,35 +526,54 @@ public sealed class MagicLinkDurableSubmissionServiceTests
     [InlineData("use")]
     public async Task StatusPollingLeavesOnlyTheOriginalRemainingBudgetForStoredReadback(string operation)
     {
+        var clock = new PollingTestTimeProvider();
+        TimeSpan pollingWindow = TimeSpan.FromMilliseconds(400);
+        TimeSpan pollInterval = TimeSpan.FromMilliseconds(10);
+        TimeSpan timeout = TimeSpan.FromMilliseconds(600);
+        long started = clock.GetTimestamp();
         IEventStoreGatewayClient gateway = GatewayWithAcceptedSubmission();
-        Stopwatch elapsed = Stopwatch.StartNew();
         int statuses = 0;
         gateway.GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult<CommandStatusQueryResponse?>(++statuses == 1 ? null
-                : OperationStatus(operation, call.ArgAt<string>(1), elapsed.Elapsed < TimeSpan.FromMilliseconds(400)
+                : OperationStatus(operation, call.ArgAt<string>(1), clock.GetElapsedTime(started) < pollingWindow
                     ? CommandStatus.Processing : CommandStatus.Completed)));
-        TimeSpan readStarted = default;
-        CancellationToken readToken = default;
+        var readStarted = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var read = new TaskCompletionSource<StreamReadPage>(TaskCreationOptions.RunContinuationsAsynchronously);
         gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>()).Returns(call =>
         {
-            readStarted = elapsed.Elapsed;
-            readToken = call.ArgAt<CancellationToken>(1);
-            return new TaskCompletionSource<StreamReadPage>(TaskCreationOptions.RunContinuationsAsynchronously).Task;
+            readStarted.TrySetResult(call.ArgAt<CancellationToken>(1));
+            return read.Task;
         });
-        TimeSpan timeout = TimeSpan.FromMilliseconds(600);
         var service = new MagicLinkDurableSubmissionService(gateway, Options.Create(new MagicLinkSubmissionPollingOptions
-        { Timeout = timeout, PollInterval = TimeSpan.FromMilliseconds(10), ReadbackTimeout = TimeSpan.FromSeconds(2) }));
-        elapsed.Restart();
+        { Timeout = timeout, PollInterval = pollInterval, ReadbackTimeout = TimeSpan.FromSeconds(2) }), null, clock);
+        CancellationToken testCancellationToken = TestContext.Current.CancellationToken;
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(testCancellationToken);
+        Task<bool> submission = SubmitOperationAsync(service, operation, caller.Token);
+        try
+        {
+            for (TimeSpan elapsed = TimeSpan.Zero; elapsed < pollingWindow; elapsed += pollInterval)
+            {
+                await clock.WaitForPollAsync(testCancellationToken);
+                clock.Advance(pollInterval);
+            }
 
-        (await SubmitOperationAsync(service, operation, TestContext.Current.CancellationToken)
-            .WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken)).ShouldBeFalse();
+            CancellationToken readToken = await readStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), testCancellationToken);
+            clock.GetElapsedTime(started).ShouldBe(pollingWindow);
+            TimeSpan finalTick = TimeSpan.FromMilliseconds(1);
+            clock.Advance(timeout - pollingWindow - finalTick);
+            submission.IsCompleted.ShouldBeFalse();
+            readToken.IsCancellationRequested.ShouldBeFalse();
 
-        readStarted.ShouldBeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(400));
-        readStarted.ShouldBeLessThan(timeout);
-        TimeSpan remaining = timeout - readStarted;
-        (elapsed.Elapsed - readStarted).ShouldBeLessThan(remaining + TimeSpan.FromMilliseconds(100));
-        elapsed.Elapsed.ShouldBeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(550));
-        readToken.IsCancellationRequested.ShouldBeTrue();
+            clock.Advance(finalTick);
+            (await submission.WaitAsync(TimeSpan.FromSeconds(5), testCancellationToken)).ShouldBeFalse();
+            readToken.IsCancellationRequested.ShouldBeTrue();
+            read.Task.IsCompleted.ShouldBeFalse();
+        }
+        finally
+        {
+            await caller.CancelAsync();
+        }
+
         await gateway.Received(1).ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
         await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
     }
