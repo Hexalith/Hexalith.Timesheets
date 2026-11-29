@@ -30,8 +30,13 @@ public sealed class MagicLinkDurableSubmissionServiceTests
     /// <summary>Stops on an explicit refusal and observes ambiguous failures using the original identity.</summary>
     [Theory]
     [InlineData(400, null, null, true)]
+    [InlineData(401, null, null, true)]
     [InlineData(403, null, null, true)]
+    [InlineData(404, null, null, true)]
+    [InlineData(405, null, null, true)]
     [InlineData(409, null, false, true)]
+    [InlineData(413, null, null, true)]
+    [InlineData(415, null, null, true)]
     [InlineData(422, null, null, true)]
     [InlineData(202, null, null, false)]
     [InlineData(408, null, null, false)]

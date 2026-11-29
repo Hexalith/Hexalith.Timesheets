@@ -185,6 +185,33 @@ public sealed class TimeEntryConfirmationSubmissionServiceTests
         logger.Entries.ShouldHaveSingleItem().Message.ShouldContain("outcome=committed");
     }
 
+    [Fact]
+    public async Task DefinitiveSubmitRefusalDoesNotPollStatusOrReadBackCommit()
+    {
+        ConfirmExternalTimeEntry command = Command();
+        TimesheetsRequestContext context = Context();
+        string messageId = TimeEntryConfirmationSubmissionService.CreateMessageId(context.Tenant!, context.Actor!, command);
+        IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
+        gateway.ReadWorkloadStreamAsync(Arg.Is<StreamReadRequest>(r => r.FromSequence == 0), Arg.Any<CancellationToken>())
+            .Returns(Page(OwnerEvents(command, TimeEntryApprovalState.Draft), fromSequence: 0));
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", messageId, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<CommandStatusQueryResponse?>(null));
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<SubmitCommandResponse>(new EventStoreGatewayException(403, "Gateway refused command")));
+        var logger = new CapturingLogger<TimeEntryConfirmationSubmissionService>();
+        TimeEntryConfirmationSubmissionService service = CreateService(gateway, AllowAllGuard(), logger);
+
+        bool accepted = await service.ConfirmAsync(context, command, ConfirmedAtUtc, TestContext.Current.CancellationToken);
+
+        accepted.ShouldBeFalse();
+        await gateway.Received(1).GetWorkloadCommandStatusAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        await gateway.Received(1).ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+        CapturingLogger<TimeEntryConfirmationSubmissionService>.Entry log = logger.Entries.ShouldHaveSingleItem();
+        log.Message.ShouldContain("outcome=policy-refusal");
+        AssertLogPrivacy(log.Message, context, command);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -217,6 +244,45 @@ public sealed class TimeEntryConfirmationSubmissionServiceTests
         accepted.ShouldBe(matchingStreamExists);
         logger.Entries.ShouldHaveSingleItem().Message.ShouldContain(
             matchingStreamExists ? "outcome=already-confirmed" : "outcome=policy-refusal");
+    }
+
+    [Fact]
+    public async Task NoOpRefreshWithDifferentContributorRefusesBeforeSecondResourceAuthorization()
+    {
+        ConfirmExternalTimeEntry command = Command();
+        TimesheetsRequestContext context = Context();
+        string messageId = TimeEntryConfirmationSubmissionService.CreateMessageId(context.Tenant!, context.Actor!, command);
+        IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
+        gateway.ReadWorkloadStreamAsync(Arg.Is<StreamReadRequest>(r => r.FromSequence == 0), Arg.Any<CancellationToken>())
+            .Returns(
+                Page([StoredRecordedEvent(1, command)], fromSequence: 0),
+                Page([StoredRecordedEvent(1, command, contributor: new PartyReference("party-other"))], fromSequence: 0));
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", messageId, Arg.Any<CancellationToken>())
+            .Returns(
+                Task.FromResult<CommandStatusQueryResponse?>(null),
+                Task.FromResult<CommandStatusQueryResponse?>(CompletedStatus(messageId, 1) with
+                {
+                    EventCount = 0,
+                    CommittedEventSequence = null
+                }));
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new SubmitCommandResponse(messageId, MessageId: messageId)));
+        ITimesheetsAccessGuard guard = AllowAllGuard();
+        var logger = new CapturingLogger<TimeEntryConfirmationSubmissionService>();
+        TimeEntryConfirmationSubmissionService service = CreateService(gateway, guard, logger);
+
+        bool accepted = await service.ConfirmAsync(context, command, ConfirmedAtUtc, TestContext.Current.CancellationToken);
+
+        accepted.ShouldBeFalse();
+        await gateway.Received(2).ReadWorkloadStreamAsync(
+            Arg.Is<StreamReadRequest>(r => r.FromSequence == 0), Arg.Any<CancellationToken>());
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        await guard.Received(1).AuthorizeAsync(
+            Arg.Is<TimesheetsAuthorizationRequest>(request => request.Project is not null), Arg.Any<CancellationToken>());
+        await guard.Received(2).AuthorizeAsync(Arg.Any<TimesheetsAuthorizationRequest>(), Arg.Any<CancellationToken>());
+        CapturingLogger<TimeEntryConfirmationSubmissionService>.Entry log = logger.Entries.ShouldHaveSingleItem();
+        log.Message.ShouldContain("outcome=policy-refusal");
+        AssertLogPrivacy(log.Message, context, command);
     }
 
     [Theory]

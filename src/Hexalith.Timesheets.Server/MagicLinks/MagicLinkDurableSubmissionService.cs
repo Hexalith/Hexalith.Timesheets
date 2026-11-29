@@ -706,7 +706,7 @@ public sealed class MagicLinkDurableSubmissionService(
                 canRecover = tryRecoverCommit is not null && accepted.CorrelationId == messageId;
             }
             catch (EventStoreGatewayException exception) when (exception is
-                { StatusCode: 400 or 401 or 403 or 404 or 409 or 413 or 415 or 422, Retryable: not true, RetryAfter: null })
+                { StatusCode: 400 or 401 or 403 or 404 or 405 or 409 or 413 or 415 or 422, Retryable: not true, RetryAfter: null })
             {
                 // A retryable conflict carries retry guidance. Other explicit submit refusals
                 // cannot be repaired by polling the status for a command the gateway refused.
