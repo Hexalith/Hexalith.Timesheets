@@ -13,6 +13,7 @@ using Hexalith.Timesheets.Server.Runtime;
 using Hexalith.Timesheets.Server.TimeEntries;
 
 using Microsoft.AspNetCore.Http.Json;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.Extensions.Options;
 
 namespace Hexalith.Timesheets.Endpoints;
@@ -25,18 +26,19 @@ internal static class ProjectWorkflowEndpoints
     {
         RouteGroupBuilder group = endpoints.MapGroup("/api/timesheets")
             .RequireAuthorization(TimesheetsAuthenticationDefaults.HumanPolicy);
+        // Keep the required body schema for discovery and let the authenticated handlers enforce media types.
         group.MapPost("/time-entries", (HttpContext http, ITimesheetsTrustedContextAccessor trusted,
             ProjectTimeEntryWorkflowSubmission workflow, IOptions<JsonOptions> json, CancellationToken cancellationToken) =>
             SubmitAsync<RecordTimeEntry>(null, http, trusted, workflow, json, cancellationToken))
-            .Accepts<RecordTimeEntry>("application/json");
+            .WithMetadata(new AcceptsMetadata([], typeof(RecordTimeEntry), isOptional: false));
         group.MapPost("/time-entries/{id}/submit", SubmitAsync<SubmitTimeEntriesForApproval>)
-            .Accepts<SubmitTimeEntriesForApproval>("application/json");
+            .WithMetadata(new AcceptsMetadata([], typeof(SubmitTimeEntriesForApproval), isOptional: false));
         group.MapPost("/time-entries/{id}/approve", SubmitAsync<ApproveTimeEntry>)
-            .Accepts<ApproveTimeEntry>("application/json");
+            .WithMetadata(new AcceptsMetadata([], typeof(ApproveTimeEntry), isOptional: false));
         group.MapPost("/time-entries/{id}/corrections", SubmitAsync<CorrectApprovedTimeEntry>)
-            .Accepts<CorrectApprovedTimeEntry>("application/json");
+            .WithMetadata(new AcceptsMetadata([], typeof(CorrectApprovedTimeEntry), isOptional: false));
         group.MapPost("/approved-ledger", QueryAsync)
-            .Accepts<QueryApprovedTimeLedger>("application/json");
+            .WithMetadata(new AcceptsMetadata([], typeof(QueryApprovedTimeLedger), isOptional: false));
         return endpoints;
     }
 
@@ -53,7 +55,7 @@ internal static class ProjectWorkflowEndpoints
             return Results.NotFound();
         }
 
-        TCommand? body = await ReadBodyAsync<TCommand>(http.Request, json, cancellationToken).ConfigureAwait(false);
+        TCommand? body = await ReadBodyAsync<TCommand>(http.Request, json.Value.SerializerOptions, cancellationToken).ConfigureAwait(false);
         string? owner = body is RecordTimeEntry capture ? capture.TimeEntryId?.Value : id;
         if (body is null || string.IsNullOrWhiteSpace(owner))
         {
@@ -87,7 +89,7 @@ internal static class ProjectWorkflowEndpoints
             return Results.NotFound();
         }
 
-        QueryApprovedTimeLedger? query = await ReadBodyAsync<QueryApprovedTimeLedger>(http.Request, json, cancellationToken)
+        QueryApprovedTimeLedger? query = await ReadBodyAsync<QueryApprovedTimeLedger>(http.Request, json.Value.SerializerOptions, cancellationToken)
             .ConfigureAwait(false);
         if (query is null)
         {
@@ -98,7 +100,8 @@ internal static class ProjectWorkflowEndpoints
         return result.WasDisclosed ? Results.Ok(result.Page) : Results.NotFound();
     }
 
-    private static async ValueTask<T?> ReadBodyAsync<T>(HttpRequest request, IOptions<JsonOptions> json, CancellationToken cancellationToken)
+    private static async ValueTask<T?> ReadBodyAsync<T>(
+        HttpRequest request, JsonSerializerOptions serializerOptions, CancellationToken cancellationToken)
         where T : class
     {
         if (!request.HasJsonContentType())
@@ -108,7 +111,9 @@ internal static class ProjectWorkflowEndpoints
 
         try
         {
-            return await request.ReadFromJsonAsync<T>(json.Value.SerializerOptions, cancellationToken).ConfigureAwait(false);
+            JsonSerializerOptions options = StrictRequestJsonOptions.Get(serializerOptions);
+            JsonElement body = await request.ReadFromJsonAsync<JsonElement>(options, cancellationToken).ConfigureAwait(false);
+            return body.Deserialize<T>(options);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested
             && exception is ArgumentException or JsonException or InvalidOperationException)

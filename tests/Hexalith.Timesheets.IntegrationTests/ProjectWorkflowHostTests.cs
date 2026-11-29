@@ -995,7 +995,12 @@ public sealed class ProjectWorkflowHostTests
     }
 
     /// <summary>Posts a signed human bearer request to the specified Project workflow route.</summary>
-    internal static async Task<HttpResponseMessage> PostHumanAsync(HttpClient client, string path, object payload, string actor,
+    internal static Task<HttpResponseMessage> PostHumanAsync(HttpClient client, string path, object payload, string actor,
+        string tenant = Tenant, string? idempotency = null, string? party = null)
+        => PostHumanContentAsync(client, path, JsonContent.Create(payload, options: s_json), actor, tenant, idempotency, party);
+
+    /// <summary>Posts raw content using the same signed human bearer request as the JSON fixture.</summary>
+    internal static async Task<HttpResponseMessage> PostHumanContentAsync(HttpClient client, string path, HttpContent content, string actor,
         string tenant = Tenant, string? idempotency = null, string? party = null)
     {
         var claims = new Dictionary<string, object> { ["sub"] = actor, ["tenant_id"] = tenant };
@@ -1011,7 +1016,7 @@ public sealed class ProjectWorkflowHostTests
             SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(s_signingKey), SecurityAlgorithms.HmacSha256),
             Expires = DateTime.UtcNow.AddMinutes(10)
         });
-        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(payload, options: s_json) };
+        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = content };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         if (idempotency is not null)
         {

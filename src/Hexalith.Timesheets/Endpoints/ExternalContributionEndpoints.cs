@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using System.Text.Json;
 
 using Hexalith.Timesheets.Contracts.Commands.ExternalContributions;
@@ -15,7 +14,6 @@ namespace Hexalith.Timesheets.Endpoints;
 
 public static class ExternalContributionEndpoints
 {
-    private static readonly ConditionalWeakTable<JsonSerializerOptions, JsonSerializerOptions> _strictBodyJsonOptions = new();
     public static IEndpointRouteBuilder MapTimesheetsExternalContributionEndpoints(this IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
@@ -50,7 +48,7 @@ public static class ExternalContributionEndpoints
 
                     try
                     {
-                        JsonSerializerOptions options = StrictBodyJsonOptions(jsonOptions.Value.SerializerOptions);
+                        JsonSerializerOptions options = StrictRequestJsonOptions.Get(jsonOptions.Value.SerializerOptions);
                         // Validate JSON syntax before domain constructors can reject values.
                         JsonElement body = await httpContext.Request.ReadFromJsonAsync<JsonElement>(
                             options, cancellationToken).ConfigureAwait(false);
@@ -98,7 +96,7 @@ public static class ExternalContributionEndpoints
                 ConfirmExternalTimeEntry? command;
                 try
                 {
-                    command = body?.Deserialize<ConfirmExternalTimeEntry>(StrictBodyJsonOptions(jsonOptions.Value.SerializerOptions));
+                    command = body?.Deserialize<ConfirmExternalTimeEntry>(StrictRequestJsonOptions.Get(jsonOptions.Value.SerializerOptions));
                 }
                 catch (Exception exception) when (exception is JsonException or ArgumentException)
                 {
@@ -127,12 +125,6 @@ public static class ExternalContributionEndpoints
 
         return endpoints;
     }
-
-    private static JsonSerializerOptions StrictBodyJsonOptions(JsonSerializerOptions source)
-        => _strictBodyJsonOptions.GetValue(source, static options => new JsonSerializerOptions(options)
-        {
-            AllowDuplicateProperties = false
-        });
 
     private static IResult InvalidExternalContributionBody()
         => Results.Problem(
