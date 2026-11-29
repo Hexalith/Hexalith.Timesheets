@@ -76,7 +76,9 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
 
         if (scenario == "missing-server-owner")
         {
-            await Should.ThrowAsync<RouteCatalogUnavailableException>(() => factory.AddCatalogHeadersAsync(request));
+            RouteCatalogUnavailableException refused = await Should.ThrowAsync<RouteCatalogUnavailableException>(
+                () => factory.AddCatalogHeadersAsync(request));
+            refused.Category.ShouldBe(RouteCatalogRefusalReason.Inventory);
         }
         else
         {

@@ -332,6 +332,72 @@ class ConsumerRestoreTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Wrong restored candidate version"):
             self.validate()
 
+    def test_main_orchestrates_six_manifest_and_composed_consumers(self):
+        rows = common.load_manifest()
+        expected_consumers = [(row["id"].rsplit(".", 1)[1], (row["id"],)) for row in rows] + [
+            ("Composed", consumer.COMPOSED_PACKAGES),
+        ]
+        events: list[tuple] = []
+        assets_by_area: dict[str, dict] = {}
+        expected_cache: list[Path] = []
+        real_write_consumer = consumer.write_consumer
+
+        def record_write(project: Path, package_ids: tuple[str, ...], version: str) -> None:
+            real_write_consumer(project, package_ids, version)
+            events.append(("write", project.name, package_ids, version))
+
+        def record_run(command: list[str], *, cwd: Path, env: dict[str, str], check: bool) -> None:
+            self.assertTrue(check)
+            self.assertTrue((cwd.parent / "global.json").is_file())
+            self.assertTrue((cwd.parent / "NuGet.Config").is_file())
+            if not expected_cache:
+                expected_cache.append(Path(env["NUGET_PACKAGES"]))
+            else:
+                self.assertEqual(Path(env["NUGET_PACKAGES"]), expected_cache[0])
+            area = cwd.name
+            if command[:2] == ["dotnet", "restore"]:
+                self.assertEqual(command, ["dotnet", "restore", "Consumer.csproj", "--configfile", str(cwd.parent / "NuGet.Config")])
+                assets = {"libraries": {f"synthetic.{area}/1.2.3": {"type": "package"}}}
+                assets_by_area[area] = assets
+                assets_path = cwd / "obj/project.assets.json"
+                assets_path.parent.mkdir(parents=True, exist_ok=True)
+                assets_path.write_text(json.dumps(assets), encoding="utf-8")
+                events.append(("restore", area))
+            elif command[:2] == ["dotnet", "build"]:
+                self.assertEqual(command, ["dotnet", "build", "--configuration", "Release", "--no-restore", "-warnaserror", "-m:1", "/nr:false"])
+                events.append(("build", area))
+            elif command == ["dotnet", str(cwd / "bin/Release/net11.0/Consumer.dll")]:
+                events.append(("run", area))
+            else:
+                self.fail(f"Unexpected subprocess command: {command}")
+
+        def record_verify(assets: dict, cache: Path, directory: Path, version: str, package_ids: tuple[str, ...]) -> None:
+            self.assertEqual(cache, expected_cache[0])
+            self.assertEqual(directory, self.feed)
+            area = next(name for name, expected in assets_by_area.items() if expected == assets)
+            events.append(("verify", area, package_ids, version))
+
+        with patch.object(consumer, "load_manifest", return_value=rows), \
+             patch.object(consumer, "inventory", return_value=("1.2.3", {})), \
+             patch.object(consumer, "write_consumer", side_effect=record_write), \
+             patch.object(consumer.subprocess, "run", side_effect=record_run), \
+             patch.object(consumer, "verify_restored_candidates", side_effect=record_verify):
+            consumer.main(self.feed)
+
+        expected_events = [
+            event
+            for area, package_ids in expected_consumers
+            for event in (
+                ("write", area, package_ids, "1.2.3"),
+                ("restore", area),
+                ("verify", area, package_ids, "1.2.3"),
+                ("build", area),
+                ("run", area),
+            )
+        ]
+        self.assertEqual(len(expected_consumers), 7)
+        self.assertEqual(events, expected_events)
+
 
 class RestoreBackedValidatorTests(unittest.TestCase):
     def setUp(self):

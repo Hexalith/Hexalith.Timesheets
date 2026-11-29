@@ -159,12 +159,15 @@ Starting in Timesheets 3.0.0, `Hexalith.Timesheets.Server` and
 
 > **Silent behavior change on `TimesheetsProjectionRouteCatalogDeclarations`:**
 > `TimesheetsProjectionRouteCatalogDeclarations.Commands` now returns an empty
-> list (`[]`) with **no `[Obsolete]` compiler warning** (kept un-obsoleted to
-> preserve EventStore Aspire's reflection contract under warnings-as-errors),
-> and `Routes`, `Operations`, and `ReceiverMethods` on that type cover only the
-> named projections. Consumers upgrading from v2.x will not get a compile-time
-> error if they continue reading command policies, command/query routes, or
-> command/query receiver methods from `Projections`.
+> list (`[]`) with **no `[Obsolete]` compiler warning**. The `Commands` property
+> must still exist because EventStore's `ValidateSplitAdapters` and catalog
+> readers reflectively look up `GetProperty("Commands")` on every declaration
+> source, and it is intentionally left un-obsoleted to avoid `CS0618` warnings
+> under warnings-as-errors. Likewise, `Routes`, `Operations`, and
+> `ReceiverMethods` on that type now cover only the named projections. Consumers
+> upgrading from v2.x will not get a compile-time error if they continue reading
+> command policies, command/query routes, or command/query receiver methods from
+> `Projections`.
 
 Upgrade `Hexalith.Timesheets.Server` and `Hexalith.Timesheets.Projections`
 together to 3.0.0, and keep both packages on the same release version for
@@ -172,33 +175,73 @@ subsequent upgrades so complete discovery uses matching inventories.
 
 #### Before (v2.x) vs. after (v3.0.0)
 
-- **Compiled routes and operations:**
+- **Compiled routes and operations (`CompiledRouteCatalogDeclarations.Read` / `ReadOperations`):**
   - *Before:* `CompiledRouteCatalogDeclarations.Read([typeof(TimesheetsProjectionRouteCatalogDeclarations).Assembly])` (and `ReadOperations(...)`) returned the combined inventory.
   - *After (package consumers):* pass both owner assemblies:
     `CompiledRouteCatalogDeclarations.Read([typeof(TimesheetsRouteCatalogDeclarations).Assembly, typeof(TimesheetsProjectionRouteCatalogDeclarations).Assembly])`
     (and the same pair for `ReadOperations(...)`).
-  - *After (composed HTTP host):* pass `[typeof(TimesheetsHostRouteCatalogDeclarations).Assembly]`
-    (`Hexalith.Timesheets.dll`) on its own for single-assembly discovery of the
-    same combined inventory.
+  - *After (single-assembly host discovery):* pass a composed host assembly on
+    its own — `[typeof(TimesheetsHostRouteCatalogDeclarations).Assembly]`
+    (`Hexalith.Timesheets.dll`) in this repository's unpacked HTTP host, or your
+    own host assembly declaring a composed
+    `[assembly: RouteCatalogDeclarationSource]` (see below).
+- **Direct `Routes` and `Operations` properties:**
+  - *Before:* `TimesheetsProjectionRouteCatalogDeclarations.Routes` and
+    `TimesheetsProjectionRouteCatalogDeclarations.Operations` returned the
+    combined command, query, and projection inventory.
+  - *After:* read `TimesheetsRouteCatalogDeclarations.Routes` / `.Operations`
+    (from `Hexalith.Timesheets.Server`) alongside
+    `TimesheetsProjectionRouteCatalogDeclarations.Routes` / `.Operations`, or
+    read your composed host declaration source's `Routes` / `Operations` (such
+    as `TimesheetsHostRouteCatalogDeclarations.Routes` and `.Operations` in this
+    repository's HTTP host).
 - **Command intent policies (`Commands`):**
   - *Before:* `TimesheetsProjectionRouteCatalogDeclarations.Commands`
-  - *After:* `TimesheetsRouteCatalogDeclarations.Commands` (from `Hexalith.Timesheets.Server`)
-    or `TimesheetsHostRouteCatalogDeclarations.Commands` (in the composed HTTP host).
+  - *After:* `TimesheetsRouteCatalogDeclarations.Commands` (from
+    `Hexalith.Timesheets.Server`) or your composed host declaration source's
+    `Commands` (such as `TimesheetsHostRouteCatalogDeclarations.Commands`).
 - **Receiver methods (`ReceiverMethods`):**
   - *Before:* `TimesheetsProjectionRouteCatalogDeclarations.ReceiverMethods`
   - *After:* combine `TimesheetsRouteCatalogDeclarations.ReceiverMethods` and
-    `TimesheetsProjectionRouteCatalogDeclarations.ReceiverMethods`, or read
-    `TimesheetsHostRouteCatalogDeclarations.ReceiverMethods` in the composed HTTP host.
+    `TimesheetsProjectionRouteCatalogDeclarations.ReceiverMethods`, or read your
+    composed host declaration source's `ReceiverMethods` (such as
+    `TimesheetsHostRouteCatalogDeclarations.ReceiverMethods`). In 3.0.0, the
+    composed receiver methods include `query` alongside `process` and
+    `project/v2`.
 
-Select one discovery approach per catalog: enrolling the composed host
-(`Hexalith.Timesheets.dll`) alongside either individual owner causes a
-duplicate declaration failure. The Aspire split-owner path uses
-`Hexalith.Timesheets.dll` for declarations and
-`Hexalith.Timesheets.Server.dll` for command adapters.
+Select one discovery approach per catalog: enrolling a composed host assembly
+alongside either individual owner assembly causes a duplicate declaration
+failure.
 
-*Maintainer release note:* This breaking change requires a Conventional Commit
-with a `BREAKING CHANGE` footer so Semantic Release publishes the 3.0.0 major
-version.
+#### Single-assembly composed discovery and Aspire split-owner hosts
+
+No published NuGet package carries the complete Server + Projections inventory
+in a single assembly: `Hexalith.Timesheets.dll` exists only in this repository's
+unpacked HTTP host. An external host consuming the NuGet packages cannot pass
+`Hexalith.Timesheets.Projections.dll` (empty `Commands`) or
+`Hexalith.Timesheets.Server.dll` (no projections) alone as the sole declaration
+assembly; `ValidateSplitAdapters` and single-declaration readers refuse an
+incomplete inventory.
+
+External hosts consuming the NuGet packages have two supported options:
+
+1. **Discover both owner assemblies:** pass both
+   `typeof(TimesheetsRouteCatalogDeclarations).Assembly` and
+   `typeof(TimesheetsProjectionRouteCatalogDeclarations).Assembly` to
+   `CompiledRouteCatalogDeclarations.Read` / `ReadOperations` and
+   `AddEventStoreDevelopmentDomainCatalog`.
+2. **Declare a host-owned composed declaration source (for single-assembly
+   discovery and Aspire split-owner preparation):** add a
+   `[assembly: RouteCatalogDeclarationSource(typeof(...))]` type to your host
+   project following the `TimesheetsHostRouteCatalogDeclarations` pattern
+   (aggregating `Commands`, `Routes`, `Operations`, and `ReceiverMethods` from
+   both `TimesheetsRouteCatalogDeclarations` and
+   `TimesheetsProjectionRouteCatalogDeclarations` with completeness and
+   duplicate-route guards), then pass your host assembly DLL as the declaration
+   assembly and `Hexalith.Timesheets.Server.dll` as the adapter assembly to
+   `PrepareEventStoreDevelopmentOwnerAsync`. This repository's AppHost uses
+   `Hexalith.Timesheets.dll` for declarations and
+   `Hexalith.Timesheets.Server.dll` for command adapters via that same pattern.
 
 ## Manual protected release
 
