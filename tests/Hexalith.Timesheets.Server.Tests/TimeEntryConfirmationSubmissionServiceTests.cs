@@ -226,6 +226,7 @@ public sealed class TimeEntryConfirmationSubmissionServiceTests
     [InlineData("denied-coarse-guard")]
     [InlineData("missing-stream")]
     [InlineData("empty-stream")]
+    [InlineData("unrecorded-stream")]
     [InlineData("non-external")]
     [InlineData("wrong-contributor")]
     [InlineData("conflicting-source")]
@@ -276,6 +277,7 @@ public sealed class TimeEntryConfirmationSubmissionServiceTests
             StreamReadEvent[] events = scenario switch
             {
                 "empty-stream" => [],
+                "unrecorded-stream" => [OwnerEvent(1, new MagicLinkCommitRejected())],
                 "non-external" => [StoredRecordedEvent(1, command, contributorCategory: ContributorCategory.Employee)],
                 "wrong-contributor" => [StoredRecordedEvent(1, command, contributor: new PartyReference("party-other"))],
                 "conflicting-source" =>
@@ -306,7 +308,7 @@ public sealed class TimeEntryConfirmationSubmissionServiceTests
             await gateway.DidNotReceive().ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
         }
 
-        if (scenario is "empty-stream" or "missing-stream")
+        if (scenario is "empty-stream" or "missing-stream" or "unrecorded-stream" or "wrong-contributor")
         {
             await guard.Received(1).AuthorizeAsync(
                 Arg.Is<TimesheetsAuthorizationRequest>(request => request.Project == null && request.Work == null),

@@ -2,10 +2,8 @@ using System.Text.Json;
 
 using Hexalith.EventStore.Client.Gateway;
 using Hexalith.EventStore.Contracts.Commands;
-using Hexalith.EventStore.Contracts.Security;
 using Hexalith.EventStore.Contracts.Streams;
 using Hexalith.Timesheets.Contracts.Commands.ExternalContributions;
-using Hexalith.Timesheets.Contracts.Events.MagicLinks;
 using Hexalith.Timesheets.Contracts.Events.TimeEntries;
 using Hexalith.Timesheets.Contracts.References;
 using Hexalith.Timesheets.Contracts.ValueObjects;
@@ -35,35 +33,6 @@ public sealed class TimeEntryConfirmationSubmissionService(
     ILogger<TimeEntryConfirmationSubmissionService>? logger = null,
     TimeProvider? clock = null)
 {
-    private const int StreamPageSize = 500;
-    private const int MaxStreamPages = 64;
-    private const int MaxStreamEvents = 10_000;
-    private const long MaxStreamPayloadBytes = 16 * 1024 * 1024;
-
-    private static readonly JsonSerializerOptions _strictJsonOptions = new(JsonSerializerDefaults.Web)
-    {
-        RespectRequiredConstructorParameters = true,
-        AllowDuplicateProperties = false
-    };
-    private static readonly EventStorePayloadProtectionMetadata _unprotected = EventStorePayloadProtectionMetadata.Unprotected();
-    private static readonly EventStorePayloadProtectionMetadata _legacyUnprotected = EventStorePayloadProtectionMetadataCarrier.Legacy();
-
-    private static readonly Type[] _ownerEventTypes =
-    [
-        typeof(TimeEntryRecorded),
-        typeof(TimeEntrySubmitted),
-        typeof(TimeEntryContributorConfirmed),
-        typeof(TimeEntryAdjustedThroughMagicLink),
-        typeof(TimeEntryApproved),
-        typeof(TimeEntryRejected),
-        typeof(TimeEntryCorrected),
-        typeof(TimeEntryApprovedCorrected),
-        typeof(MagicLinkConfirmationCapabilityUsed),
-        typeof(MagicLinkConfirmationCapabilityRevoked),
-        typeof(MagicLinkConfirmationCapabilityExpired),
-        typeof(MagicLinkCommitRejected)
-    ];
-
     private readonly MagicLinkDurableSubmissionService _durableSubmission =
         durableSubmission ?? throw new ArgumentNullException(nameof(durableSubmission));
 
@@ -149,6 +118,11 @@ public sealed class TimeEntryConfirmationSubmissionService(
                 return RecordAndReturn(false, ExternalConfirmationLog.IndeterminateCommit);
             }
 
+            if (!state.IsRecorded || state.Contributor != command.Contributor)
+            {
+                return RecordAndReturn(false, ExternalConfirmationLog.PolicyRefusal);
+            }
+
             TimeEntryConfirmationCommandResult decision = await AwaitWithinDeadlineAsync(
                 _externalContributionService.ConfirmAsync(
                     context,
@@ -205,6 +179,11 @@ public sealed class TimeEntryConfirmationSubmissionService(
                 if (refreshedState.HasAmbiguousMagicLinkTerminalHistory)
                 {
                     return RecordAndReturn(false, ExternalConfirmationLog.IndeterminateCommit);
+                }
+
+                if (!refreshedState.IsRecorded || refreshedState.Contributor != command.Contributor)
+                {
+                    return RecordAndReturn(false, ExternalConfirmationLog.PolicyRefusal);
                 }
 
                 TimeEntryConfirmationCommandResult refreshedDecision = await AwaitWithinDeadlineAsync(
@@ -366,96 +345,39 @@ public sealed class TimeEntryConfirmationSubmissionService(
         TimeEntryId timeEntryId,
         CancellationToken deadlineToken)
     {
-        List<StreamReadEvent> rawEvents = [];
-        long fromSequence = 0;
-        long latestSequence = 0;
         int pages = 0;
         int totalEvents = 0;
         long totalPayloadBytes = 0;
-        bool hasMore;
+        StreamReadEvent[] events = await AuthoritativeStreamReplay.ReadAsync(
+            tenant,
+            timeEntryId.Value,
+            ReadPageWithinAllowanceAsync,
+            deadlineToken,
+            requireExactEvidence: true).ConfigureAwait(false);
 
-        do
+        return (events.Length == 0, TimeEntryOwnerReplay.Fold(events, tenant, timeEntryId, requireExactEvidence: true), events);
+
+        async Task<StreamReadPage> ReadPageWithinAllowanceAsync(StreamReadRequest request, CancellationToken token)
         {
-            deadlineToken.ThrowIfCancellationRequested();
-            if (++pages > MaxStreamPages)
+            if (++pages > MagicLinkStateLoadingOptions.DefaultMaxPages)
             {
                 throw new InvalidOperationException("The owner stream page allowance was exhausted.");
             }
 
-            StreamReadPage page;
-            try
-            {
-                page = await ReadOwnerPageAsync(
-                    new StreamReadRequest(
-                        tenant.TenantId,
-                        TimesheetsEventStoreIntegration.DomainName,
-                        timeEntryId.Value,
-                        FromSequence: fromSequence,
-                        PageSize: StreamPageSize),
-                    deadlineToken).ConfigureAwait(false);
-            }
-            catch (EventStoreGatewayException exception) when (
-                fromSequence == 0
-                && exception.StatusCode == 404
-                && string.Equals(exception.ReasonCode, StreamReplayReasonCodes.MissingStream, StringComparison.Ordinal))
-            {
-                return (true, new TimeEntryState(), []);
-            }
-
-            if (!string.Equals(page.Tenant, tenant.TenantId, StringComparison.Ordinal)
-                || !string.Equals(page.Domain, TimesheetsEventStoreIntegration.DomainName, StringComparison.Ordinal)
-                || !string.Equals(page.AggregateId, timeEntryId.Value, StringComparison.Ordinal)
-                || page.Metadata.FromSequence != fromSequence
-                || page.Metadata.ToSequence is not null
-                || page.Events.Count > StreamPageSize
-                || page.Metadata.EventCount != page.Events.Count
-                || page.Events.Any(item => item.SequenceNumber <= fromSequence)
-                || (page.Events.Count > 0 && page.Metadata.LastSequenceReturned is null)
-                || (page.Metadata.LastSequenceReturned is { } reportedLast
-                    && (page.Events.Count == 0
-                        || reportedLast != page.Events.Max(static item => item.SequenceNumber)))
-                || page.Metadata.LatestSequence < latestSequence
-                || page.Metadata.LatestSequence < (page.Metadata.LastSequenceReturned ?? 0))
-            {
-                throw new InvalidOperationException("The EventStore stream response did not match the requested scope.");
-            }
-
+            StreamReadPage page = await ReadOwnerPageAsync(request, token).ConfigureAwait(false);
             foreach (StreamReadEvent item in page.Events)
             {
                 totalEvents = checked(totalEvents + 1);
                 totalPayloadBytes = checked(totalPayloadBytes + (item.Payload?.LongLength ?? 0));
-                if (totalEvents > MaxStreamEvents || totalPayloadBytes > MaxStreamPayloadBytes)
+                if (totalEvents > MagicLinkStateLoadingOptions.DefaultMaxEvents
+                    || totalPayloadBytes > MagicLinkStateLoadingOptions.DefaultMaxPayloadBytes)
                 {
                     throw new InvalidOperationException("The owner stream event allowance was exhausted.");
                 }
             }
 
-            rawEvents.AddRange(page.Events);
-            latestSequence = Math.Max(latestSequence, page.Metadata.LatestSequence);
-            long? lastReturned = page.Metadata.LastSequenceReturned;
-            if (lastReturned is null || lastReturned <= fromSequence)
-            {
-                if (page.Metadata.IsTruncated || latestSequence > fromSequence)
-                {
-                    throw new InvalidOperationException("The EventStore stream page did not advance its exclusive sequence cursor.");
-                }
-
-                if (fromSequence == 0)
-                {
-                    return (true, new TimeEntryState(), []);
-                }
-
-                break;
-            }
-
-            fromSequence = lastReturned.Value;
-            hasMore = page.Metadata.IsTruncated || fromSequence < latestSequence;
+            return page;
         }
-        while (hasMore);
-
-        StreamReadEvent[] normalized = NormalizeEvents(rawEvents);
-        TimeEntryState state = FoldOwnerState(normalized, tenant, timeEntryId);
-        return (false, state, normalized);
     }
 
     private async Task<StreamReadPage> ReadOwnerPageAsync(StreamReadRequest request, CancellationToken deadlineToken)
@@ -473,181 +395,6 @@ public sealed class TimeEntryConfirmationSubmissionService(
             }
         }
     }
-
-    private static StreamReadEvent[] NormalizeEvents(List<StreamReadEvent> events)
-    {
-        long expectedSequence = 1;
-        HashSet<string> messageIds = new(StringComparer.Ordinal);
-        List<StreamReadEvent> normalized = [];
-        foreach (IGrouping<long, StreamReadEvent> group in events
-            .GroupBy(static item => item.SequenceNumber)
-            .OrderBy(static group => group.Key))
-        {
-            StreamReadEvent streamEvent = group.First();
-            if (streamEvent.SequenceNumber != expectedSequence++)
-            {
-                throw new InvalidOperationException("The EventStore stream history is incomplete.");
-            }
-
-            if (group.Any(item => !Equivalent(item, streamEvent))
-                || string.IsNullOrWhiteSpace(streamEvent.MessageId)
-                || !messageIds.Add(streamEvent.MessageId))
-            {
-                throw new InvalidOperationException("The EventStore stream history is ambiguous.");
-            }
-
-            normalized.Add(streamEvent);
-        }
-
-        return [.. normalized];
-    }
-
-    private static TimeEntryState FoldOwnerState(
-        StreamReadEvent[] events,
-        TenantReference tenant,
-        TimeEntryId timeEntryId)
-    {
-        TimeEntryState state = new();
-        foreach (StreamReadEvent streamEvent in events)
-        {
-            object payload = DeserializeOwnerEvent(streamEvent);
-            if (payload is MagicLinkCommitRejected)
-            {
-                continue;
-            }
-
-            if (!MatchesTimeEntryIdentity(payload, tenant, timeEntryId))
-            {
-                throw new InvalidOperationException("A Time Entry event does not match the requested stream identity.");
-            }
-
-            switch (payload)
-            {
-                case TimeEntryRecorded recorded:
-                    state.Apply(recorded);
-                    break;
-                case TimeEntrySubmitted submitted:
-                    state.Apply(submitted);
-                    break;
-                case TimeEntryContributorConfirmed confirmed:
-                    state.Apply(confirmed);
-                    break;
-                case TimeEntryAdjustedThroughMagicLink adjusted:
-                    if ((adjusted.PreviousValues.ActivityTypeScope is { } previousScope
-                            && previousScope != state.ActivityTypeScope)
-                        || (adjusted.AdjustedValues.ActivityTypeScope is { } adjustedScope
-                            && adjustedScope != adjusted.ActivityTypeScope))
-                    {
-                        throw new InvalidOperationException(
-                            "A Time Entry adjustment's explicit nested scopes do not match its authoritative scope lineage.");
-                    }
-
-                    state.Apply(adjusted);
-                    break;
-                case TimeEntryApproved approved:
-                    state.Apply(approved);
-                    break;
-                case TimeEntryRejected rejected:
-                    state.Apply(rejected);
-                    break;
-                case TimeEntryCorrected corrected:
-                    state.Apply(corrected);
-                    break;
-                case TimeEntryApprovedCorrected corrected:
-                    state.Apply(corrected);
-                    break;
-                case MagicLinkConfirmationCapabilityUsed used:
-                    state.Apply(used);
-                    break;
-                case MagicLinkConfirmationCapabilityRevoked revoked:
-                    state.Apply(revoked);
-                    break;
-                case MagicLinkConfirmationCapabilityExpired expired:
-                    state.Apply(expired);
-                    break;
-            }
-        }
-
-        return state;
-    }
-
-    private static object DeserializeOwnerEvent(StreamReadEvent streamEvent)
-    {
-        string unqualifiedEventTypeName = streamEvent.EventTypeName.Split(',', 2)[0];
-        Type? eventType = unqualifiedEventTypeName switch
-        {
-            var name when name == typeof(StoredMagicLinkUsed).FullName || name == nameof(StoredMagicLinkUsed) =>
-                typeof(StoredMagicLinkUsed),
-            var name when name == typeof(StoredMagicLinkRevoked).FullName || name == nameof(StoredMagicLinkRevoked) =>
-                typeof(StoredMagicLinkRevoked),
-            var name when name == typeof(StoredMagicLinkExpired).FullName || name == nameof(StoredMagicLinkExpired) =>
-                typeof(StoredMagicLinkExpired),
-            var name when name == typeof(StoredTimeEntryConfirmed).FullName || name == nameof(StoredTimeEntryConfirmed) =>
-                typeof(StoredTimeEntryConfirmed),
-            var name when name == typeof(StoredTimeEntryAdjusted).FullName || name == nameof(StoredTimeEntryAdjusted) =>
-                typeof(StoredTimeEntryAdjusted),
-            var name when name == typeof(StoredTimeEntryRecorded).FullName || name == nameof(StoredTimeEntryRecorded) =>
-                typeof(StoredTimeEntryRecorded),
-            var name when name == typeof(StoredTimeEntrySubmitted).FullName || name == nameof(StoredTimeEntrySubmitted) =>
-                typeof(StoredTimeEntrySubmitted),
-            var name when name == typeof(StoredTimeEntryApproved).FullName || name == nameof(StoredTimeEntryApproved) =>
-                typeof(StoredTimeEntryApproved),
-            var name when name == typeof(StoredTimeEntryApprovedCorrected).FullName || name == nameof(StoredTimeEntryApprovedCorrected) =>
-                typeof(StoredTimeEntryApprovedCorrected),
-            _ => _ownerEventTypes.FirstOrDefault(type =>
-                string.Equals(unqualifiedEventTypeName, type.Name, StringComparison.Ordinal)
-                || string.Equals(unqualifiedEventTypeName, type.FullName, StringComparison.Ordinal))
-        };
-
-        if (eventType is null)
-        {
-            throw new InvalidOperationException("The authoritative stream contains an unknown event type.");
-        }
-
-        if (!HasSupportedEventMetadata(streamEvent)
-            || !string.Equals(streamEvent.SerializationFormat, "json", StringComparison.OrdinalIgnoreCase)
-            || streamEvent.Payload is not { Length: > 0 })
-        {
-            throw new InvalidOperationException("A recognized EventStore event payload is invalid.");
-        }
-
-        object payload = JsonSerializer.Deserialize(streamEvent.Payload, eventType, _strictJsonOptions)
-            ?? throw new InvalidOperationException("A recognized EventStore event has a null payload.");
-
-        return payload switch
-        {
-            StoredMagicLinkUsed item => item.Event ?? throw new InvalidOperationException("An EventStore payload has no domain event."),
-            StoredMagicLinkRevoked item => item.Event ?? throw new InvalidOperationException("An EventStore payload has no domain event."),
-            StoredMagicLinkExpired item => item.Event ?? throw new InvalidOperationException("An EventStore payload has no domain event."),
-            StoredTimeEntryConfirmed item => item.Event ?? throw new InvalidOperationException("An EventStore payload has no domain event."),
-            StoredTimeEntryAdjusted item => item.Event ?? throw new InvalidOperationException("An EventStore payload has no domain event."),
-            StoredTimeEntryRecorded item => item.Event ?? throw new InvalidOperationException("An EventStore payload has no domain event."),
-            StoredTimeEntrySubmitted item => item.Event ?? throw new InvalidOperationException("An EventStore payload has no domain event."),
-            StoredTimeEntryApproved item => item.Event ?? throw new InvalidOperationException("An EventStore payload has no domain event."),
-            StoredTimeEntryApprovedCorrected item => item.Event ?? throw new InvalidOperationException("An EventStore payload has no domain event."),
-            _ => payload
-        };
-    }
-
-    private static bool MatchesTimeEntryIdentity(
-        object payload,
-        TenantReference tenant,
-        TimeEntryId timeEntryId)
-        => payload switch
-        {
-            TimeEntryRecorded item => item.TimeEntryId == timeEntryId,
-            TimeEntrySubmitted item => item.Tenant == tenant && item.TimeEntryId == timeEntryId,
-            TimeEntryContributorConfirmed item => item.Tenant == tenant && item.TimeEntryId == timeEntryId,
-            TimeEntryAdjustedThroughMagicLink item => item.Tenant == tenant && item.TimeEntryId == timeEntryId,
-            TimeEntryApproved item => item.Tenant == tenant && item.TimeEntryId == timeEntryId,
-            TimeEntryRejected item => item.Tenant == tenant && item.TimeEntryId == timeEntryId,
-            TimeEntryCorrected item => item.Tenant == tenant && item.TimeEntryId == timeEntryId,
-            TimeEntryApprovedCorrected item => item.Tenant == tenant && item.TimeEntryId == timeEntryId,
-            MagicLinkConfirmationCapabilityUsed item => item.Tenant == tenant && item.TimeEntryId == timeEntryId,
-            MagicLinkConfirmationCapabilityRevoked item => item.Tenant == tenant && item.TimeEntryId == timeEntryId,
-            MagicLinkConfirmationCapabilityExpired item => item.Tenant == tenant && item.TimeEntryId == timeEntryId,
-            _ => false
-        };
 
     private static bool HasVerifiedStoredConfirmation(
         StreamReadEvent[] events,
@@ -705,7 +452,7 @@ public sealed class TimeEntryConfirmationSubmissionService(
         TimeEntryContributorConfirmed? confirmed;
         try
         {
-            confirmed = JsonSerializer.Deserialize<StoredTimeEntryConfirmed>(streamEvent.Payload, _strictJsonOptions)?.Event;
+            confirmed = JsonSerializer.Deserialize<StoredTimeEntryConfirmed>(streamEvent.Payload, TimeEntryOwnerReplay.StrictJsonOptions)?.Event;
         }
         catch (Exception exception) when (exception is JsonException or ArgumentException)
         {
@@ -777,34 +524,10 @@ public sealed class TimeEntryConfirmationSubmissionService(
 
     /// <summary>Checks supported event and payload versions and canonical unprotected metadata.</summary>
     internal static bool HasSupportedEventMetadata(StreamReadEvent streamEvent)
-        => streamEvent.MetadataVersion == 1
-            && (streamEvent.PayloadVersion is null or 1)
-            && (streamEvent.ProtectionMetadata is null
-                || _unprotected.Equals(streamEvent.ProtectionMetadata)
-                || _legacyUnprotected.Equals(streamEvent.ProtectionMetadata));
+        => TimeEntryOwnerReplay.HasSupportedEventMetadata(streamEvent);
 
     private static bool IsRetryableGatewayFailure(Exception exception, CancellationToken deadlineToken)
         => !deadlineToken.IsCancellationRequested
             && (exception is OperationCanceledException or TimeoutException or HttpRequestException
                 || exception is EventStoreGatewayException { StatusCode: 408 or 429 or 500 or 502 or 503 or 504 });
-
-    private static bool Equivalent(StreamReadEvent left, StreamReadEvent right)
-        => left.SequenceNumber == right.SequenceNumber
-            && string.Equals(left.EventTypeName, right.EventTypeName, StringComparison.Ordinal)
-            && PayloadsEqual(left.Payload, right.Payload)
-            && string.Equals(left.SerializationFormat, right.SerializationFormat, StringComparison.OrdinalIgnoreCase)
-            && left.MetadataVersion == right.MetadataVersion
-            && left.PayloadVersion == right.PayloadVersion
-            && left.GlobalPosition == right.GlobalPosition
-            && string.Equals(left.MessageId, right.MessageId, StringComparison.Ordinal)
-            && string.Equals(left.CorrelationId, right.CorrelationId, StringComparison.Ordinal)
-            && string.Equals(left.CausationId, right.CausationId, StringComparison.Ordinal)
-            && left.Timestamp == right.Timestamp
-            && string.Equals(left.UserId, right.UserId, StringComparison.Ordinal)
-            && Equals(left.ProtectionMetadata, right.ProtectionMetadata);
-
-    private static bool PayloadsEqual(byte[]? left, byte[]? right)
-        => left is null
-            ? right is null
-            : right is not null && left.AsSpan().SequenceEqual(right);
 }
