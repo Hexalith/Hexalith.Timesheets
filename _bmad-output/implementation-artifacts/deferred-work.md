@@ -1887,3 +1887,7 @@ Local Aspire 13.6.4 qualification update, 2026-10-28: the new independent checko
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-6-support-independent-and-composed-route-discovery.md`
   summary: Guard null element inside single-element `request.Events` in `ApprovedTimeLedgerProjectionHandler.FoldCatchUpAsync` so malformed null entries park instead of escaping `IsInvalidEvidence` with `NullReferenceException` (Story 6.7 `5e2cf95`).
   evidence: Verified at `src/Hexalith.Timesheets.Projections/ApprovedTimeLedger/ApprovedTimeLedgerProjectionHandler.cs:73-74`; `request.Events is not [var single]` matches `[null]`, throwing `NullReferenceException` on `single.SequenceNumber`, which `IsInvalidEvidence` does not catch.
+
+## Deferred from: code review of spec-6-6-support-independent-and-composed-route-discovery (2026-11-29, third pass)
+
+- [MEDIUM] `CreateIntent` is still never exercised for the four `CommitProjectTimeEntry*` idempotency adapters (`src/Hexalith.Timesheets.Server/Runtime/TimesheetsRouteCatalogDeclarations.cs:74-75`); dropping `Actor` or `Tenant` from their intent would pass every test — carried; introduced by Story 6.7 (`5e2cf95`), which is in `review` and owns the existing test-coverage deferral.

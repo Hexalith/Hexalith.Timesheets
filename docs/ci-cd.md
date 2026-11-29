@@ -217,11 +217,13 @@ failure.
 
 No published NuGet package carries the complete Server + Projections inventory
 in a single assembly: `Hexalith.Timesheets.dll` exists only in this repository's
-unpacked HTTP host. An external host consuming the NuGet packages cannot pass
-`Hexalith.Timesheets.Projections.dll` (empty `Commands`) or
-`Hexalith.Timesheets.Server.dll` (no projections) alone as the sole declaration
-assembly; `ValidateSplitAdapters` and single-declaration readers refuse an
-incomplete inventory.
+unpacked HTTP host. An external host consuming the NuGet packages cannot use
+either owner assembly alone as the sole declaration assembly.
+`ValidateSplitAdapters` refuses `Hexalith.Timesheets.Projections.dll` because
+its empty `Commands` differs from the Server command adapters.
+`Hexalith.Timesheets.Server.dll` passes owner preparation but declares no named
+projections, so the incomplete catalog is refused later, when the host's
+receiver targets include its installed projection handlers.
 
 External hosts consuming the NuGet packages have two supported options:
 
@@ -233,7 +235,9 @@ External hosts consuming the NuGet packages have two supported options:
 2. **Declare a host-owned composed declaration source (for single-assembly
    discovery and Aspire split-owner preparation):** add a
    `[assembly: RouteCatalogDeclarationSource(typeof(...))]` type to your host
-   project following the `TimesheetsHostRouteCatalogDeclarations` pattern
+   project following the
+   [`TimesheetsHostRouteCatalogDeclarations`](../src/Hexalith.Timesheets/Runtime/TimesheetsHostRouteCatalogDeclarations.cs)
+   pattern
    (aggregating `Commands`, `Routes`, `Operations`, and `ReceiverMethods` from
    both `TimesheetsRouteCatalogDeclarations` and
    `TimesheetsProjectionRouteCatalogDeclarations` with completeness and

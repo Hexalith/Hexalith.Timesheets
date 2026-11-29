@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Reflection;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 using Hexalith.EventStore.Client.Projections;
 using Hexalith.EventStore.Contracts.Projections;
@@ -253,6 +254,21 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
                 : route).ToArray()));
         store.SnapshotRawEntries(MagicLinkTokenHashCapabilityIndexProjection.StateStoreName).ShouldBeEmpty();
         factory.Gateway.SubmissionCount.ShouldBe(0);
+    }
+
+    /// <summary>Binds AppHost split-owner preparation to the composed host declarations and the Server command adapters.</summary>
+    [Fact]
+    public void AppHostSplitOwnerPreparationNamesComposedHostDeclarationsAndServerAdapters()
+    {
+        string appHost = File.ReadAllText(TestRepositoryRoot.PathTo("src", "Hexalith.Timesheets.AppHost", "Program.cs"));
+        Match preparation = Regex.Matches(appHost,
+                @"PrepareEventStoreDevelopmentOwnerAsync\(\s*""(?<declarations>[^""]+)""\s*,\s*""(?<adapters>[^""]+)""")
+            .ShouldHaveSingleItem();
+
+        preparation.Groups["declarations"].Value
+            .ShouldBe(typeof(TimesheetsHostRouteCatalogDeclarations).Assembly.GetName().Name + ".dll");
+        preparation.Groups["adapters"].Value
+            .ShouldBe(typeof(TimesheetsRouteCatalogAdapters).Assembly.GetName().Name + ".dll");
     }
 
     /// <summary>Proves supported fixture activation preserves receiver admission and unchanged projection state on refusal.</summary>

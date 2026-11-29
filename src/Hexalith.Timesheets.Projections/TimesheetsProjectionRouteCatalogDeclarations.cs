@@ -16,13 +16,14 @@ namespace Hexalith.Timesheets.Projections;
 
 /// <summary>Declares the named projections owned by the Timesheets Projections assembly.</summary>
 /// <remarks>
-/// Starting in Timesheets 3.0.0, discover both the Server and Projections declaration assemblies
-/// or use the composed HTTP host declaration assembly to obtain the complete Timesheets inventory.
+/// Starting in Timesheets 3.0.0, discover both the Server and Projections declaration assemblies,
+/// or declare a host-owned composed declaration source, to obtain the complete Timesheets inventory. See the
+/// <see href="https://github.com/Hexalith/Hexalith.Timesheets/blob/main/docs/ci-cd.md#route-discovery-migration-for-timesheets-300">Timesheets 3.0.0 route discovery migration</see>.
 /// </remarks>
 public static class TimesheetsProjectionRouteCatalogDeclarations
 {
     /// <summary>Gets the empty command inventory owned by Projections.</summary>
-    /// <remarks>Starting in Timesheets 3.0.0, discover command policies from the Server or composed HTTP host declaration source.</remarks>
+    /// <remarks>Starting in Timesheets 3.0.0, discover command policies from the Server declaration source or a host-owned composed declaration source.</remarks>
     public static IReadOnlyList<CommandIntentDeclaration> Commands => [];
 
     /// <summary>Gets the complete named projection route declarations.</summary>

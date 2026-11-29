@@ -240,10 +240,10 @@ class ConsumerRestoreTests(unittest.TestCase):
         program = (project / "Program.cs").read_text(encoding="utf-8")
         snippet = (common.ROOT / "tools/package-consumers/Composed.cs").read_text(encoding="utf-8")
         self.assertTrue(program.startswith(snippet))
-        for package_id in consumer.COMPOSED_PACKAGES:
+        for index, package_id in enumerate(consumer.COMPOSED_PACKAGES):
             surface = consumer.SURFACES[package_id.rsplit(".", 1)[1]]
             self.assertIn(f"typeof({surface}).Assembly", program)
-            self.assertIn(f'!= "1.2.3"', program)
+            self.assertIn(f"if (candidateVersion{index}?.Split('+')[0] != \"1.2.3\")", program)
             self.assertIn(f"{package_id} 1.2.3: consumer surface and assembly version verified (Composed)", program)
 
     def test_isolated_consumers_generate_expected_program_contents(self):
@@ -256,7 +256,7 @@ class ConsumerRestoreTests(unittest.TestCase):
                 snippet = (common.ROOT / f"tools/package-consumers/{area}.cs").read_text(encoding="utf-8")
                 self.assertTrue(program.startswith(snippet))
                 self.assertIn(f"typeof({consumer.SURFACES[area]}).Assembly", program)
-                self.assertIn(f'!= "1.2.3"', program)
+                self.assertIn("if (candidateVersion0?.Split('+')[0] != \"1.2.3\")", program)
                 self.assertIn(f"{package_id} 1.2.3: consumer surface and assembly version verified ({area})", program)
 
     def test_composed_restore_refuses_either_missing_candidate(self):
