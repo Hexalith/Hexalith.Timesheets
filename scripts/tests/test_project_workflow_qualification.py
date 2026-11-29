@@ -200,10 +200,15 @@ class _StubState:
         self.drift_after_rebuild: bool = False
         self.sdk_query_mismatch: bool = False
         self.keep_snapshot_id_unchanged_after_rebuild: bool = False
+        self.omit_snapshot_id_stage: str | None = None
+        self.stale_sdk_snapshot_after_rebuild: bool = False
         self.leak_second_tenant_read: bool = False
         self.leak_second_tenant_write: bool = False
         self.leak_second_tenant_sdk_query: bool = False
+        self.leak_second_tenant_sdk_query_metadata: bool = False
         self.leak_second_tenant_sdk_process: bool = False
+        self.leak_second_tenant_sdk_process_state: bool = False
+        self.duplicate_sdk_denial_route: str | None = None
         self.reject_rebuild_phase: int | None = None
         self.commit_wrong_phase: bool = False
         self.disclose_comment_text: str | None = None
@@ -241,7 +246,9 @@ def _start_stub_server(state: _StubState, *, contributor_tok: str, approver_tok:
 
             if self.path == "/__control/set-stage":
                 state.stage_marker = payload["stage"]
-                if payload["stage"] == "post_rebuild" and not state.keep_snapshot_id_unchanged_after_rebuild:
+                if payload["stage"] == "post_restart" and state.keep_snapshot_id_unchanged_after_rebuild:
+                    state.generation += 1
+                elif payload["stage"] == "post_rebuild" and not state.keep_snapshot_id_unchanged_after_rebuild:
                     state.generation += 1
                 self._send(204)
                 return
@@ -319,11 +326,15 @@ def _start_stub_server(state: _StubState, *, contributor_tok: str, approver_tok:
 
                 tenant = payload.get("tenantId")
                 if tenant == "tenant-two":
+                    if state.duplicate_sdk_denial_route == "/query":
+                        self._send(200, b'{"success":false,"metadata":{"warning":"SECRET-LEAK-DATA"},"metadata":null}')
+                        return
+                    denial = {"success": False, "payloadBytes": None, "errorMessage": "Forbidden"}
                     if state.leak_second_tenant_sdk_query:
-                        leaked = {"success": True, "payload": {"items": [{"leaked": "SECRET-LEAK-DATA"}]}}
-                        self._send(200, json.dumps(leaked).encode("utf-8"))
-                    else:
-                        self._send(200, json.dumps({"success": False, "payloadBytes": None}).encode("utf-8"))
+                        denial = {"success": True, "payload": {"items": [{"leaked": "SECRET-LEAK-DATA"}]}}
+                    elif state.leak_second_tenant_sdk_query_metadata:
+                        denial["metadata"] = {"warning": "SECRET-LEAK-DATA"}
+                    self._send(200, json.dumps(denial).encode("utf-8"))
                     return
                 inner = json.loads(base64.b64decode(payload["payload"]).decode("utf-8"))
                 if "timeEntryId" in inner:
@@ -358,6 +369,11 @@ def _start_stub_server(state: _StubState, *, contributor_tok: str, approver_tok:
                     self._send(400, b'{"error":"invalid intent payload"}')
                     return
                 cmd_type = str(cmd.get("commandType", ""))
+                if cmd_type.endswith(".CommitProjectTimeEntryRecord"):
+                    capture_id = raw_inner["command"]["timeEntryId"]["value"]
+                    if cmd.get("aggregateId") != capture_id:
+                        self._send(400)
+                        return
                 state.process_commands_seen.append(cmd_type)
                 if state.require_sign_hook_binding:
                     assertion = self.headers.get("X-Hexalith-Workload-Assertion", "")
@@ -365,10 +381,16 @@ def _start_stub_server(state: _StubState, *, contributor_tok: str, approver_tok:
                     if assertion != expected:
                         self._send(403)
                         return
-                if cmd.get("tenantId") == "tenant-two" and state.leak_second_tenant_sdk_process:
-                    self._send(200, json.dumps({"events": [{"eventTypeName": "LeakedEvent"}]}).encode("utf-8"))
-                    return
-                self._send(200, json.dumps({"events": []}).encode("utf-8"))
+                result = {"isRejection": False, "events": [], "resultPayload": None}
+                if cmd.get("tenantId") == "tenant-two":
+                    if state.duplicate_sdk_denial_route == "/process":
+                        self._send(200, b'{"isRejection":false,"events":[],"resultPayload":"SECRET-LEAK-DATA","resultPayload":null}')
+                        return
+                    if state.leak_second_tenant_sdk_process:
+                        result["events"] = [{"eventTypeName": "LeakedEvent"}]
+                    if state.leak_second_tenant_sdk_process_state:
+                        result["postCommandStateJson"] = "SECRET-LEAK-DATA"
+                self._send(200, json.dumps(result).encode("utf-8"))
                 return
 
             # Human routes
@@ -482,6 +504,9 @@ def _start_stub_server(state: _StubState, *, contributor_tok: str, approver_tok:
                 lineage_ordinals = [1, 2, 3]
             if is_sdk and state.sdk_query_mismatch:
                 current_minutes = 88
+            generation = state.generation
+            if is_sdk and state.stale_sdk_snapshot_after_rebuild and state.stage_marker == "post_rebuild":
+                generation -= 1
             rows = _make_ledger_rows(
                 entry_id="entry-68",
                 project_id="project-68",
@@ -503,7 +528,10 @@ def _start_stub_server(state: _StubState, *, contributor_tok: str, approver_tok:
                 "projectionFreshness": {"state": "Fresh"},
                 "canUseForExport": True,
                 "exportReadinessDetail": "Ready",
-                "exportSnapshotId": f"snap-gen-{state.generation}",
+                "exportSnapshotId": (
+                    None if state.omit_snapshot_id_stage == state.stage_marker
+                    else f"snap-gen-{generation}"
+                ),
             }
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
@@ -672,6 +700,8 @@ class QualifyProjectWorkflowTests(unittest.TestCase):
     def _base_argv(self, base: str, **overrides: str | None) -> list[str]:
         opts = {
             "--timesheets-url": base,
+            "--sdk-query-url": base + "/query",
+            "--sdk-process-url": base + "/process",
             "--tenant-id": "tenant-one",
             "--project-id": "project-68",
             "--activity-type-id": "activity-68",
@@ -738,6 +768,8 @@ class QualifyProjectWorkflowTests(unittest.TestCase):
                 self.assertEqual(report["rebuild"]["owner_count"], 2)
                 self.assertEqual(report["rebuild"]["accepted_aggregate_count"], 2)
                 self.assertNotIn("generation", report["rebuild"])
+                self.assertNotEqual(report["rebuild_snapshot_ids"]["before_hash"], report["rebuild_snapshot_ids"]["after_hash"])
+                self.assertIn(report["second_tenant_evidence_scope"], md)
                 self.assertEqual(len(report["second_tenant_probes"]), 3)
                 for probe in report["second_tenant_probes"]:
                     self.assertTrue(probe["passed"])
@@ -798,14 +830,17 @@ class QualifyProjectWorkflowTests(unittest.TestCase):
             server.server_close()
             thread.join(timeout=2)
 
-    def test_post_rebuild_lineage_drift_and_unchanged_snapshot_id_fail_nonzero(self):
-        for flag, expected in (
-            ("drift_after_rebuild", "post_rebuild_snapshot_mismatch"),
-            ("keep_snapshot_id_unchanged_after_rebuild", "rebuild_snapshot_id_unchanged"),
+    def test_post_rebuild_lineage_drift_or_unverified_generation_fail_nonzero(self):
+        for flag, value, expected in (
+            ("drift_after_rebuild", True, "post_rebuild_snapshot_mismatch"),
+            ("keep_snapshot_id_unchanged_after_rebuild", True, "rebuild_snapshot_id_unchanged"),
+            ("omit_snapshot_id_stage", "post_restart", "rebuild_snapshot_id_missing"),
+            ("omit_snapshot_id_stage", "post_rebuild", "rebuild_snapshot_id_missing"),
+            ("stale_sdk_snapshot_after_rebuild", True, "human_sdk_snapshot_id_mismatch"),
         ):
-            with self.subTest(case=flag):
+            with self.subTest(flag=flag, value=value):
                 state = _StubState()
-                setattr(state, flag, True)
+                setattr(state, flag, value)
                 server, thread = _start_stub_server(
                     state,
                     contributor_tok=self.CONTRIB_TOKEN,
@@ -818,6 +853,8 @@ class QualifyProjectWorkflowTests(unittest.TestCase):
                     self.assertEqual(code, cli.EXIT_FAILED)
                     report = json.loads(stdout)
                     self.assertEqual(report["reason_code"], expected)
+                    if state.omit_snapshot_id_stage == "post_restart":
+                        self.assertEqual(state.stage_marker, "post_restart")
                     self._assert_zero_sensitive_material(stdout)
                 finally:
                     server.shutdown()
@@ -844,15 +881,19 @@ class QualifyProjectWorkflowTests(unittest.TestCase):
             thread.join(timeout=2)
 
     def test_second_tenant_violations_across_all_surfaces_fail_nonzero(self):
-        for flag, expected_code in (
-            ("leak_second_tenant_read", "second_tenant_human_read_violation"),
-            ("leak_second_tenant_write", "second_tenant_human_write_violation"),
-            ("leak_second_tenant_sdk_query", "second_tenant_sdk_query_violation"),
-            ("leak_second_tenant_sdk_process", "second_tenant_sdk_process_violation"),
+        for flag, value, expected_code in (
+            ("leak_second_tenant_read", True, "second_tenant_human_read_violation"),
+            ("leak_second_tenant_write", True, "second_tenant_human_write_violation"),
+            ("leak_second_tenant_sdk_query", True, "second_tenant_sdk_query_violation"),
+            ("leak_second_tenant_sdk_query_metadata", True, "second_tenant_sdk_query_violation"),
+            ("duplicate_sdk_denial_route", "/query", "second_tenant_sdk_query_violation"),
+            ("leak_second_tenant_sdk_process", True, "second_tenant_sdk_process_violation"),
+            ("leak_second_tenant_sdk_process_state", True, "second_tenant_sdk_process_violation"),
+            ("duplicate_sdk_denial_route", "/process", "second_tenant_sdk_process_violation"),
         ):
-            with self.subTest(violation=flag):
+            with self.subTest(flag=flag, value=value):
                 state = _StubState()
-                setattr(state, flag, True)
+                setattr(state, flag, value)
                 server, thread = _start_stub_server(
                     state,
                     contributor_tok=self.CONTRIB_TOKEN,
@@ -1046,25 +1087,14 @@ class QualifyProjectWorkflowTests(unittest.TestCase):
         base = "https://deployed.example.invalid"
         for bad_overrides, expected_reason in (
             ({"--entry-id": "../escape"}, "invalid_entry_id"),
+            ({"--sdk-sign-hook": "unclosed '"}, "invalid_hook_command"),
             ({"--timeout-seconds": "nan"}, "invalid_numeric_option"),
             ({"--timeout-seconds": "-5"}, "invalid_numeric_option"),
             ({"--initial-minutes": "60", "--corrected-minutes": "60"}, "identical_correction_minutes"),
             ({"--initial-minutes": "0"}, "invalid_duration_minutes"),
         ):
             with self.subTest(bad=bad_overrides):
-                argv = [
-                    "--timesheets-url", base,
-                    "--tenant-id", "tenant-one",
-                    "--project-id", "project-68",
-                    "--activity-type-id", "activity-68",
-                    "--contributor-id", self.CONTRIB_PII,
-                    "--approver-id", self.APPROVER_PII,
-                    "--second-tenant-id", "tenant-two",
-                    "--restart-hook", "true",
-                    "--rebuild-hook", "true",
-                ]
-                for k, v in bad_overrides.items():
-                    argv.extend([k, v])
+                argv = self._base_argv(base, **bad_overrides)
                 code, stdout = self._run_cli(argv, self._base_env())
                 self.assertEqual(code, cli.EXIT_UNAVAILABLE)
                 self.assertEqual(json.loads(stdout)["reason_code"], expected_reason)
@@ -1075,6 +1105,27 @@ class QualifyProjectWorkflowTests(unittest.TestCase):
             with self.assertRaises(cli.QualificationFailureError) as ctx:
                 cli._load_rebuild_owners(str(bad_file), "entry-68")
             self.assertEqual(ctx.exception.reason_code, "owner_events_unreadable")
+
+    def test_missing_sdk_endpoint_or_credentials_prevent_any_request_or_hook(self):
+        base = "https://deployed.example.invalid"
+        for missing in ("--sdk-query-url", "--sdk-process-url", "--sdk-sign-hook", cli.ENV_DAPR_APP_TOKEN):
+            with self.subTest(missing=missing):
+                overrides = {"--sdk-sign-hook": self._sdk_sign_hook_cmd()}
+                env = self._base_env()
+                if missing.startswith("--"):
+                    overrides[missing] = None
+                else:
+                    del env[missing]
+                argv = self._base_argv(base, **overrides)
+                with patch.object(cli, "_http_post_json") as post, patch.object(cli, "_run_operator_hook") as hook:
+                    code, stdout = self._run_cli(argv, env)
+                post.assert_not_called()
+                hook.assert_not_called()
+                self.assertEqual(code, cli.EXIT_UNAVAILABLE)
+                report = json.loads(stdout)
+                self.assertEqual(report["reason_code"], "target_or_credentials_unavailable")
+                self.assertEqual([item["item"] for item in report["missing_prerequisites"]], [missing])
+                self._assert_zero_sensitive_material(stdout)
 
     def test_missing_target_non_https_and_redirect_refusal(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -1087,17 +1138,7 @@ class QualifyProjectWorkflowTests(unittest.TestCase):
             self.assertGreaterEqual(len(report["missing_prerequisites"]), 10)
 
         code, stdout = self._run_cli(
-            [
-                "--timesheets-url", "http://deployed.example.invalid",
-                "--tenant-id", "tenant-one",
-                "--project-id", "project-68",
-                "--activity-type-id", "activity-68",
-                "--contributor-id", self.CONTRIB_PII,
-                "--approver-id", self.APPROVER_PII,
-                "--second-tenant-id", "tenant-two",
-                "--restart-hook", "true",
-                "--rebuild-hook", "true",
-            ],
+            self._base_argv("http://deployed.example.invalid"),
             self._base_env(),
         )
         self.assertEqual(code, cli.EXIT_UNAVAILABLE)

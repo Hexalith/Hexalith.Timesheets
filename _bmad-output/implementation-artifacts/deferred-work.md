@@ -1920,3 +1920,10 @@ Local Aspire 13.6.4 qualification update, 2026-10-28: the new independent checko
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-7-wire-one-project-capture-to-ledger-workflow.md`
   summary: Qualify EventStore catalog target selection and automatic owner-event delivery to the ledger in Story 6.8.
   evidence: The local workflow passes actor events explicitly to the mapped SDK projection route. The deployed gateway and publication path need end-to-end proof.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-project-workflow-sdk-qualification.md`
+  summary: Establish deployed `/process` admission and stateful second-tenant refusal evidence under the release catalog.
+  evidence: A blanket opaque denial can occur before the receiver. The CLI supplies no retained owner state to its SDK mutation probes. The composed tests exercise the receiver with retained owner state and compare owner events. The deployed release owner still needs receiver admission and EventStore persistence evidence.
+- source_spec: `_bmad-output/implementation-artifacts/spec-project-workflow-sdk-qualification.md`
+  summary: Retain authoritative EventStore generation promotion evidence for deployed hook-driven rebuilds.
+  evidence: The ledger snapshot ID includes the generation, selected ETag, and ledger position. Ordinary delivery can change the ID. The release owner pairs hook results with the EventStore promotion receipt.

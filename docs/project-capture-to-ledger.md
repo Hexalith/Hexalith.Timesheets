@@ -149,20 +149,26 @@ The repository supplies two repeatable qualification artifacts without mutating
 deployed clusters or claiming deployed acceptance:
 
 - **Deployed-target qualification CLI (`scripts/qualify_project_workflow.py`):**
-  Requires explicit HTTPS target URLs, enrolled tenant/Project/Party/Activity
-  Type/approver and second-tenant identifiers, bearer/workload credentials via
-  environment variables (plus optional `--sdk-sign-hook` for per-envelope SDK
-  assertions), and restart and rebuild hooks (or multi-owner HTTP
-  `/project/rebuild/shared/v1` inputs). Executes capture -> submit -> approve ->
+  Requires explicit HTTPS URLs for the Timesheets host, SDK `/query`, and SDK
+  `/process`, enrolled tenant/Project/Party/Activity Type/approver and second-tenant
+  identifiers, bearer credentials and `TIMESHEETS_QUALIFY_DAPR_APP_TOKEN`, and
+  `--sdk-sign-hook` for per-envelope SDK workload assertions. Provide a restart
+  hook and choose a rebuild hook or the multi-owner HTTP
+  `/project/rebuild/shared/v1` inputs with `TIMESHEETS_QUALIFY_REBUILD_ASSERTION`.
+  Executes capture -> submit -> approve ->
   correction, restarts, rebuilds, follows cursor pagination with supported
   ledger filters, compares canonicalized row identities, effective values, and
   approval/correction lineage across pre-restart, post-restart, and post-rebuild
-  human and SDK ledger reads, repeats second-tenant write/read denials at every
-  stage, and emits sanitized JSON and Markdown reports (zero tokens, secrets,
+  human and SDK ledger reads, verifies that the shared snapshot ID changes across
+  rebuild, repeats second-tenant wire-level write/read denials at every stage,
+  and emits sanitized JSON and Markdown reports (zero tokens, secrets,
   PII, comments, or raw payloads). Exits non-zero on missing targets/credentials
   (`2`) or any mismatch/isolation violation (`1`). Verified against a loopback
   stub server by `scripts/tests/test_project_workflow_qualification.py` (re-exported
-  by `scripts/test_qualify_project_workflow.py`).
+  by `scripts/test_qualify_project_workflow.py`). The release owner verifies zero
+  persisted effects from deployed second-tenant probes using EventStore evidence.
+  For an operator-hook rebuild, retain the EventStore generation promotion receipt
+  alongside the CLI report. Ordinary ledger delivery can also change the snapshot ID.
 - **Composed in-process qualification (`tests/Hexalith.Timesheets.IntegrationTests/ProjectWorkflowQualificationTests.cs`):**
   Verifies capture -> submit -> approve -> correction with populated comment
   suppression, recreated HTTP host and `AggregateActor` over retained

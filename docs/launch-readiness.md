@@ -15,6 +15,13 @@
 
 See the [Project capture-to-ledger guide](project-capture-to-ledger.md#story-68-qualification-tooling-and-local-scope) and [Story 6.8 specification](../_bmad-output/implementation-artifacts/spec-6-8-qualify-the-deployed-project-workflow.md).
 
+**Story 6.8 runner follow-up on 2026-11-29.** The qualification CLI requires both
+SDK endpoints and deployed signing inputs before sending requests. It checks SDK
+denial bodies for disclosure, verifies that human and SDK reads select the same
+ledger snapshot, and records the snapshot ID change across rebuild. The release
+owner still needs deployed receiver admission, zero persisted effects from
+second-tenant probes, and EventStore promotion evidence. [Qualification follow-up](../_bmad-output/implementation-artifacts/spec-project-workflow-sdk-qualification.md)
+
 ## Story 3.6 qualification on 2026-11-22
 
 **Story 3.6 remains in progress. Release decision remains FAIL.** The isolated Development host started, registered the eight expected routes, verified the SDK receiver binding and returned HTTP 200 from projection-writer bootstrap. Its first projection metadata POST returned HTTP 500 (`ERR_DIRECT_INVOKE`). The journey stopped before issuance, subscriber delivery, persisted confirm/adjust, gateway restart or shared rebuild.

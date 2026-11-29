@@ -382,26 +382,12 @@ def _workload_headers(
 
 
 def _invoke_sdk_sign_hook(
-    hook_command: str,
+    argv: list[str],
     operation: str,
     envelope: dict[str, Any],
     timeout_seconds: float,
     forbidden: list[str],
 ) -> str:
-    try:
-        argv = shlex.split(hook_command)
-    except ValueError as exc:
-        raise QualificationUnavailableError(
-            "invalid_hook_command",
-            "SDK sign hook command has invalid shell quoting.",
-            [{"item": "--sdk-sign-hook", "owner": "Platform / Release owner", "status": "invalid"}],
-        ) from exc
-    if not argv:
-        raise QualificationUnavailableError(
-            "empty_hook_command",
-            "SDK sign hook command is empty.",
-            [{"item": "--sdk-sign-hook", "owner": "Platform / Release owner", "status": "missing"}],
-        )
     hook_input = json.dumps({"operation": operation, "envelope": envelope}, separators=(",", ":"))
     try:
         completed = subprocess.run(
@@ -442,7 +428,7 @@ def _resolve_sdk_headers(
     operation: str,
     envelope: dict[str, Any],
     static_assertion: str | None,
-    sign_hook: str | None,
+    sign_hook: list[str],
     dapr_token: str | None,
     catalog_root: str | None,
     catalog_epoch: str | None,
@@ -479,7 +465,6 @@ def _post_sdk_ledger_query_all_pages(
     actor_id: str,
     include_superseded: bool,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    assert cfg.sdk_query_url is not None
     started = time.monotonic()
     cursor: str | None = None
     visited_cursors: set[str] = set()
@@ -719,7 +704,7 @@ def normalize_ledger_page(page: dict[str, Any], expected_entry_id: str | None = 
     return {
         "digest": digest,
         "canonical": canonical,
-        "export_snapshot_id_hash": _hash_identifier(snapshot_id) if isinstance(snapshot_id, str) and snapshot_id else None,
+        "export_snapshot_id_hash": _hash_identifier(snapshot_id) if isinstance(snapshot_id, str) and snapshot_id.strip() else None,
     }
 
 
@@ -1075,13 +1060,21 @@ def _run_operator_hook(hook_command: str, stage_name: str, timeout_seconds: floa
     }
 
 
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("Duplicate response property.")
+    return obj
+
+
 def _run_second_tenant_probes(cfg: QualificationConfig, stage: str) -> dict[str, Any]:
     checks: list[dict[str, Any]] = []
     headers_base = {"Authorization": f"Bearer {cfg.second_tenant_token}"}
     quoted_entry = urllib.parse.quote(cfg.entry_id, safe="")
+    capture_id = f"qualify-second-{stage}-{_hash_identifier(cfg.entry_id)}"
 
     capture_cmd = {
-        "timeEntryId": {"value": f"{cfg.entry_id}-second-{stage}"},
+        "timeEntryId": {"value": capture_id},
         "target": {"targetKind": "Project", "targetId": cfg.project_id},
         "contributor": {"partyId": cfg.contributor_id},
         "activityTypeId": {"value": cfg.activity_type_id},
@@ -1179,22 +1172,92 @@ def _run_second_tenant_probes(cfg: QualificationConfig, stage: str) -> dict[str,
             {"stage": stage, "route": "POST /api/timesheets/approved-ledger", "status_code": ledger_status, "body_bytes": len(ledger_raw)},
         )
 
-    # SDK /query refusal (when configured)
-    if cfg.sdk_query_url:
-        envelope = _build_sdk_query_envelope(
-            tenant_id=cfg.second_tenant_id,
-            project_id=cfg.project_id,
-            actor_id=cfg.approver_id,
-            contributor_id=cfg.contributor_id,
-            activity_type_id=cfg.activity_type_id,
-            service_date=cfg.service_date,
-            include_superseded=True,
-            correlation_id=f"qualify-sdk-query-{stage}-second",
+    # SDK /query refusal
+    envelope = _build_sdk_query_envelope(
+        tenant_id=cfg.second_tenant_id,
+        project_id=cfg.project_id,
+        actor_id=cfg.approver_id,
+        contributor_id=cfg.contributor_id,
+        activity_type_id=cfg.activity_type_id,
+        service_date=cfg.service_date,
+        include_superseded=True,
+        correlation_id=f"qualify-sdk-query-{stage}-second",
+    )
+    q_headers = _resolve_sdk_headers(
+        operation="domain-service:query",
+        envelope=envelope,
+        static_assertion=cfg.second_tenant_sdk_query_assertion or cfg.sdk_query_assertion,
+        sign_hook=cfg.sdk_sign_hook,
+        dapr_token=cfg.dapr_app_token,
+        catalog_root=cfg.catalog_root,
+        catalog_epoch=cfg.catalog_epoch,
+        timeout_seconds=cfg.timeout_seconds,
+        forbidden=cfg.forbidden_values,
+    )
+    q_status, q_raw, _ = _http_post_json(cfg.sdk_query_url, envelope, q_headers, cfg.timeout_seconds)
+    q_passed = False
+    if q_status in (403, 404) and len(q_raw) == 0:
+        q_passed = True
+    elif q_status == 200:
+        try:
+            q_obj = json.loads(q_raw.decode("utf-8"), object_pairs_hook=_unique_json_object)
+        except ValueError:
+            q_obj = {}
+        q_passed = (
+            isinstance(q_obj, dict)
+            and q_obj.keys() <= {"success", "payloadBytes", "payload", "errorMessage", "projectionType", "metadata"}
+            and q_obj.get("success") is False
+            and q_obj.get("payloadBytes") in (None, "")
+            and q_obj.get("payload") is None
+            and q_obj.get("errorMessage") in (None, "Forbidden", "safe-denial")
+            and q_obj.get("projectionType") is None
+            and q_obj.get("metadata") is None
         )
-        q_headers = _resolve_sdk_headers(
-            operation="domain-service:query",
-            envelope=envelope,
-            static_assertion=cfg.second_tenant_sdk_query_assertion or cfg.sdk_query_assertion,
+    checks.append({"route": "POST /query", "status_code": q_status, "passed": q_passed})
+    if not q_passed:
+        raise QualificationFailureError(
+            "second_tenant_sdk_query_violation",
+            f"Second-tenant SDK /query at stage '{stage}' did not fail closed without disclosure (status={q_status}).",
+            {"stage": stage, "route": "POST /query", "status_code": q_status},
+        )
+
+    # SDK /process refusal for all four Project commands
+    process_evidence_fields = {"resultPayload", "postCommandStateJson", "writerMode", "registryFingerprint"}
+    sdk_commands = (
+        ("CommitProjectTimeEntryRecord", capture_cmd, cfg.contributor_id, capture_id),
+        ("CommitProjectTimeEntrySubmit", submit_cmd, cfg.contributor_id, cfg.entry_id),
+        ("CommitProjectTimeEntryApprove", approve_cmd, cfg.approver_id, cfg.entry_id),
+        ("CommitProjectTimeEntryCorrect", correct_cmd, cfg.approver_id, cfg.entry_id),
+    )
+    for cmd_short, inner_cmd, verified_actor, owner_id in sdk_commands:
+        full_type = f"Hexalith.Timesheets.Server.TimeEntries.Commands.{cmd_short}"
+        intent_payload = {
+            "command": inner_cmd,
+            "tenant": {"tenantId": cfg.second_tenant_id},
+            "actor": {"partyId": verified_actor},
+        }
+        command_envelope = {
+            "messageId": f"qualify-2nd-{cmd_short.lower()}-{stage}",
+            "tenantId": cfg.second_tenant_id,
+            "domain": "timesheets",
+            "aggregateId": owner_id,
+            "commandType": full_type,
+            "payload": base64.b64encode(
+                json.dumps(intent_payload, separators=(",", ":")).encode("utf-8")
+            ).decode("ascii"),
+            "correlationId": f"qualify-2nd-{cmd_short.lower()}-{stage}",
+            "causationId": None,
+            "userId": verified_actor,
+            "extensions": {
+                VERIFIED_ORIGIN_EXTENSION_KEY: "timesheets",
+                VERIFIED_ACTOR_EXTENSION_KEY: verified_actor,
+            },
+        }
+        process_body = {"command": command_envelope, "currentState": None}
+        p_headers = _resolve_sdk_headers(
+            operation="domain-service:process",
+            envelope=process_body,
+            static_assertion=cfg.second_tenant_sdk_process_assertion or cfg.sdk_process_assertion,
             sign_hook=cfg.sdk_sign_hook,
             dapr_token=cfg.dapr_app_token,
             catalog_root=cfg.catalog_root,
@@ -1202,90 +1265,29 @@ def _run_second_tenant_probes(cfg: QualificationConfig, stage: str) -> dict[str,
             timeout_seconds=cfg.timeout_seconds,
             forbidden=cfg.forbidden_values,
         )
-        q_status, q_raw, _ = _http_post_json(cfg.sdk_query_url, envelope, q_headers, cfg.timeout_seconds)
-        q_passed = False
-        if q_status in (403, 404) and len(q_raw) == 0:
-            q_passed = True
-        elif q_status == 200:
+        p_status, p_raw, _ = _http_post_json(cfg.sdk_process_url, process_body, p_headers, cfg.timeout_seconds)
+        p_passed = False
+        if p_status in (403, 404) and len(p_raw) == 0:
+            p_passed = True
+        elif p_status == 200:
             try:
-                q_obj = json.loads(q_raw.decode("utf-8"))
-            except (UnicodeDecodeError, json.JSONDecodeError):
-                q_obj = {}
-            q_passed = (
-                isinstance(q_obj, dict)
-                and q_obj.get("success") is False
-                and q_obj.get("payloadBytes") in (None, "")
-                and q_obj.get("payload") is None
+                p_obj = json.loads(p_raw.decode("utf-8"), object_pairs_hook=_unique_json_object)
+            except ValueError:
+                p_obj = {}
+            p_passed = (
+                isinstance(p_obj, dict)
+                and p_obj.keys() <= process_evidence_fields | {"isRejection", "events"}
+                and p_obj.get("isRejection") is False
+                and p_obj.get("events") == []
+                and all(p_obj.get(field) is None for field in process_evidence_fields)
             )
-        checks.append({"route": "POST /query", "status_code": q_status, "passed": q_passed})
-        if not q_passed:
+        checks.append({"route": f"POST /process ({cmd_short})", "status_code": p_status, "passed": p_passed})
+        if not p_passed:
             raise QualificationFailureError(
-                "second_tenant_sdk_query_violation",
-                f"Second-tenant SDK /query at stage '{stage}' did not fail closed without disclosure (status={q_status}).",
-                {"stage": stage, "route": "POST /query", "status_code": q_status},
+                "second_tenant_sdk_process_violation",
+                f"Second-tenant SDK /process ({cmd_short}) at stage '{stage}' did not return NoOp/opaque denial (status={p_status}).",
+                {"stage": stage, "route": f"POST /process ({cmd_short})", "status_code": p_status},
             )
-
-    # SDK /process refusal for all four Project commands (when configured)
-    if cfg.sdk_process_url:
-        sdk_commands = (
-            ("CommitProjectTimeEntryRecord", capture_cmd, cfg.contributor_id),
-            ("CommitProjectTimeEntrySubmit", submit_cmd, cfg.contributor_id),
-            ("CommitProjectTimeEntryApprove", approve_cmd, cfg.approver_id),
-            ("CommitProjectTimeEntryCorrect", correct_cmd, cfg.approver_id),
-        )
-        for cmd_short, inner_cmd, verified_actor in sdk_commands:
-            full_type = f"Hexalith.Timesheets.Server.TimeEntries.Commands.{cmd_short}"
-            intent_payload = {
-                "command": inner_cmd,
-                "tenant": {"tenantId": cfg.second_tenant_id},
-                "actor": {"partyId": verified_actor},
-            }
-            command_envelope = {
-                "messageId": f"qualify-2nd-{cmd_short.lower()}-{stage}",
-                "tenantId": cfg.second_tenant_id,
-                "domain": "timesheets",
-                "aggregateId": cfg.entry_id,
-                "commandType": full_type,
-                "payload": base64.b64encode(
-                    json.dumps(intent_payload, separators=(",", ":")).encode("utf-8")
-                ).decode("ascii"),
-                "correlationId": f"qualify-2nd-{cmd_short.lower()}-{stage}",
-                "causationId": None,
-                "userId": verified_actor,
-                "extensions": {
-                    VERIFIED_ORIGIN_EXTENSION_KEY: "timesheets",
-                    VERIFIED_ACTOR_EXTENSION_KEY: verified_actor,
-                },
-            }
-            process_body = {"command": command_envelope, "currentState": None}
-            p_headers = _resolve_sdk_headers(
-                operation="domain-service:process",
-                envelope=process_body,
-                static_assertion=cfg.second_tenant_sdk_process_assertion or cfg.sdk_process_assertion,
-                sign_hook=cfg.sdk_sign_hook,
-                dapr_token=cfg.dapr_app_token,
-                catalog_root=cfg.catalog_root,
-                catalog_epoch=cfg.catalog_epoch,
-                timeout_seconds=cfg.timeout_seconds,
-                forbidden=cfg.forbidden_values,
-            )
-            p_status, p_raw, _ = _http_post_json(cfg.sdk_process_url, process_body, p_headers, cfg.timeout_seconds)
-            p_passed = False
-            if p_status in (403, 404) and len(p_raw) == 0:
-                p_passed = True
-            elif p_status == 200:
-                try:
-                    p_obj = json.loads(p_raw.decode("utf-8"))
-                except (UnicodeDecodeError, json.JSONDecodeError):
-                    p_obj = {}
-                p_passed = isinstance(p_obj, dict) and p_obj.get("events") == []
-            checks.append({"route": f"POST /process ({cmd_short})", "status_code": p_status, "passed": p_passed})
-            if not p_passed:
-                raise QualificationFailureError(
-                    "second_tenant_sdk_process_violation",
-                    f"Second-tenant SDK /process ({cmd_short}) at stage '{stage}' did not return NoOp/opaque denial (status={p_status}).",
-                    {"stage": stage, "route": f"POST /process ({cmd_short})", "status_code": p_status},
-                )
 
     return {"stage": stage, "passed": True, "checks": checks}
 
@@ -1355,6 +1357,8 @@ def render_markdown_report(report: dict[str, Any]) -> str:
         for probe in report["second_tenant_probes"]:
             lines.append(f"| `{probe['stage']}` | `{len(probe['checks'])}` | `{probe['passed']}` |")
         lines.append("")
+        lines.append(report["second_tenant_evidence_scope"])
+        lines.append("")
 
     if report.get("missing_prerequisites"):
         lines.append("## Unavailable Prerequisites")
@@ -1389,9 +1393,9 @@ class QualificationConfig:
     second_tenant_token: str
     restart_hook: str | None
     rebuild_hook: str | None
-    sdk_sign_hook: str | None
-    sdk_query_url: str | None
-    sdk_process_url: str | None
+    sdk_sign_hook: list[str]
+    sdk_query_url: str
+    sdk_process_url: str
     shared_rebuild_url: str | None
     owner_events_file: str | None
     catalog_fingerprint: str | None
@@ -1426,6 +1430,8 @@ def _load_config(args: argparse.Namespace, env: dict[str, str]) -> Qualification
     missing: list[dict[str, str]] = []
     required_args = [
         ("timesheets_url", "--timesheets-url", "Platform / Release owner"),
+        ("sdk_query_url", "--sdk-query-url", "Platform / Release owner"),
+        ("sdk_process_url", "--sdk-process-url", "Platform / Release owner"),
         ("tenant_id", "--tenant-id", "Tenant owner"),
         ("project_id", "--project-id", "Tenant owner"),
         ("activity_type_id", "--activity-type-id", "Tenant owner"),
@@ -1498,16 +1504,8 @@ def _load_config(args: argparse.Namespace, env: dict[str, str]) -> Qualification
         )
 
     timesheets_url = _validate_endpoint_url("timesheets_url", args.timesheets_url, args.allow_loopback_http)
-    sdk_query_url = (
-        _validate_endpoint_url("sdk_query_url", args.sdk_query_url, args.allow_loopback_http)
-        if args.sdk_query_url
-        else None
-    )
-    sdk_process_url = (
-        _validate_endpoint_url("sdk_process_url", args.sdk_process_url, args.allow_loopback_http)
-        if args.sdk_process_url
-        else None
-    )
+    sdk_query_url = _validate_endpoint_url("sdk_query_url", args.sdk_query_url, args.allow_loopback_http)
+    sdk_process_url = _validate_endpoint_url("sdk_process_url", args.sdk_process_url, args.allow_loopback_http)
     shared_rebuild_url = (
         _validate_endpoint_url("shared_rebuild_url", args.shared_rebuild_url, args.allow_loopback_http)
         if args.shared_rebuild_url
@@ -1529,6 +1527,35 @@ def _load_config(args: argparse.Namespace, env: dict[str, str]) -> Qualification
     dapr_app_token = env.get(ENV_DAPR_APP_TOKEN, "").strip() or None
     catalog_root = env.get(ENV_CATALOG_ROOT, "").strip() or None
     catalog_epoch = env.get(ENV_CATALOG_EPOCH, "").strip() or None
+    try:
+        sdk_sign_hook = shlex.split(args.sdk_sign_hook or "")
+    except ValueError as exc:
+        raise QualificationUnavailableError(
+            "invalid_hook_command",
+            "SDK sign hook command has invalid shell quoting.",
+            [{"item": "--sdk-sign-hook", "owner": "Platform / Release owner", "status": "invalid"}],
+        ) from exc
+    loopback_fixture = args.allow_loopback_http and all(
+        _is_loopback_host(urllib.parse.urlsplit(url).hostname)
+        for url in (timesheets_url, sdk_query_url, sdk_process_url)
+    )
+    has_fixture_assertions = (
+        loopback_fixture
+        and sdk_query_assertion is not None
+        and (second_sdk_process_assertion or sdk_process_assertion) is not None
+    )
+    if not sdk_sign_hook and not has_fixture_assertions:
+        missing.append({"item": "--sdk-sign-hook", "owner": "Platform / Release owner", "status": "missing"})
+    if not dapr_app_token:
+        missing.append({"item": ENV_DAPR_APP_TOKEN, "owner": "Platform", "status": "missing"})
+    if has_http_rebuild and not rebuild_assertion:
+        missing.append({"item": ENV_REBUILD_ASSERTION, "owner": "Platform / Release owner", "status": "missing"})
+    if missing:
+        raise QualificationUnavailableError(
+            "target_or_credentials_unavailable",
+            "SDK signing or receiver credentials are unavailable. No target requests were sent.",
+            missing,
+        )
 
     correction_reason = args.correction_reason or "Duration correction qualification"
     forbidden = _collect_forbidden_secrets(
@@ -1570,7 +1597,7 @@ def _load_config(args: argparse.Namespace, env: dict[str, str]) -> Qualification
         second_tenant_token=second_tenant_token,
         restart_hook=args.restart_hook,
         rebuild_hook=args.rebuild_hook,
-        sdk_sign_hook=args.sdk_sign_hook,
+        sdk_sign_hook=sdk_sign_hook,
         sdk_query_url=sdk_query_url,
         sdk_process_url=sdk_process_url,
         shared_rebuild_url=shared_rebuild_url,
@@ -1791,42 +1818,43 @@ def _capture_stage_snapshots(
         "elapsed_ms": member_meta["elapsed_ms"],
     }
 
-    if cfg.sdk_query_url:
-        norm_sdk, sdk_meta = _poll_until_converged(
-            cfg,
-            lambda: _post_sdk_ledger_query_all_pages(
-                cfg, stage=stage, actor_id=cfg.approver_id, include_superseded=True
-            ),
-            expected_rows=2,
-            stage=stage,
-            surface="sdk_primary_all",
+    norm_sdk, sdk_meta = _poll_until_converged(
+        cfg,
+        lambda: _post_sdk_ledger_query_all_pages(
+            cfg, stage=stage, actor_id=cfg.approver_id, include_superseded=True
+        ),
+        expected_rows=2,
+        stage=stage,
+        surface="sdk_primary_all",
+    )
+    human_vs_sdk = diff_normalized_snapshots(norm_all, norm_sdk, f"{stage}.human_vs_sdk")
+    if human_vs_sdk:
+        raise QualificationFailureError(
+            "human_sdk_snapshot_mismatch",
+            f"Stage '{stage}' human and SDK ledger snapshots diverged.",
+            {"stage": stage, "diffs": human_vs_sdk},
         )
-        human_vs_sdk = diff_normalized_snapshots(norm_all, norm_sdk, f"{stage}.human_vs_sdk")
-        if human_vs_sdk:
-            raise QualificationFailureError(
-                "human_sdk_snapshot_mismatch",
-                f"Stage '{stage}' human and SDK ledger snapshots diverged.",
-                {"stage": stage, "diffs": human_vs_sdk},
-            )
-        raw_snapshots["sdk_primary_all"] = norm_sdk
-        summary["sdk_primary_all"] = {
-            "row_count": norm_sdk["canonical"]["row_count"],
-            "digest": norm_sdk["digest"],
-            "pages": sdk_meta["pages"],
-            "status_code": sdk_meta["status_code"],
-            "elapsed_ms": sdk_meta["elapsed_ms"],
-        }
+    if norm_all["export_snapshot_id_hash"] != norm_sdk["export_snapshot_id_hash"]:
+        raise QualificationFailureError(
+            "human_sdk_snapshot_id_mismatch",
+            f"Stage '{stage}' human and SDK ledger snapshot IDs differed.",
+            {"stage": stage},
+        )
+    raw_snapshots["sdk_primary_all"] = norm_sdk
+    summary["sdk_primary_all"] = {
+        "row_count": norm_sdk["canonical"]["row_count"],
+        "digest": norm_sdk["digest"],
+        "pages": sdk_meta["pages"],
+        "status_code": sdk_meta["status_code"],
+        "elapsed_ms": sdk_meta["elapsed_ms"],
+    }
 
     return raw_snapshots, summary
 
 
 def run_qualification(cfg: QualificationConfig) -> dict[str, Any]:
     """Executes the full Story 6.8 qualification sequence against the supplied target."""
-    exercised_routes = [f"{method} {path}" for method, path in HUMAN_ROUTES]
-    if cfg.sdk_query_url:
-        exercised_routes.append(f"{SDK_QUERY_ROUTE[0]} {SDK_QUERY_ROUTE[1]}")
-    if cfg.sdk_process_url:
-        exercised_routes.append(f"{SDK_PROCESS_ROUTE[0]} {SDK_PROCESS_ROUTE[1]}")
+    exercised_routes = [f"{method} {path}" for method, path in (*HUMAN_ROUTES, SDK_QUERY_ROUTE, SDK_PROCESS_ROUTE)]
     if cfg.has_http_rebuild:
         exercised_routes.append(f"{SHARED_REBUILD_ROUTE[0]} {SHARED_REBUILD_ROUTE[1]}")
 
@@ -1916,6 +1944,7 @@ def run_qualification(cfg: QualificationConfig) -> dict[str, Any]:
 
     # Stage 2: Restart host/actor and compare snapshots
     restart_result = _run_operator_hook(cfg.restart_hook or "", "restart", cfg.timeout_seconds)
+    second_tenant_probes.append(_run_second_tenant_probes(cfg, "post_restart"))
     post_restart_raw, snapshots_summary["post_restart"] = _capture_stage_snapshots(cfg, "post_restart")
     diffs: list[str] = []
     for surface in pre_raw:
@@ -1926,9 +1955,13 @@ def run_qualification(cfg: QualificationConfig) -> dict[str, Any]:
             "Post-restart ledger snapshots did not match pre-restart baseline.",
             {"diffs": diffs},
         )
-    second_tenant_probes.append(_run_second_tenant_probes(cfg, "post_restart"))
-
     # Stage 3: Shared owner-event rebuild and compare snapshots
+    pre_rebuild_snapshot_id = post_restart_raw["human_primary_all"]["export_snapshot_id_hash"]
+    if not pre_rebuild_snapshot_id:
+        raise QualificationFailureError(
+            "rebuild_snapshot_id_missing",
+            "The pre-rebuild ledger read omitted exportSnapshotId.",
+        )
     if cfg.has_http_rebuild:
         assert cfg.shared_rebuild_url and cfg.owner_events_file and cfg.catalog_fingerprint
         owners = _load_rebuild_owners(cfg.owner_events_file, cfg.entry_id)
@@ -1953,12 +1986,16 @@ def run_qualification(cfg: QualificationConfig) -> dict[str, Any]:
             {"diffs": diffs},
         )
 
-    pre_snap_id = pre_raw["human_primary_all"].get("export_snapshot_id_hash")
-    post_snap_id = post_rebuild_raw["human_primary_all"].get("export_snapshot_id_hash")
-    if pre_snap_id and post_snap_id and pre_snap_id == post_snap_id:
+    post_rebuild_snapshot_id = post_rebuild_raw["human_primary_all"]["export_snapshot_id_hash"]
+    if not post_rebuild_snapshot_id:
+        raise QualificationFailureError(
+            "rebuild_snapshot_id_missing",
+            "The post-rebuild ledger read omitted exportSnapshotId.",
+        )
+    if pre_rebuild_snapshot_id == post_rebuild_snapshot_id:
         raise QualificationFailureError(
             "rebuild_snapshot_id_unchanged",
-            "Post-rebuild exportSnapshotId did not change from pre-restart generation.",
+            "Post-rebuild exportSnapshotId did not change from the pre-rebuild generation.",
         )
 
     second_tenant_probes.append(_run_second_tenant_probes(cfg, "post_rebuild"))
@@ -1977,9 +2014,13 @@ def run_qualification(cfg: QualificationConfig) -> dict[str, Any]:
         "mutations": mutations,
         "restart": restart_result,
         "rebuild": rebuild_result,
+        "rebuild_snapshot_ids": {"before_hash": pre_rebuild_snapshot_id, "after_hash": post_rebuild_snapshot_id},
         "snapshots": snapshots_summary,
         "diffs": diffs,
         "second_tenant_probes": second_tenant_probes,
+        "second_tenant_evidence_scope": (
+            "The probes verify HTTP and SDK responses. The release owner verifies zero persisted events in EventStore."
+        ),
         "missing_prerequisites": [],
     }
 
@@ -2023,9 +2064,9 @@ def build_parser() -> argparse.ArgumentParser:
         description="Repeatable deployed-target qualification CLI for the Story 6.7 Project workflow."
     )
     parser.add_argument("--timesheets-url", help="HTTPS origin of the deployed Timesheets HTTP host.")
-    parser.add_argument("--sdk-query-url", help="Optional HTTPS URL for SDK POST /query verification.")
-    parser.add_argument("--sdk-process-url", help="Optional HTTPS URL for second-tenant SDK POST /process probe.")
-    parser.add_argument("--sdk-sign-hook", help="Optional command receiving {operation,envelope} JSON on stdin and returning a signed assertion on stdout.")
+    parser.add_argument("--sdk-query-url", help="Required HTTPS URL for SDK POST /query verification.")
+    parser.add_argument("--sdk-process-url", help="Required HTTPS URL for second-tenant SDK POST /process probes.")
+    parser.add_argument("--sdk-sign-hook", help="Deployed signer receiving {operation,envelope} JSON on stdin and returning a signed assertion on stdout.")
     parser.add_argument("--shared-rebuild-url", help="Optional HTTPS URL for HTTP POST /project/rebuild/shared/v1.")
     parser.add_argument("--owner-events-file", help="Path to JSON array of {aggregateId, events} owner histories or single-owner event list.")
     parser.add_argument("--catalog-fingerprint", help="Route catalog fingerprint for HTTP /project/rebuild/shared/v1.")
