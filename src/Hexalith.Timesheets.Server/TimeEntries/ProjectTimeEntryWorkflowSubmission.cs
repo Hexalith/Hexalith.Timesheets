@@ -71,8 +71,14 @@ public sealed class ProjectTimeEntryWorkflowSubmission(
         string tenant = context.Tenant.TenantId;
         try
         {
-            CommandStatusQueryResponse? status = await durableSubmission.SubmitAndReadStatusAsync(
+            DurableSubmissionObservation observation = await durableSubmission.SubmitAndReadStatusWithPreflightAsync(
                 messageId, tenant, owner.Value, intent, commandType, cancellationToken).ConfigureAwait(false);
+            if (observation.SubmitRefused)
+            {
+                return Refuse("submission-refused");
+            }
+
+            CommandStatusQueryResponse? status = observation.Status;
             if (MagicLinkDurableSubmissionService.HasCommittedStatus(
                 status, messageId, tenant, owner.Value, 1, allowMissingSequence: true))
             {

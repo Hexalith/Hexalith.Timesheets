@@ -144,7 +144,7 @@ public sealed class TimeEntryConfirmationSubmissionService(
             }
 
             CommitTimeEntryConfirmation intent = new(command, context.Tenant, context.Actor, confirmedAtUtc);
-            (CommandStatusQueryResponse? status, bool wasPresentAtPreflight) =
+            DurableSubmissionObservation observation =
                 await _durableSubmission.SubmitAndReadStatusWithPreflightAsync(
                     messageId,
                     context.Tenant.TenantId,
@@ -153,6 +153,12 @@ public sealed class TimeEntryConfirmationSubmissionService(
                     typeof(CommitTimeEntryConfirmation),
                     deadline.Token).ConfigureAwait(false);
 
+            if (observation.SubmitRefused)
+            {
+                return RecordAndReturn(false, ExternalConfirmationLog.PolicyRefusal);
+            }
+
+            CommandStatusQueryResponse? status = observation.Status;
             if (status is null
                 || status.Status is nameof(CommandStatus.PublishFailed) or nameof(CommandStatus.TimedOut))
             {
@@ -244,7 +250,7 @@ public sealed class TimeEntryConfirmationSubmissionService(
             }
 
             return RecordAccepted(
-                !wasPresentAtPreflight && verified.ConfirmedAtUtc == confirmedAtUtc
+                !observation.WasPresentAtPreflight && verified.ConfirmedAtUtc == confirmedAtUtc
                     ? ExternalConfirmationLog.Committed
                     : ExternalConfirmationLog.AlreadyConfirmed,
                 deadline.Token);

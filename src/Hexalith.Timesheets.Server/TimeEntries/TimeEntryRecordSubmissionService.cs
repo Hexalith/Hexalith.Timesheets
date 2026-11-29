@@ -126,7 +126,7 @@ public sealed class TimeEntryRecordSubmissionService(
         try
         {
             deadline.Token.ThrowIfCancellationRequested();
-            (CommandStatusQueryResponse? status, bool wasPresentAtPreflight, bool recovered) =
+            DurableSubmissionObservation observation =
                 await durableSubmission.SubmitAndReadStatusWithPreflightAsync(
                     messageId, tenant, aggregateId, intent, typeof(CommitTimeEntryRecord), cancellationToken,
                     deadline, _polling, _clock, started, enforceRecordingStatus: true,
@@ -134,12 +134,13 @@ public sealed class TimeEntryRecordSubmissionService(
                         intent, messageId, expectedCount, expectedComment, token))
                     .ConfigureAwait(false);
             deadline.Token.ThrowIfCancellationRequested();
-            if (recovered)
+            if (observation.Recovered)
             {
                 return RecordAndReturn(true, ExternalRecordingLog.Committed);
             }
 
-            if (IsRejectedStatus(status, messageId, tenant, aggregateId))
+            CommandStatusQueryResponse? status = observation.Status;
+            if (observation.SubmitRefused || IsRejectedStatus(status, messageId, tenant, aggregateId))
             {
                 return RecordAndReturn(false, ExternalRecordingLog.PolicyRefusal);
             }
@@ -158,12 +159,12 @@ public sealed class TimeEntryRecordSubmissionService(
                     new StreamReadRequest(tenant, TimesheetsEventStoreIntegration.DomainName, aggregateId,
                         FromSequence: lastSequence - expectedCount, PageSize: expectedCount),
                     lastSequence, deadline.Token).ConfigureAwait(false);
-                verified = MatchesCommittedBatch(page.Events, intent, messageId, lastSequence, expectedComment, wasPresentAtPreflight);
+                verified = MatchesCommittedBatch(page.Events, intent, messageId, lastSequence, expectedComment, observation.WasPresentAtPreflight);
             }
             else
             {
                 verified = await ReadRecoveredBatchAsync(intent, messageId, expectedCount, expectedComment,
-                    wasPresentAtPreflight, deadline.Token).ConfigureAwait(false);
+                    observation.WasPresentAtPreflight, deadline.Token).ConfigureAwait(false);
             }
             deadline.Token.ThrowIfCancellationRequested();
             if (!verified)
@@ -171,7 +172,7 @@ public sealed class TimeEntryRecordSubmissionService(
                 return RecordAndReturn(false, ExternalRecordingLog.IndeterminateCommit);
             }
 
-            return RecordAndReturn(true, wasPresentAtPreflight ? ExternalRecordingLog.AlreadyRecorded : ExternalRecordingLog.Committed);
+            return RecordAndReturn(true, observation.WasPresentAtPreflight ? ExternalRecordingLog.AlreadyRecorded : ExternalRecordingLog.Committed);
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {

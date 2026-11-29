@@ -628,7 +628,7 @@ public sealed class MagicLinkDurableSubmissionService(
             messageId, tenant, aggregateId, intent, commandType, cancellationToken)
             .ConfigureAwait(false)).Status;
 
-    internal async Task<(CommandStatusQueryResponse? Status, bool WasPresentAtPreflight)> SubmitAndReadStatusWithPreflightAsync(
+    internal async Task<DurableSubmissionObservation> SubmitAndReadStatusWithPreflightAsync(
         string messageId,
         string tenant,
         string aggregateId,
@@ -639,14 +639,13 @@ public sealed class MagicLinkDurableSubmissionService(
         long started = _clock.GetTimestamp();
         using CancellationTokenSource timeout = new(_polling.Timeout, _clock);
         using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
-        var observed = await SubmitAndReadStatusWithPreflightAsync(
+        return await SubmitAndReadStatusWithPreflightAsync(
             messageId, tenant, aggregateId, intent, commandType,
             cancellationToken, deadline, _polling, _clock, started).ConfigureAwait(false);
-        return (observed.Status, observed.WasPresentAtPreflight);
     }
 
     /// <summary>Submits at most once and observes status using the caller's existing operation deadline.</summary>
-    internal async Task<(CommandStatusQueryResponse? Status, bool WasPresentAtPreflight, bool Recovered)> SubmitAndReadStatusWithPreflightAsync(
+    internal async Task<DurableSubmissionObservation> SubmitAndReadStatusWithPreflightAsync(
         string messageId,
         string tenant,
         string aggregateId,
@@ -686,24 +685,33 @@ public sealed class MagicLinkDurableSubmissionService(
             if (submitRemaining <= TimeSpan.Zero)
             {
                 deadline.Cancel();
-                return (null, false, false);
+                return default;
             }
 
+            var request = new SubmitCommandRequest(
+                messageId, tenant, TimesheetsEventStoreIntegration.DomainName, aggregateId,
+                commandType.FullName!, JsonSerializer.SerializeToElement(intent, commandType, _jsonOptions),
+                CorrelationId: messageId);
+            deadlineToken.ThrowIfCancellationRequested();
             try
             {
-                SubmitCommandResponse accepted = await gateway.SubmitWorkloadCommandAsync(
-                    new SubmitCommandRequest(
-                        messageId, tenant, TimesheetsEventStoreIntegration.DomainName, aggregateId,
-                        commandType.FullName!, JsonSerializer.SerializeToElement(intent, commandType, _jsonOptions),
-                        CorrelationId: messageId),
-                    deadlineToken).WaitAsync(deadlineToken).ConfigureAwait(false);
+                SubmitCommandResponse accepted = await gateway.SubmitWorkloadCommandAsync(request, deadlineToken)
+                    .WaitAsync(deadlineToken).ConfigureAwait(false);
                 if (accepted.MessageId != messageId
                     || enforceRecordingStatus && accepted.CorrelationId != messageId)
                 {
-                    return (null, false, false);
+                    return default;
                 }
 
                 canRecover = tryRecoverCommit is not null && accepted.CorrelationId == messageId;
+            }
+            catch (EventStoreGatewayException exception) when (exception is
+                { StatusCode: 400 or 401 or 403 or 404 or 409 or 413 or 415 or 422, Retryable: not true, RetryAfter: null })
+            {
+                // A retryable conflict carries retry guidance. Other explicit submit refusals
+                // cannot be repaired by polling the status for a command the gateway refused.
+                deadlineToken.ThrowIfCancellationRequested();
+                return new(null, false, SubmitRefused: true);
             }
             catch (Exception) when (!deadlineToken.IsCancellationRequested)
             {
@@ -719,7 +727,7 @@ public sealed class MagicLinkDurableSubmissionService(
             if (remaining <= TimeSpan.Zero)
             {
                 deadline.Cancel();
-                return (null, wasPresentAtPreflight, false);
+                return new(null, wasPresentAtPreflight);
             }
 
             try
@@ -740,12 +748,12 @@ public sealed class MagicLinkDurableSubmissionService(
                             canRecover = status is null;
                             if (canRecover)
                             {
-                                return (status, false, true);
+                                return new(status, false, Recovered: true);
                             }
                         }
                         else if (recovered == false)
                         {
-                            return (null, wasPresentAtPreflight, false);
+                            return new(null, wasPresentAtPreflight);
                         }
                     }
                 }
@@ -760,14 +768,14 @@ public sealed class MagicLinkDurableSubmissionService(
             if (status?.Status is nameof(CommandStatus.Completed) or nameof(CommandStatus.Rejected)
                 or nameof(CommandStatus.PublishFailed) or nameof(CommandStatus.TimedOut))
             {
-                return (status, wasPresentAtPreflight, false);
+                return new(status, wasPresentAtPreflight);
             }
 
             remaining = polling.Timeout - clock.GetElapsedTime(started);
             if (remaining <= TimeSpan.Zero)
             {
                 deadline.Cancel();
-                return (null, wasPresentAtPreflight, false);
+                return new(null, wasPresentAtPreflight);
             }
 
             status = null;

@@ -152,6 +152,36 @@ public sealed class ProjectWorkflowHostTests
         await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
     }
 
+    /// <summary>Uses the opaque refusal when the submitted command receives a definitive gateway error.</summary>
+    [Fact]
+    public async Task GatewaySubmitRefusalReturnsOpaqueNotFoundWithoutPollingOrOwnerEffects()
+    {
+        using var root = new WebApplicationFactory<Program>();
+        var catalog = new HttpRouteCatalogFixture();
+        var gateway = Substitute.For<IEventStoreGatewayClient>();
+        using WebApplicationFactory<Program> host = CreateHost(root, catalog, new(), gateway, unavailable: null);
+        using HttpClient client = host.CreateClient();
+        AggregateActor actor = ConnectOwner(host, client, catalog, gateway);
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<SubmitCommandResponse>(new EventStoreGatewayException(403, "private gateway detail")));
+        await SeedCatalogAsync(host);
+        _ = await host.Services.GetRequiredService<SharedProjectionEpochCoordinator>().RegisterWriterAsync(
+            ApprovedTimeLedgerEpoch.CreateScope(Tenant), ApprovedTimeLedgerEpoch.OrdinaryWriterId, Cancellation);
+
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            using HttpResponseMessage response = await PostHumanAsync(client, "/api/timesheets/time-entries",
+                Capture(), "contributor", idempotency: "refused-submit");
+            response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+            response.Headers.RetryAfter.ShouldBeNull();
+            (await response.Content.ReadAsStringAsync(Cancellation)).ShouldBeEmpty();
+        }
+
+        (await actor.GetEventsAsync(0)).ShouldBeEmpty();
+        await gateway.Received(2).GetWorkloadCommandStatusAsync(Tenant, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await gateway.Received(2).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+    }
+
     /// <summary>Rejects values that cannot be projected before storing capture or correction evidence.</summary>
     [Fact]
     public async Task LedgerIncompatibleCaptureAndCorrectionValuesLeaveOwnerHistoryUnchanged()

@@ -27,6 +27,97 @@ namespace Hexalith.Timesheets.Server.Tests;
 
 public sealed class MagicLinkDurableSubmissionServiceTests
 {
+    /// <summary>Stops on an explicit refusal and observes ambiguous failures using the original identity.</summary>
+    [Theory]
+    [InlineData(400, null, null, true)]
+    [InlineData(403, null, null, true)]
+    [InlineData(409, null, false, true)]
+    [InlineData(422, null, null, true)]
+    [InlineData(202, null, null, false)]
+    [InlineData(408, null, null, false)]
+    [InlineData(409, "1", null, false)]
+    [InlineData(409, null, true, false)]
+    [InlineData(429, null, null, false)]
+    [InlineData(503, null, false, false)]
+    public async Task GatewaySubmitRefusalIsDistinctFromAnUncertainAcknowledgement(
+        int statusCode, string? retryAfter, bool? retryable, bool refused)
+    {
+        IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
+        var completed = Status(CommandStatus.Completed);
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", "message", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<CommandStatusQueryResponse?>(null), Task.FromResult<CommandStatusQueryResponse?>(completed));
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<SubmitCommandResponse>(
+                new EventStoreGatewayException(statusCode, "fixture", retryAfter: retryAfter, retryable: retryable)));
+
+        var observed = await Service(gateway, 1_000, 10).SubmitAndReadStatusWithPreflightAsync(
+            "message", "tenant-1", "time-entry-1", Intent(), typeof(CommitMagicLinkUse), TestContext.Current.CancellationToken);
+
+        observed.SubmitRefused.ShouldBe(refused);
+        observed.Status.ShouldBe(refused ? null : completed);
+        observed.WasPresentAtPreflight.ShouldBeFalse();
+        await gateway.Received(refused ? 1 : 2).GetWorkloadCommandStatusAsync("tenant-1", "message", Arg.Any<CancellationToken>());
+        await gateway.Received(1).SubmitWorkloadCommandAsync(
+            Arg.Is<SubmitCommandRequest>(request => request.MessageId == "message"), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Retains status observation when the transport or acknowledgement body fails after dispatch.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LostOrMalformedSubmitAcknowledgementCanRecoverFromStatus(bool malformed)
+    {
+        IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
+        var completed = Status(CommandStatus.Completed);
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", "message", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<CommandStatusQueryResponse?>(null), Task.FromResult<CommandStatusQueryResponse?>(completed));
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<SubmitCommandResponse>(
+                malformed ? new JsonException("fixture") : new HttpRequestException("fixture")));
+
+        var observed = await Service(gateway, 1_000, 10).SubmitAndReadStatusWithPreflightAsync(
+            "message", "tenant-1", "time-entry-1", Intent(), typeof(CommitMagicLinkUse), TestContext.Current.CancellationToken);
+
+        observed.SubmitRefused.ShouldBeFalse();
+        observed.Status.ShouldBe(completed);
+        await gateway.Received(2).GetWorkloadCommandStatusAsync("tenant-1", "message", Arg.Any<CancellationToken>());
+        await gateway.Received(1).SubmitWorkloadCommandAsync(
+            Arg.Is<SubmitCommandRequest>(request => request.MessageId == "message"), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Propagates serializer errors before starting a submission or polling its status.</summary>
+    [Fact]
+    public async Task LocalSerializationFailureStopsBeforeDispatch()
+    {
+        IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", "message", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<CommandStatusQueryResponse?>(null));
+
+        await Should.ThrowAsync<ArgumentException>(() => Service(gateway, 1_000, 10).SubmitAndReadStatusWithPreflightAsync(
+            "message", "tenant-1", "time-entry-1", new object(), typeof(CommitMagicLinkUse), TestContext.Current.CancellationToken));
+
+        await gateway.Received(1).GetWorkloadCommandStatusAsync("tenant-1", "message", Arg.Any<CancellationToken>());
+        await gateway.DidNotReceive().SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Keeps a status lookup refusal separate from a submit refusal after dispatch.</summary>
+    [Fact]
+    public async Task RefusedStatusReadAfterDispatchDoesNotProveSubmitWasRefused()
+    {
+        IEventStoreGatewayClient gateway = GatewayWithAcceptedSubmission();
+        var failure = new EventStoreGatewayException(403, "fixture");
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", "message", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<CommandStatusQueryResponse?>(null),
+                Task.FromException<CommandStatusQueryResponse?>(failure));
+
+        var exception = await Should.ThrowAsync<EventStoreGatewayException>(() => Service(gateway, 1_000, 10)
+            .SubmitAndReadStatusWithPreflightAsync(
+                "message", "tenant-1", "time-entry-1", Intent(), typeof(CommitMagicLinkUse), TestContext.Current.CancellationToken));
+
+        exception.ShouldBeSameAs(failure);
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
