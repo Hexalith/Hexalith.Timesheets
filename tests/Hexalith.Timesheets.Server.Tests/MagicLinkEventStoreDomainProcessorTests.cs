@@ -673,6 +673,50 @@ public sealed class MagicLinkEventStoreDomainProcessorTests
         HasVerifiedActor(valid, " ").ShouldBeFalse();
     }
 
+    /// <summary>Verifies capture values at the direct receiver before the owner can record an entry.</summary>
+    [Theory]
+    [InlineData(true, BillableState.Billable, false)]
+    [InlineData(false, BillableState.Unknown, false)]
+    [InlineData(false, (BillableState)999, false)]
+    [InlineData(false, BillableState.Billable, true)]
+    [InlineData(false, BillableState.NonBillable, true)]
+    public async Task DirectRecordingRequiresServiceDateAndSupportedBillableState(
+        bool defaultServiceDate, BillableState billableState, bool acceptsRecording)
+    {
+        TimeEntryRecorded recorded = Recorded();
+        var catalog = new ActivityTypeCatalogReadModel([new(recorded.ActivityTypeId, ActivityTypeScope.Tenant,
+            null, "Delivery", true, BillableState.Billable)], ProjectionFreshnessMetadata.Fresh);
+        var (loader, service, external, guard) = ExpiryDependencies(partyAllowed: true, catalog: catalog);
+        var processor = new MagicLinkEventStoreDomainProcessor(loader, service, external, TimeProvider.System);
+        var command = new SubmitExternalTimeEntry(recorded.TimeEntryId, recorded.Target, recorded.Contributor,
+            recorded.ActivityTypeId, defaultServiceDate ? default : recorded.ServiceDate, recorded.DurationMinutes,
+            billableState, new("external", "source-1"));
+        var intent = new CommitTimeEntryRecord(command, new("tenant-1"), recorded.Contributor, DateTimeOffset.UnixEpoch);
+        CommandEnvelope envelope = Envelope(typeof(CommitTimeEntryRecord).FullName!) with
+        {
+            AggregateId = command.TimeEntryId.Value,
+            Payload = JsonSerializer.SerializeToUtf8Bytes(intent, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+        };
+        var owner = new TimeEntryState();
+
+        DomainResult result = await processor.ProcessAsync(envelope, owner, TestContext.Current.CancellationToken);
+
+        owner.IsRecorded.ShouldBeFalse();
+        owner.TimeEntryId.ShouldBeNull();
+        result.IsRejection.ShouldBe(!acceptsRecording);
+        if (!acceptsRecording)
+        {
+            result.Events.ShouldHaveSingleItem().ShouldBeOfType<MagicLinkCommitRejected>();
+            await guard.DidNotReceive().AuthorizeAsync(Arg.Any<TimesheetsAuthorizationRequest>(), Arg.Any<CancellationToken>());
+            return;
+        }
+
+        owner.Apply(result.Events.ShouldHaveSingleItem().ShouldBeOfType<StoredTimeEntryRecorded>());
+        owner.IsRecorded.ShouldBeTrue();
+        owner.ServiceDate.ShouldBe(command.ServiceDate);
+        owner.BillableState.ShouldBe(billableState);
+    }
+
     [Theory]
     [InlineData(nameof(CommitMagicLinkIssue), false)]
     [InlineData(nameof(CommitMagicLinkIssue), true)]

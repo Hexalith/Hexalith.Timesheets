@@ -322,6 +322,8 @@ public sealed class MagicLinkEventStoreDomainProcessor(
             || proposed.Target is null
             || proposed.Contributor is null
             || proposed.ActivityTypeId is null
+            || proposed.ServiceDate == default
+            || proposed.BillableState is not (BillableState.Billable or BillableState.NonBillable)
             || proposed.Source is null
             || string.IsNullOrWhiteSpace(proposed.Source.SourceSystem)
             || string.IsNullOrWhiteSpace(proposed.Source.ExternalRequestId)
