@@ -273,8 +273,6 @@ public sealed class TimeEntryEvidenceProjectionHandler(
             throw new InvalidOperationException("The Time Entry suffix contradicts its preceding state.");
     }
 
-    private sealed class ProjectionSuffixReplayRequiredException : Exception;
-
     /// <inheritdoc />
     public async Task<DomainProjectionRebuildPlan> PrepareRebuildAsync(
         ProjectionRequest request,

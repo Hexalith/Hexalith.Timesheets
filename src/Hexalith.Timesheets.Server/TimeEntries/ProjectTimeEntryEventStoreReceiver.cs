@@ -17,6 +17,8 @@ using Hexalith.Timesheets.Server.ApprovedTimeLedger;
 using Hexalith.Timesheets.Server.MagicLinks;
 using Hexalith.Timesheets.Server.TimeEntries.Commands;
 
+using Microsoft.Extensions.Logging;
+
 namespace Hexalith.Timesheets.Server.TimeEntries;
 
 /// <summary>Authorizes and folds single-owner Project lifecycle changes for EventStore persistence.</summary>
@@ -28,7 +30,7 @@ public sealed class ProjectTimeEntryEventStoreReceiver(
     TimeEntryApprovalCommandService approval,
     TimeEntryCorrectionCommandService correction,
     IApprovedTimeLedgerProjectionReader ledgerReader,
-    TimeProvider clock)
+    TimeProvider clock, ILogger<ProjectTimeEntryEventStoreReceiver>? logger = null)
 {
     private static readonly JsonSerializerOptions s_json = new(JsonSerializerDefaults.Web)
     {
@@ -66,15 +68,19 @@ public sealed class ProjectTimeEntryEventStoreReceiver(
             if (tenant is null || actor is null || owner is null || tenant.TenantId != envelope.TenantId
                 || owner.Value != envelope.AggregateId || !MagicLinkEventStoreDomainProcessor.HasVerifiedActor(envelope, actor.PartyId))
             {
-                return DomainResult.NoOp();
+                return Refuse("owner-binding");
             }
 
             TimesheetsRequestContext context = TimesheetsRequestContext.ForProjectWorkflow(tenant, actor, envelope.CorrelationId);
             var coarseGate = new TimesheetsAuthorizationRequest(context, TimesheetsOperation.Command);
-            if (!(await accessGuard.AuthorizeAsync(coarseGate, cancellationToken).ConfigureAwait(false)).IsAuthorized
-                || !await ledgerReader.IsDeliveryAvailableAsync(context, cancellationToken).ConfigureAwait(false))
+            if (!(await accessGuard.AuthorizeAsync(coarseGate, cancellationToken).ConfigureAwait(false)).IsAuthorized)
             {
-                return DomainResult.NoOp();
+                return Refuse("receiver-authorization");
+            }
+
+            if (!await ledgerReader.IsDeliveryAvailableAsync(context, cancellationToken).ConfigureAwait(false))
+            {
+                return Refuse("ledger-delivery");
             }
 
             TimeEntryState? state = DomainStateReplay.Rehydrate<TimeEntryState>(currentState);
@@ -82,7 +88,7 @@ public sealed class ProjectTimeEntryEventStoreReceiver(
                 || state?.IsRecorded != true && DomainStateReplay.SnapshotAware(currentState) is { CurrentSequence: > 0 }
                 || command is not RecordTimeEntry && state?.Target?.TargetKind != TimeEntryTargetKind.Project)
             {
-                return DomainResult.NoOp();
+                return Refuse("owner-state");
             }
 
             (TimeEntryTargetReference? target, PartyReference? contributor, ActivityTypeId? activity) = command switch
@@ -96,7 +102,15 @@ public sealed class ProjectTimeEntryEventStoreReceiver(
                 || command is RecordTimeEntry or SubmitTimeEntriesForApproval && actor != contributor
                 || command is SubmitTimeEntriesForApproval { SubmissionScope: not TimeEntrySubmissionScope.SelectedEntries })
             {
-                return DomainResult.NoOp();
+                return Refuse("command-scope");
+            }
+
+            if (command is RecordTimeEntry record && !HasLedgerValues(record.ServiceDate, record.BillableState)
+                || command is CorrectApprovedTimeEntry correct && (!HasLedgerValues(correct.ServiceDate, correct.BillableState)
+                    || correct.ContributorCategory is not (ContributorCategory.Employee or ContributorCategory.ExternalContributor
+                        or ContributorCategory.AutomatedAgent)))
+            {
+                return Refuse("command-values");
             }
 
             if (!(await accessGuard.AuthorizeAsync(coarseGate with
@@ -105,26 +119,34 @@ public sealed class ProjectTimeEntryEventStoreReceiver(
                     Contributor = contributor
                 }, cancellationToken).ConfigureAwait(false)).IsAuthorized)
             {
-                return DomainResult.NoOp();
+                return Refuse("receiver-reference");
             }
 
-            ActivityTypeCatalogReadModel catalog = await catalogReader.LoadCatalogForTenantAsync(tenant, cancellationToken).ConfigureAwait(false);
-            if (catalog.ProjectionFreshness.State != ProjectionFreshnessState.Fresh
-                || !catalog.Items.Any(item => item.ActivityTypeId == activity && item.IsActive && item.IsAvailableForCapture)
-                || !MagicLinkConfirmationCapabilityCommandService.IsAllowedByProjectPolicy(tenant, target, activity, catalog, out _))
+            ActivityTypeCatalogReadModel? catalog = null;
+            if (command is RecordTimeEntry or SubmitTimeEntriesForApproval or CorrectApprovedTimeEntry)
             {
-                return DomainResult.NoOp();
+                catalog = await catalogReader.LoadCatalogForTenantAsync(tenant, cancellationToken).ConfigureAwait(false);
+                if (catalog.ProjectionFreshness.State != ProjectionFreshnessState.Fresh)
+                {
+                    return Refuse("activity-catalog");
+                }
+
+                if (command is RecordTimeEntry or CorrectApprovedTimeEntry
+                    && (!catalog.Items.Any(item => item.ActivityTypeId == activity && item.IsActive && item.IsAvailableForCapture)
+                        || !MagicLinkConfirmationCapabilityCommandService.IsAllowedByProjectPolicy(tenant, target, activity, catalog, out _)))
+                {
+                    return Refuse("activity-type");
+                }
             }
 
             DateTimeOffset now = clock.GetUtcNow();
             TimesheetsDomainResult? result = command switch
             {
-                RecordTimeEntry item => (await capture.RecordAsync(context, item, state, catalog, cancellationToken).ConfigureAwait(false)).DomainResult,
-                SubmitTimeEntriesForApproval item => (await submission.SubmitAsync(context, item,
-                    new Dictionary<TimeEntryId, TimeEntryState?> { [owner] = state }, catalog, now,
-                    cancellationToken).ConfigureAwait(false)).Entries.Single().DomainResult,
+                RecordTimeEntry item => (await capture.RecordAsync(context, item, state, catalog!, cancellationToken).ConfigureAwait(false)).DomainResult,
+                SubmitTimeEntriesForApproval item => await SubmitAsync(context, owner, state, item, catalog!, now, cancellationToken)
+                    .ConfigureAwait(false),
                 ApproveTimeEntry item => (await approval.ApproveAsync(context, item, state, now, cancellationToken).ConfigureAwait(false)).DomainResult,
-                CorrectApprovedTimeEntry item => (await correction.CorrectAsync(context, item, state, catalog, now, cancellationToken).ConfigureAwait(false)).DomainResult,
+                CorrectApprovedTimeEntry item => (await correction.CorrectAsync(context, item, state, catalog!, now, cancellationToken).ConfigureAwait(false)).DomainResult,
                 _ => null
             };
             return result?.Events switch
@@ -133,14 +155,38 @@ public sealed class ProjectTimeEntryEventStoreReceiver(
                 [TimeEntrySubmitted item] => DomainResult.Success([new StoredTimeEntrySubmitted(item)]),
                 [TimeEntryApproved item] => DomainResult.Success([new StoredTimeEntryApproved(item)]),
                 [TimeEntryApprovedCorrected item] => DomainResult.Success([new StoredTimeEntryApprovedCorrected(item)]),
-                _ => DomainResult.NoOp()
+                _ => Refuse("owner-transition")
             };
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested
             && exception is JsonException or ArgumentException or InvalidOperationException or NullReferenceException
                 or TargetInvocationException { InnerException: InvalidOperationException })
         {
-            return DomainResult.NoOp();
+            return Refuse("receiver-evidence");
         }
+    }
+
+    private static bool HasLedgerValues(DateOnly serviceDate, BillableState billableState)
+        => serviceDate != default && billableState is BillableState.Billable or BillableState.NonBillable;
+
+    private async Task<TimesheetsDomainResult?> SubmitAsync(
+        TimesheetsRequestContext context, TimeEntryId owner, TimeEntryState? state, SubmitTimeEntriesForApproval command,
+        ActivityTypeCatalogReadModel catalog, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        TimeEntrySubmissionEntryResult result = (await submission.SubmitAsync(context, command,
+            new Dictionary<TimeEntryId, TimeEntryState?> { [owner] = state }, catalog, now,
+            cancellationToken).ConfigureAwait(false)).Entries.Single();
+        if (result.Authorization.IsAuthorized && !result.AggregateDispatched)
+        {
+            ProjectWorkflowLog.Withheld(logger, "activity-type");
+        }
+
+        return result.DomainResult;
+    }
+
+    private DomainResult Refuse(string gate)
+    {
+        ProjectWorkflowLog.Withheld(logger, gate);
+        return DomainResult.NoOp();
     }
 }

@@ -13,7 +13,8 @@ namespace Hexalith.Timesheets.Runtime.ProjectWorkflow;
 /// <summary>Requires current scope and catalog evidence before reading the enrolled Project's ledger.</summary>
 internal sealed class ProjectWorkflowLedgerReader(
     ProjectWorkflowOptions options, ITimesheetsAccessGuard guard,
-    SharedProjectionEpochCoordinator coordinator, ProjectionBackedApprovedTimeLedgerReader reader) :
+    SharedProjectionEpochCoordinator coordinator, ProjectionBackedApprovedTimeLedgerReader reader,
+    ILogger<ProjectWorkflowLedgerReader> logger) :
     IApprovedTimeLedgerProjectionReader
 {
     /// <inheritdoc />
@@ -55,6 +56,7 @@ internal sealed class ProjectWorkflowLedgerReader(
                 || items.Select(item => item.ActivityTypeId).Distinct().Count() != items.Count
                 || policy.Restrictions.Count(item => item.Project == project) > 1)
             {
+                ProjectWorkflowAuthorityLog.Refused(logger, "activity-catalog");
                 return null;
             }
 
@@ -65,6 +67,7 @@ internal sealed class ProjectWorkflowLedgerReader(
         }
         catch (Exception) when (!cancellationToken.IsCancellationRequested)
         {
+            ProjectWorkflowAuthorityLog.Refused(logger, "ledger-read");
             return null;
         }
     }

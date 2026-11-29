@@ -6,7 +6,8 @@ using Hexalith.Timesheets.Server.Authorization;
 namespace Hexalith.Timesheets.Runtime.ProjectWorkflow;
 
 /// <summary>Resolves approval and correction authority only for the enrolled Project.</summary>
-internal sealed class ConfiguredProjectApprovalAuthority(ProjectWorkflowOptions options) : IApprovalAuthoritySourceProvider
+internal sealed class ConfiguredProjectApprovalAuthority(
+    ProjectWorkflowOptions options, ILogger<ConfiguredProjectApprovalAuthority> logger) : IApprovalAuthoritySourceProvider
 {
     /// <inheritdoc />
     public ApprovalAuthoritySource Source => ApprovalAuthoritySource.ProjectApprover;
@@ -24,13 +25,21 @@ internal sealed class ConfiguredProjectApprovalAuthority(ProjectWorkflowOptions 
             || authorization.Context.Tenant?.TenantId != options.TenantId
             || authorization.Project?.ProjectId != options.ProjectId)
         {
+            if (authorization.Context.IsProjectWorkflow)
+            {
+                ProjectWorkflowAuthorityLog.Refused(logger, "approval-authority");
+            }
             return ValueTask.FromResult(ApprovalAuthoritySourceResult.Unavailable(Source));
         }
 
-        return ValueTask.FromResult(options.ApproverPartyIds.Contains(authorization.Context.Actor?.PartyId, StringComparer.Ordinal)
-            && request.Action is ApprovalAuthorityAction.EntryApproval or ApprovalAuthorityAction.CorrectionAuthorization
-            ? ApprovalAuthoritySourceResult.Allowed(Source, ProjectionFreshnessMetadata.Fresh)
-            : ApprovalAuthoritySourceResult.Denied(Source, ApprovalAuthorityDecisionState.Denied,
-                TimesheetsDenialCategory.InsufficientRole, "The workflow scope is unavailable.", ProjectionFreshnessMetadata.Fresh));
+        if (options.ApproverPartyIds.Contains(authorization.Context.Actor?.PartyId, StringComparer.Ordinal)
+            && request.Action is ApprovalAuthorityAction.EntryApproval or ApprovalAuthorityAction.CorrectionAuthorization)
+        {
+            return ValueTask.FromResult(ApprovalAuthoritySourceResult.Allowed(Source, ProjectionFreshnessMetadata.Fresh));
+        }
+
+        ProjectWorkflowAuthorityLog.Refused(logger, "approval-authority");
+        return ValueTask.FromResult(ApprovalAuthoritySourceResult.Denied(Source, ApprovalAuthorityDecisionState.Denied,
+            TimesheetsDenialCategory.InsufficientRole, "The workflow scope is unavailable.", ProjectionFreshnessMetadata.Fresh));
     }
 }

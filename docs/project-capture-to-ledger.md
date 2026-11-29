@@ -20,6 +20,8 @@ approval and correction lineage.
 
 Set `Timesheets:ProjectWorkflow:Enabled` and supply the owning `TenantId`,
 `ProjectId`, `ApproverPartyIds` and `EvidencePolicy` in that configuration section.
+An enabled workflow with missing scope, approvers, or HTTPS authority origin
+fails host startup.
 Apply the tenant's approved evidence policy to `LegalHoldPolicyConfigured`,
 `TenantRetentionOverridePolicyConfigured` and `CommentSensitivityPolicyConfigured`.
 This composition suppresses projection comment text. It retains the configured
@@ -48,9 +50,17 @@ Send human requests under the host's authenticated `HumanPolicy`. Use the same
 `Idempotency-Key` of up to 128 characters when retrying the same mutation. The
 authenticated subject must match the actor's Party ID. Confirmed mutations return
 `204 No Content`, ledger reads return `200 OK`, and workflow refusals return an
-empty `404 Not Found`. An unconfirmed mutation returns an empty
-`503 Service Unavailable` with `Retry-After`. Retry it with the same body and key
-to recover its original status.
+empty `404 Not Found`. An observation deadline without a terminal EventStore
+status returns an empty `503 Service Unavailable` with `Retry-After`. Retrying
+with the same body and key can recover a status once it becomes observable.
+An exact `PublishFailed` status confirming one stored event returns `204`.
+The release owner must rebuild the ledger before relying on that event's ledger
+evidence. A terminal `TimedOut` status, a terminal publication failure without
+commit proof, or an infrastructure rejection without an armed retry returns an
+empty `504 Gateway Timeout` with no `Retry-After`. An infrastructure rejection
+with a retry already armed returns `503` with `Retry-After`.
+A `504` means the outcome is unknown. Verify the owner stream before
+attempting the mutation under a new key.
 
 | Method and path | Request contract |
 | --- | --- |
@@ -59,6 +69,16 @@ to recover its original status.
 | `POST /api/timesheets/time-entries/{id}/approve` | `ApproveTimeEntry` with the entry ID from the path. |
 | `POST /api/timesheets/time-entries/{id}/corrections` | `CorrectApprovedTimeEntry` with the entry ID from the path. |
 | `POST /api/timesheets/approved-ledger` | `QueryApprovedTimeLedger`. Set `IncludeSupersededRows` to include the original row. |
+
+Capture, submission, and correction require current Activity Type eligibility.
+Approval can proceed for an already submitted entry after its Activity Type is
+deactivated.
+
+Ledger reads return 50 rows by default and cap each page at 500 rows. Follow the
+returned cursor with the same filters. Each cursor is bound to the selected
+generation, its ETag, and the snapshot position. A ledger write in the tenant
+invalidates open cursors. On an empty `404` while following a cursor, start from
+the first page. The SDK ledger query requires cursor paging when continuing.
 
 The EventStore SDK exposes the four Project command receivers on `POST /process`,
 delivers the named `approved-time-ledger` projection on `POST /project/v2`, and
@@ -89,7 +109,15 @@ generation through EventStore before serving commands. For existing owner
 streams, rebuild from complete histories so ordinary delivery can validate
 future suffixes against the correct prefix. Qualify a tenant volume whose
 accumulated ledger fits the SDK shared rebuild candidate limit, which defaults
-to 1 MiB.
+to 1 MiB. The encoded ledger snapshot must also fit the SDK's 256 KiB limit
+for a single batch mutation.
+
+Monitor the ledger's degraded status and SDK parking evidence. After two failed
+fold attempts on invalid evidence or an oversized ledger mutation, the delivery
+is parked and the tenant's Project writes and ledger reads are refused. Rebuild
+from authoritative owner histories, promote an epoch that covers the parked
+source position, and resolve any remaining parking evidence through the SDK's
+`SharedProjectionEpochCoordinator.ResolveDeliveryConflictsAsync` operation.
 
 The release owner verifies the recorded events and ledger lineage after restart
 and after projection rebuild, and repeats the cross-tenant refusals from a second

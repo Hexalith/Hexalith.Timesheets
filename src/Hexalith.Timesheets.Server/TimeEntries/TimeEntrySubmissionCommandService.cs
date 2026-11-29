@@ -5,6 +5,7 @@ using Hexalith.Timesheets.Contracts.References;
 using Hexalith.Timesheets.Contracts.ValueObjects;
 using Hexalith.Timesheets.Server.ActivityTypes;
 using Hexalith.Timesheets.Server.Authorization;
+using Hexalith.Timesheets.Server.MagicLinks;
 
 namespace Hexalith.Timesheets.Server.TimeEntries;
 
@@ -76,6 +77,14 @@ public sealed class TimeEntrySubmissionCommandService
         }
 
         if (!TryResolveActivityTypeScope(state, activityTypeCatalog, timeEntryId, out ActivityTypeScope scope, out TimesheetsDomainResult? rejection))
+        {
+            return new(timeEntryId, authorization, rejection, false);
+        }
+
+        if (context.IsProjectWorkflow && state?.Target is { TargetKind: TimeEntryTargetKind.Project } target
+            && state.ActivityTypeId is { } activity
+            && !MagicLinkConfirmationCapabilityCommandService.IsAllowedByProjectPolicy(
+                context.Tenant, target, activity, activityTypeCatalog, out rejection))
         {
             return new(timeEntryId, authorization, rejection, false);
         }

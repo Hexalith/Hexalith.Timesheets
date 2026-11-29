@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 using Hexalith.EventStore.Client.Gateway;
 using Hexalith.EventStore.Contracts.Queries;
@@ -13,12 +14,17 @@ using Microsoft.Extensions.Options;
 namespace Hexalith.Timesheets.Runtime.ProjectWorkflow;
 
 /// <summary>Queries sibling owners with the authority credential enrolled for this host.</summary>
-internal sealed class ProjectWorkflowSiblingQueries(IHttpClientFactory clients)
+internal sealed class ProjectWorkflowSiblingQueries(IHttpClientFactory clients, ILogger<ProjectWorkflowSiblingQueries> logger)
 {
     /// <summary>The separate authority-authenticated EventStore query client.</summary>
     internal const string ClientName = "TimesheetsProjectWorkflowAuthority";
 
     private static readonly JsonSerializerOptions s_projectJson = new(JsonSerializerDefaults.Web) { AllowDuplicateProperties = false };
+    private static readonly JsonSerializerOptions s_partyJson = new(JsonSerializerDefaults.Web)
+    {
+        AllowDuplicateProperties = false,
+        Converters = { new JsonStringEnumConverter() }
+    };
 
     /// <summary>Reads exactly one current membership in the workflow tenant for the selected actor.</summary>
     internal async Task<UserTenantMembership?> ReadTenantMembershipAsync(string tenant, string actor, CancellationToken cancellationToken)
@@ -33,7 +39,7 @@ internal sealed class ProjectWorkflowSiblingQueries(IHttpClientFactory clients)
             Paging = new QueryPagingOptions(PageSize: pageSize)
         };
         EventStoreQueryResult<PaginatedResult<UserTenantMembership>>? result =
-            await ReadAsync<PaginatedResult<UserTenantMembership>>(request, cancellationToken).ConfigureAwait(false);
+            await ReadAsync<PaginatedResult<UserTenantMembership>>(request, "tenant-query", cancellationToken).ConfigureAwait(false);
         if (result is not
             {
                 Metadata:
@@ -54,11 +60,24 @@ internal sealed class ProjectWorkflowSiblingQueries(IHttpClientFactory clients)
     /// <summary>Reads a Party from the exactly scoped tenant envelope.</summary>
     internal async Task<PartyDetail?> ReadPartyAsync(string tenant, string party, CancellationToken cancellationToken)
     {
-        EventStoreQueryResult<PartyDetail>? result = await ReadAsync<PartyDetail>(new(tenant, "party", party,
+        EventStoreQueryResult<JsonElement>? result = await ReadAsync<JsonElement>(new(tenant, "party", party,
             "PartyDetail", "party-detail",
             JsonSerializer.SerializeToElement(new GetParty { PartyId = party }, JsonSerializerOptions.Web)),
-            cancellationToken).ConfigureAwait(false);
-        return result?.Payload;
+            "party-query", cancellationToken).ConfigureAwait(false);
+        if (result?.Payload is not { ValueKind: JsonValueKind.Object } payload
+            || !HasBoolean(payload, "isRestricted") || !HasBoolean(payload, "isErased"))
+        {
+            return null;
+        }
+
+        try
+        {
+            return payload.Deserialize<PartyDetail>(s_partyJson);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Reads safe Project lifecycle and authorization evidence from Projects.</summary>
@@ -66,7 +85,7 @@ internal sealed class ProjectWorkflowSiblingQueries(IHttpClientFactory clients)
     {
         EventStoreQueryResult<JsonElement>? result = await ReadAsync<JsonElement>(new(tenant, "projects", project,
             GetProjectQuery.QueryType, Payload: JsonSerializer.SerializeToElement(new GetProjectQuery(), JsonSerializerOptions.Web)),
-            cancellationToken).ConfigureAwait(false);
+            "project-query", cancellationToken).ConfigureAwait(false);
         if (result?.Payload is not { ValueKind: JsonValueKind.Object } payload
             || !HasString(payload, "projectId") || !HasString(payload, "lifecycleState")
             || !payload.TryGetProperty("snapshot", out JsonElement snapshot) || snapshot.ValueKind != JsonValueKind.Object
@@ -91,7 +110,11 @@ internal sealed class ProjectWorkflowSiblingQueries(IHttpClientFactory clients)
     private static bool HasString(JsonElement value, string property)
         => value.TryGetProperty(property, out JsonElement member) && member.ValueKind == JsonValueKind.String;
 
-    private async Task<EventStoreQueryResult<T>?> ReadAsync<T>(SubmitQueryRequest request, CancellationToken cancellationToken)
+    private static bool HasBoolean(JsonElement value, string property)
+        => value.TryGetProperty(property, out JsonElement member) && member.ValueKind is JsonValueKind.True or JsonValueKind.False;
+
+    private async Task<EventStoreQueryResult<T>?> ReadAsync<T>(
+        SubmitQueryRequest request, string gate, CancellationToken cancellationToken)
     {
         try
         {
@@ -99,13 +122,19 @@ internal sealed class ProjectWorkflowSiblingQueries(IHttpClientFactory clients)
             var gateway = new EventStoreGatewayClient(http, Options.Create(new EventStoreGatewayClientOptions()));
             EventStoreQueryResult<T> result = await gateway.SubmitQueryAsync<T>(request,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
-            return result.IsNotModified || result.Metadata is { IsStale: true } or { IsDegraded: true }
+            if (result.IsNotModified || result.Metadata is { IsStale: true } or { IsDegraded: true }
                 || result.Metadata?.Lifecycle is ProjectionLifecycleState.Rebuilding or ProjectionLifecycleState.Unavailable
-                    or ProjectionLifecycleState.LocalOnly or ProjectionLifecycleState.Degraded or ProjectionLifecycleState.Stale
-                ? null : result;
+                    or ProjectionLifecycleState.LocalOnly or ProjectionLifecycleState.Degraded or ProjectionLifecycleState.Stale)
+            {
+                ProjectWorkflowAuthorityLog.Refused(logger, gate);
+                return null;
+            }
+
+            return result;
         }
         catch (Exception) when (!cancellationToken.IsCancellationRequested)
         {
+            ProjectWorkflowAuthorityLog.Refused(logger, gate);
             return null;
         }
     }

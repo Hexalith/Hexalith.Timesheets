@@ -6,6 +6,7 @@ using Hexalith.Timesheets.Server.Authorization;
 using Hexalith.Timesheets.Server.References;
 
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace Hexalith.Timesheets.Runtime.ProjectWorkflow;
 
@@ -15,16 +16,21 @@ internal static class ProjectWorkflowServiceCollectionExtensions
     /// <summary>Binds the seven Project workflow authorities when the owning host enables them.</summary>
     internal static IServiceCollection AddTimesheetsProjectWorkflow(this IServiceCollection services, IConfiguration configuration)
     {
-        ProjectWorkflowOptions? options = configuration.GetSection(ProjectWorkflowOptions.SectionName).Get<ProjectWorkflowOptions>();
-        if (options?.Enabled != true)
+        IConfigurationSection section = configuration.GetSection(ProjectWorkflowOptions.SectionName);
+        if (!section.GetValue<bool>(nameof(ProjectWorkflowOptions.Enabled)))
         {
             return services;
         }
 
-        services.AddSingleton(options);
-        services.AddHttpClient(ProjectWorkflowSiblingQueries.ClientName, client =>
+        services.AddOptions<ProjectWorkflowOptions>()
+            .Bind(section)
+            .Validate(options => options.IsConfigured,
+                "Timesheets:ProjectWorkflow requires a tenant, Project, HTTPS authority gateway origin and at least one approver.")
+            .ValidateOnStart();
+        services.AddSingleton(provider => provider.GetRequiredService<IOptions<ProjectWorkflowOptions>>().Value);
+        services.AddHttpClient(ProjectWorkflowSiblingQueries.ClientName, (provider, client) =>
             {
-                client.BaseAddress = options.AuthorityGatewayOrigin;
+                client.BaseAddress = provider.GetRequiredService<ProjectWorkflowOptions>().AuthorityGatewayOrigin;
                 client.Timeout = TimeSpan.FromSeconds(5);
             })
             .ConfigurePrimaryHttpMessageHandler(static () => new HttpClientHandler { AllowAutoRedirect = false })

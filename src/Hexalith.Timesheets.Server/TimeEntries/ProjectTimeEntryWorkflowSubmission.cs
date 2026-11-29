@@ -9,21 +9,26 @@ using Hexalith.Timesheets.Server.ApprovedTimeLedger;
 using Hexalith.Timesheets.Server.MagicLinks;
 using Hexalith.Timesheets.Server.TimeEntries.Commands;
 
+using Microsoft.Extensions.Logging;
+
 namespace Hexalith.Timesheets.Server.TimeEntries;
 
 /// <summary>Submits one authenticated Project lifecycle intent and verifies EventStore completion.</summary>
 public sealed class ProjectTimeEntryWorkflowSubmission(
     ITimesheetsAccessGuard accessGuard, IApprovedTimeLedgerProjectionReader ledgerReader,
-    MagicLinkDurableSubmissionService durableSubmission)
+    MagicLinkDurableSubmissionService durableSubmission, ILogger<ProjectTimeEntryWorkflowSubmission>? logger = null)
 {
     /// <summary>Submits a single-owner workflow command keyed by the authenticated caller and exact intent.</summary>
     public async Task<ProjectTimeEntrySubmissionOutcome> SubmitAsync(
         TimesheetsRequestContext context, TimeEntryId owner, object command, string requestKey, CancellationToken cancellationToken)
     {
         if (!context.IsProjectWorkflow || context.Tenant is null || context.Actor is null || owner is null
+            || owner.Value.Length > 256 || !char.IsAsciiLetterOrDigit(owner.Value[0])
+            || !char.IsAsciiLetterOrDigit(owner.Value[^1]) || owner.Value.Any(character => !char.IsAsciiLetterOrDigit(character)
+                && character is not ('.' or '_' or '-'))
             || string.IsNullOrWhiteSpace(requestKey) || requestKey.Length > 128)
         {
-            return ProjectTimeEntrySubmissionOutcome.Refused;
+            return Refuse("submission-input");
         }
 
         object? intent = command switch
@@ -37,21 +42,25 @@ public sealed class ProjectTimeEntryWorkflowSubmission(
         };
         if (intent is null)
         {
-            return ProjectTimeEntrySubmissionOutcome.Refused;
+            return Refuse("submission-intent");
         }
 
         try
         {
             var admission = new TimesheetsAuthorizationRequest(context, TimesheetsOperation.Command);
-            if (!(await accessGuard.AuthorizeAsync(admission, cancellationToken).ConfigureAwait(false)).IsAuthorized
-                || !await ledgerReader.IsDeliveryAvailableAsync(context, cancellationToken).ConfigureAwait(false))
+            if (!(await accessGuard.AuthorizeAsync(admission, cancellationToken).ConfigureAwait(false)).IsAuthorized)
             {
-                return ProjectTimeEntrySubmissionOutcome.Refused;
+                return Refuse("submission-authorization");
+            }
+
+            if (!await ledgerReader.IsDeliveryAvailableAsync(context, cancellationToken).ConfigureAwait(false))
+            {
+                return Refuse("ledger-delivery");
             }
         }
         catch (Exception) when (!cancellationToken.IsCancellationRequested)
         {
-            return ProjectTimeEntrySubmissionOutcome.Refused;
+            return Refuse("submission-admission");
         }
 
         Type commandType = intent.GetType();
@@ -65,22 +74,53 @@ public sealed class ProjectTimeEntryWorkflowSubmission(
             if (MagicLinkDurableSubmissionService.HasCommittedStatus(
                 status, messageId, tenant, owner.Value, 1, allowMissingSequence: true))
             {
+                ProjectWorkflowLog.Accepted(logger, "committed");
                 return ProjectTimeEntrySubmissionOutcome.Committed;
             }
 
+            bool exactStatus = status is not null && status.MessageId == messageId && status.TenantId == tenant
+                && status.Domain == TimesheetsDomain.Name && status.AggregateId == owner.Value;
             if (MagicLinkDurableSubmissionService.HasCommittedStatus(
                 status, messageId, tenant, owner.Value, 0, allowMissingSequence: true)
-                || status is { IsRejected: true } && status.MessageId == messageId && status.TenantId == tenant
-                    && status.Domain == TimesheetsDomain.Name && status.AggregateId == owner.Value)
+                || exactStatus && status is { IsRejected: true })
             {
-                return ProjectTimeEntrySubmissionOutcome.Refused;
+                return Refuse("owner-no-change");
             }
 
+            if (exactStatus && status is
+                {
+                    Status: nameof(CommandStatus.PublishFailed), StatusCode: (int)CommandStatus.PublishFailed,
+                    EventCount: 1, RejectionEventType: null, CommittedEventSequence: null or > 0
+                })
+            {
+                // EventStore enters PublishFailed only after persisting this command's events.
+                ProjectWorkflowLog.Withheld(logger, "committed-publication-failed");
+                return ProjectTimeEntrySubmissionOutcome.Committed;
+            }
+
+            if (exactStatus && (status is
+                { Status: nameof(CommandStatus.PublishFailed), StatusCode: (int)CommandStatus.PublishFailed }
+                or { Status: nameof(CommandStatus.TimedOut), StatusCode: (int)CommandStatus.TimedOut }
+                || status is { Status: nameof(CommandStatus.Rejected), StatusCode: (int)CommandStatus.Rejected, Retryable: not true }
+                    && !string.IsNullOrWhiteSpace(status.FailureReason)))
+            {
+                ProjectWorkflowLog.Withheld(logger, "terminal-outcome-unknown");
+                return ProjectTimeEntrySubmissionOutcome.TerminalOutcomeUnknown;
+            }
+
+            ProjectWorkflowLog.Withheld(logger, "indeterminate-commit");
             return ProjectTimeEntrySubmissionOutcome.Indeterminate;
         }
         catch (Exception) when (!cancellationToken.IsCancellationRequested)
         {
+            ProjectWorkflowLog.Withheld(logger, "indeterminate-commit");
             return ProjectTimeEntrySubmissionOutcome.Indeterminate;
         }
+    }
+
+    private ProjectTimeEntrySubmissionOutcome Refuse(string gate)
+    {
+        ProjectWorkflowLog.Withheld(logger, gate);
+        return ProjectTimeEntrySubmissionOutcome.Refused;
     }
 }

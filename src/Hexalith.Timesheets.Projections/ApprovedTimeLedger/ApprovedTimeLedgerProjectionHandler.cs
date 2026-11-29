@@ -23,6 +23,8 @@ public sealed class ApprovedTimeLedgerProjectionHandler(
     TimesheetsEvidencePolicyOptions? evidencePolicyOptions = null) :
     IAsyncDomainSharedProjectionEpochHandler, IDeclaresProjectionReadModelSlots
 {
+    private const int SdkMutationLimitBytes = 256 * 1024;
+    private const int SdkMutationOverheadBytes = 1024;
     private static readonly JsonSerializerOptions s_json = new(JsonSerializerDefaults.Web);
     private readonly TimeEntryEvidenceProjectionHandler _evidence = new(store, evidencePolicyOptions);
 
@@ -70,7 +72,7 @@ public sealed class ApprovedTimeLedgerProjectionHandler(
             request = JsonSerializer.Deserialize<ProjectionRequest>(delivery.CanonicalPayload, s_json)
                 ?? throw new InvalidOperationException("Ledger delivery is missing.");
             Validate(request.Domain, request.TenantId);
-            if (request.Events is not [var single] || request.AggregateId != delivery.SourceStream
+            if (request.Events is not [var single] || single is null || request.AggregateId != delivery.SourceStream
                 || single.SequenceNumber != delivery.OwnerSequenceNumber || single.GlobalPosition != delivery.EnvelopePosition)
             {
                 throw new InvalidOperationException("Ledger delivery conflicts with its source.");
@@ -171,7 +173,19 @@ public sealed class ApprovedTimeLedgerProjectionHandler(
         => new(tenantId, 0, new(StringComparer.Ordinal));
 
     private static ReadModelBatchOperation Write(ApprovedTimeLedgerSnapshot snapshot)
-        => ReadModelBatchOperation.Write(ApprovedTimeLedgerEpoch.SlotName, snapshot, ReadModelBatchConcurrency.LastWrite);
+    {
+        ReadModelBatchOperation operation = ReadModelBatchOperation.Write(
+            ApprovedTimeLedgerEpoch.SlotName, snapshot, ReadModelBatchConcurrency.LastWrite);
+        // Match the pinned SDK's PartitionMutations size calculation before its prepared journal write.
+        long size = (long)operation.CanonicalValue.Length + Encoding.UTF8.GetByteCount(operation.Key)
+            + Encoding.UTF8.GetByteCount(operation.ValueTypeName) + SdkMutationOverheadBytes;
+        if (size > SdkMutationLimitBytes)
+        {
+            throw new InvalidOperationException("The ledger snapshot exceeds the EventStore batch mutation limit.");
+        }
+
+        return operation;
+    }
 
     private static DomainSharedProjectionRebuildCandidate ToCandidate(ApprovedTimeLedgerSnapshot snapshot)
         => new(JsonSerializer.SerializeToUtf8Bytes(snapshot, s_json));
@@ -211,7 +225,8 @@ public sealed class ApprovedTimeLedgerProjectionHandler(
     }
 
     private static bool IsInvalidEvidence(Exception exception)
-        => exception is InvalidOperationException or ArgumentException or JsonException or ProjectionFoldException;
+        => exception is InvalidOperationException or ArgumentException or JsonException or ProjectionFoldException
+            or ProjectionSuffixReplayRequiredException;
 
     private static SharedProjectionFoldFailureException Park(SharedProjectionDelivery delivery)
     {

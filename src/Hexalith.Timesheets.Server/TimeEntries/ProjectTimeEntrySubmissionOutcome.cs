@@ -10,5 +10,8 @@ public enum ProjectTimeEntrySubmissionOutcome
     Committed,
 
     /// <summary>The host could not verify the command outcome within its observation deadline.</summary>
-    Indeterminate
+    Indeterminate,
+
+    /// <summary>EventStore reached a terminal state without proof of the command's outcome.</summary>
+    TerminalOutcomeUnknown
 }

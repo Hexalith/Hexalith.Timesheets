@@ -26,7 +26,9 @@ public sealed class ApprovedTimeLedgerQueryHandler(
     /// <inheritdoc />
     public async Task<QueryResult> ExecuteAsync(QueryEnvelope query, CancellationToken cancellationToken)
     {
-        if (query.Domain != Domain || query.QueryType != QueryType || query.EntityId is not null
+        if (query.Domain != Domain || query.QueryType != QueryType
+            || query.EntityId is { } entity && entity != query.AggregateId
+            || query.Paging is { Offset: not (null or 0) }
             || VerifiedQueryCaller.Get(httpContextAccessor?.HttpContext) is not { } caller
             || !ReferenceEquals(caller.Query, query) || query.OriginalActorId != query.UserId)
         {

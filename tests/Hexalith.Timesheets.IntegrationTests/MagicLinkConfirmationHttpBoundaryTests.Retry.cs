@@ -9,6 +9,7 @@ using Hexalith.EventStore.DomainService;
 using Hexalith.EventStore.ServiceDefaults.Routing;
 using Hexalith.Timesheets.Contracts.Commands.ExternalContributions;
 using Hexalith.Timesheets.Contracts.Commands.MagicLinks;
+using Hexalith.Timesheets.Contracts.Commands.TimeEntries;
 using Hexalith.Timesheets.Contracts.Models;
 using Hexalith.Timesheets.Contracts.Models.MagicLinks;
 using Hexalith.Timesheets.Contracts.Events.MagicLinks;
@@ -115,6 +116,28 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         {
             Command = confirmation.Command with { Source = new ExternalContributionSource("supplier-api", "changed-confirmation") }
         }, confirmation.Command.TimeEntryId.Value);
+
+        var entry = new TimeEntryId("catalog-project-entry");
+        var otherActor = new PartyReference("different-actor");
+        var otherTenant = new TenantReference("different-tenant");
+        var target = TimeEntryTargetReference.ForProject(new("catalog-project"));
+        var capture = new RecordTimeEntry(entry, target, Contributor(), new("catalog-activity"), new DateOnly(2026, 11, 28),
+            60, BillableState.Billable, ContributorCategory.Employee, null);
+        var projectRecord = new CommitProjectTimeEntryRecord(capture, Tenant(), Contributor());
+        var projectSubmit = new CommitProjectTimeEntrySubmit(new(new("catalog-submit"), [entry], TimeEntrySubmissionScope.SelectedEntries),
+            Tenant(), Contributor());
+        var projectApprove = new CommitProjectTimeEntryApprove(new(entry, new("catalog-decision")), Tenant(), Operator());
+        var projectCorrect = new CommitProjectTimeEntryCorrect(new(entry, new("catalog-correction"), target, Contributor(),
+            capture.ActivityTypeId, capture.ServiceDate, 75, capture.BillableState, capture.ContributorCategory, null, new("Duration correction")),
+            Tenant(), Operator());
+        AssertChanged(projectRecord, projectRecord with { Actor = otherActor }, entry.Value);
+        AssertChanged(projectRecord, projectRecord with { Tenant = otherTenant }, entry.Value);
+        AssertChanged(projectSubmit, projectSubmit with { Actor = otherActor }, entry.Value);
+        AssertChanged(projectSubmit, projectSubmit with { Tenant = otherTenant }, entry.Value);
+        AssertChanged(projectApprove, projectApprove with { Actor = otherActor }, entry.Value);
+        AssertChanged(projectApprove, projectApprove with { Tenant = otherTenant }, entry.Value);
+        AssertChanged(projectCorrect, projectCorrect with { Actor = otherActor }, entry.Value);
+        AssertChanged(projectCorrect, projectCorrect with { Tenant = otherTenant }, entry.Value);
 
         IDeclaredIdempotencyIntentAdapter confirmationAdapter = adapters.Single(candidate =>
             candidate.CommandType == typeof(CommitTimeEntryConfirmation).FullName);

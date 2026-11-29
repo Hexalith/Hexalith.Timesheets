@@ -10,7 +10,8 @@ using Hexalith.Timesheets.Server.References;
 namespace Hexalith.Timesheets.Runtime.ProjectWorkflow;
 
 /// <summary>Admits only the enrolled tenant, a current member and active Parties and Project.</summary>
-internal sealed class GatewayProjectWorkflowReferences(ProjectWorkflowOptions options, ProjectWorkflowSiblingQueries queries) :
+internal sealed class GatewayProjectWorkflowReferences(
+    ProjectWorkflowOptions options, ProjectWorkflowSiblingQueries queries, ILogger<GatewayProjectWorkflowReferences> logger) :
     ITimesheetsTenantAccessValidator, IContributorPartyValidator, IProjectReferenceValidator
 {
     private const string Refusal = "The workflow scope is unavailable.";
@@ -21,6 +22,10 @@ internal sealed class GatewayProjectWorkflowReferences(ProjectWorkflowOptions op
     {
         if (!InScope(context))
         {
+            if (context.IsProjectWorkflow)
+            {
+                ProjectWorkflowAuthorityLog.Refused(logger, "tenant");
+            }
             return TimesheetsTenantAccessResult.Denied(TimesheetsTenantAccessState.NonMember, Refusal);
         }
 
@@ -32,6 +37,7 @@ internal sealed class GatewayProjectWorkflowReferences(ProjectWorkflowOptions op
                 Role: TenantRole.TenantOwner or TenantRole.TenantContributor or TenantRole.TenantReader }
             || operation == TimesheetsOperation.Command && membership.Role == TenantRole.TenantReader)
         {
+            ProjectWorkflowAuthorityLog.Refused(logger, "tenant");
             return TimesheetsTenantAccessResult.Denied(TimesheetsTenantAccessState.NonMember, Refusal);
         }
 
@@ -51,10 +57,14 @@ internal sealed class GatewayProjectWorkflowReferences(ProjectWorkflowOptions op
 
         PartyDetail? found = await queries.ReadPartyAsync(context.Tenant!.TenantId, contributor.PartyId,
             cancellationToken).ConfigureAwait(false);
-        return found is { IsActive: true, IsRestricted: false, IsErased: false, Freshness.Status: ProjectionFreshnessStatus.Current }
-            && found.Id == contributor.PartyId
-            ? ReferenceValidationResult.Valid()
-            : ReferenceValidationResult.Denied(ReferenceValidationState.Unavailable, Refusal);
+        if (found is { IsActive: true, IsRestricted: false, IsErased: false, Freshness.Status: ProjectionFreshnessStatus.Current }
+            && found.Id == contributor.PartyId)
+        {
+            return ReferenceValidationResult.Valid();
+        }
+
+        ProjectWorkflowAuthorityLog.Refused(logger, "party");
+        return ReferenceValidationResult.Denied(ReferenceValidationState.Unavailable, Refusal);
     }
 
     /// <inheritdoc />
@@ -63,16 +73,24 @@ internal sealed class GatewayProjectWorkflowReferences(ProjectWorkflowOptions op
     {
         if (!InScope(context) || project.ProjectId != options.ProjectId)
         {
+            if (context.IsProjectWorkflow)
+            {
+                ProjectWorkflowAuthorityLog.Refused(logger, "project");
+            }
             return ReferenceValidationResult.Denied(ReferenceValidationState.TenantMismatch, Refusal);
         }
 
         GetProjectResponse? found = await queries.ReadProjectAsync(context.Tenant!.TenantId, project.ProjectId,
             cancellationToken).ConfigureAwait(false);
-        return found is { LifecycleState: ProjectLifecycle.Active, Snapshot: { ProjectVersion: > 0,
+        if (found is { LifecycleState: ProjectLifecycle.Active, Snapshot: { ProjectVersion: > 0,
             ResponseState: AdmissionResponseState.Complete or AdmissionResponseState.Partial } }
-            && found.ProjectId == project.ProjectId
-            ? ReferenceValidationResult.Valid()
-            : ReferenceValidationResult.Denied(ReferenceValidationState.Unavailable, Refusal);
+            && found.ProjectId == project.ProjectId)
+        {
+            return ReferenceValidationResult.Valid();
+        }
+
+        ProjectWorkflowAuthorityLog.Refused(logger, "project");
+        return ReferenceValidationResult.Denied(ReferenceValidationState.Unavailable, Refusal);
     }
 
     private bool InScope(TimesheetsRequestContext context) => context.IsProjectWorkflow && options.IsConfigured

@@ -1,5 +1,6 @@
 using Hexalith.EventStore.Client.Gateway;
 using Hexalith.EventStore.ServiceDefaults.Authentication;
+using Hexalith.Timesheets.Runtime.ProjectWorkflow;
 using Hexalith.Timesheets.Server.Runtime;
 
 namespace Hexalith.Timesheets.Runtime;
@@ -23,8 +24,12 @@ public sealed class EventStoreGatewayWorkloadAssertionSource(
             [EventStoreWorkloadAuthenticationDefaults.TenantBindingClaimType] = tenant,
             [EventStoreWorkloadAuthenticationDefaults.DomainBindingClaimType] = TimesheetsEventStoreIntegration.DomainName
         };
-        var user = httpContextAccessor.HttpContext?.User;
-        string? actor = HttpContextTimesheetsTrustedContextAccessor.ResolveActorId(user);
+        HttpContext? context = httpContextAccessor.HttpContext;
+        var user = context?.User;
+        ProjectWorkflowActorBinding? workflow = context?.Features.Get<ProjectWorkflowActorBinding>();
+        string? actor = workflow is not null && workflow.Tenant.TenantId == tenant
+            ? workflow.Actor.PartyId
+            : HttpContextTimesheetsTrustedContextAccessor.ResolveActorId(user);
         if (user?.Identity?.IsAuthenticated == true && actor is not null)
         {
             bindings[EventStoreWorkloadAuthenticationDefaults.ActorBindingClaimType] = actor;

@@ -33,6 +33,28 @@ namespace Hexalith.Timesheets.IntegrationTests;
 
 public sealed partial class MagicLinkConfirmationHttpBoundaryTests
 {
+    /// <summary>Keeps the raw subject fallback local to a verified Project workflow request.</summary>
+    [Fact]
+    public async Task RawSubjectDoesNotBecomeGenericPartyOrActorBinding()
+    {
+        var accessor = new HttpContextAccessor
+        {
+            HttpContext = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "contributor")], "test"))
+            }
+        };
+        new HttpContextTimesheetsTrustedContextAccessor(accessor).CurrentActor.ShouldBeNull();
+        IWorkloadAssertionIssuer issuer = Substitute.For<IWorkloadAssertionIssuer>();
+        issuer.CanBindResources.Returns(true);
+        var source = new EventStoreGatewayWorkloadAssertionSource(issuer, accessor);
+        _ = await source.IssueAsync(EventStoreWorkloadOperations.GatewayCommandSubmit, "tenant-host", TestContext.Current.CancellationToken);
+        await issuer.Received(1).IssueAsync(Arg.Is<WorkloadAssertionRequest>(request =>
+            request.Bindings != null
+            && !request.Bindings.ContainsKey(EventStoreWorkloadAuthenticationDefaults.ActorBindingClaimType)),
+            Arg.Any<CancellationToken>());
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

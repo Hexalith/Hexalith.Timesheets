@@ -2,8 +2,10 @@ using System.Security.Claims;
 
 using Hexalith.Timesheets.Contracts.Commands.TimeEntries;
 using Hexalith.Timesheets.Contracts.Queries.Reporting;
+using Hexalith.Timesheets.Contracts.References;
 using Hexalith.Timesheets.Contracts.ValueObjects;
 using Hexalith.Timesheets.Runtime;
+using Hexalith.Timesheets.Runtime.ProjectWorkflow;
 using Hexalith.Timesheets.Server.ApprovedTimeLedger;
 using Hexalith.Timesheets.Server.Authorization;
 using Hexalith.Timesheets.Server.Runtime;
@@ -40,13 +42,14 @@ internal static class ProjectWorkflowEndpoints
     {
         http.Response.Headers.CacheControl = "no-store";
         TimesheetsRequestContext? context = CreateContext(http, trusted);
-        if (context is null || string.IsNullOrWhiteSpace(id)
+        if (context is not { Tenant: { } tenant, Actor: { } actor } || string.IsNullOrWhiteSpace(id)
             || !http.Request.Headers.TryGetValue("Idempotency-Key", out var keys) || keys.Count != 1
             || string.IsNullOrWhiteSpace(keys[0]))
         {
             return Results.NotFound();
         }
 
+        http.Features.Set(new ProjectWorkflowActorBinding(tenant, actor));
         ProjectTimeEntrySubmissionOutcome outcome = await workflow.SubmitAsync(
             context, new TimeEntryId(id), body, keys[0]!, cancellationToken).ConfigureAwait(false);
         if (outcome == ProjectTimeEntrySubmissionOutcome.Indeterminate)
@@ -55,7 +58,12 @@ internal static class ProjectWorkflowEndpoints
             return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
 
-        return outcome == ProjectTimeEntrySubmissionOutcome.Committed ? Results.NoContent() : Results.NotFound();
+        return outcome switch
+        {
+            ProjectTimeEntrySubmissionOutcome.Committed => Results.NoContent(),
+            ProjectTimeEntrySubmissionOutcome.TerminalOutcomeUnknown => Results.StatusCode(StatusCodes.Status504GatewayTimeout),
+            _ => Results.NotFound()
+        };
     }
 
     private static async Task<IResult> QueryAsync(QueryApprovedTimeLedger query, HttpContext http,
@@ -74,13 +82,18 @@ internal static class ProjectWorkflowEndpoints
 
     private static TimesheetsRequestContext? CreateContext(HttpContext http, ITimesheetsTrustedContextAccessor trusted)
     {
-        if (http.User.Identity?.IsAuthenticated != true || trusted.CurrentTenant is not { } tenant
-            || trusted.CurrentActor is not { } actor)
+        if (http.User.Identity?.IsAuthenticated != true || trusted.CurrentTenant is not { } tenant)
         {
             return null;
         }
 
         string? subject = http.User.FindFirst("sub")?.Value ?? http.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrWhiteSpace(subject) || subject.StartsWith("workload:", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        PartyReference actor = trusted.CurrentActor ?? new(subject);
         return subject == actor.PartyId
             ? TimesheetsRequestContext.ForProjectWorkflow(tenant, actor, trusted.CurrentCorrelationId ?? http.TraceIdentifier)
             : null;

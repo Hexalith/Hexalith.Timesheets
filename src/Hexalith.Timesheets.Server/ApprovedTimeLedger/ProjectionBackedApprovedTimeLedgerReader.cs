@@ -11,12 +11,16 @@ using Hexalith.Timesheets.ReadModels.ApprovedTimeLedger;
 using Hexalith.Timesheets.ReadModels.TimeEntries;
 using Hexalith.Timesheets.Server.Authorization;
 using Hexalith.Timesheets.Server.Policies;
+using Hexalith.Timesheets.Server.TimeEntries;
+
+using Microsoft.Extensions.Logging;
 
 namespace Hexalith.Timesheets.Server.ApprovedTimeLedger;
 
 /// <summary>Reads one generation-selected, tenant-bound ledger snapshot through the SDK.</summary>
 public sealed class ProjectionBackedApprovedTimeLedgerReader(
-    SharedProjectionEpochCoordinator coordinator, IQueryCursorCodec cursorCodec, TimesheetsEvidencePolicyOptions evidencePolicy)
+    SharedProjectionEpochCoordinator coordinator, IQueryCursorCodec cursorCodec, TimesheetsEvidencePolicyOptions evidencePolicy,
+    ILogger<ProjectionBackedApprovedTimeLedgerReader>? logger = null)
     : IApprovedTimeLedgerProjectionReader
 {
     /// <inheritdoc />
@@ -24,21 +28,23 @@ public sealed class ProjectionBackedApprovedTimeLedgerReader(
     {
         if (!context.IsProjectWorkflow || context.Tenant is not { } tenant)
         {
-            return false;
+            return DeliveryUnavailable();
         }
 
         try
         {
             SharedProjectionReadResult<ApprovedTimeLedgerSnapshot> selected = await ReadSelectedAsync(
                 tenant.TenantId, cancellationToken).ConfigureAwait(false);
-            return IsHealthy(selected) && (selected.Value is { } snapshot
+            // A registered writer establishes an epoch before the first owner event. Ordinary
+            // pending delivery leaves that epoch writable, while rebuild catch-up fences it.
+            bool available = selected is { IsAvailable: true, IsDegraded: false } && (selected.Value is { } snapshot
                 ? !string.IsNullOrWhiteSpace(selected.SelectedETag) && IsTenantSnapshot(snapshot, tenant.TenantId)
-                // A registered writer establishes an epoch before the first owner event.
                 : selected.SelectedETag is null);
+            return available ? true : DeliveryUnavailable();
         }
         catch (Exception) when (!cancellationToken.IsCancellationRequested)
         {
-            return false;
+            return DeliveryUnavailable();
         }
     }
 
@@ -48,7 +54,7 @@ public sealed class ProjectionBackedApprovedTimeLedgerReader(
     {
         if (!context.IsProjectWorkflow || context.Tenant is null || context.Actor is null || query.Work is not null)
         {
-            return null;
+            return Withhold("ledger-scope");
         }
 
         try
@@ -59,7 +65,7 @@ public sealed class ProjectionBackedApprovedTimeLedgerReader(
             if (!IsHealthy(selected) || selected.Value is not { } snapshot
                 || string.IsNullOrWhiteSpace(selected.SelectedETag) || !IsTenantSnapshot(snapshot, tenant))
             {
-                return null;
+                return Withhold("ledger-snapshot");
             }
 
             string version = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
@@ -69,7 +75,7 @@ public sealed class ProjectionBackedApprovedTimeLedgerReader(
             if (!cursorCodec.TryDecode(query.Cursor, nameof(QueryApprovedTimeLedger), scope, out string? position, out _)
                 || position is not null && !int.TryParse(position, NumberStyles.None, CultureInfo.InvariantCulture, out _))
             {
-                return null;
+                return Withhold("ledger-cursor");
             }
 
             int offset = position is null ? 0 : int.Parse(position, CultureInfo.InvariantCulture);
@@ -80,7 +86,7 @@ public sealed class ProjectionBackedApprovedTimeLedgerReader(
                 TimeEntryEvidenceReadModel evidence = TimeEntryEvidenceCompactStorage.Unpack(owner.Value);
                 if (evidence.TimeEntryId.Value != owner.Key)
                 {
-                    return null;
+                    return Withhold("ledger-owner");
                 }
 
                 if (evidence.ApprovalState != TimeEntryApprovalState.Approved
@@ -96,7 +102,7 @@ public sealed class ProjectionBackedApprovedTimeLedgerReader(
                     || evidence.Correction is { } correction
                         && (correction.Tenant != context.Tenant || correction.TimeEntryId != evidence.TimeEntryId))
                 {
-                    return null;
+                    return Withhold("ledger-lineage");
                 }
 
                 bool publish = evidencePolicy.AllowsProjectionPublication();
@@ -117,6 +123,7 @@ public sealed class ProjectionBackedApprovedTimeLedgerReader(
             string? next = offset < rows.Count - items.Length
                 ? cursorCodec.Encode(nameof(QueryApprovedTimeLedger), scope, (offset + items.Length).ToString(CultureInfo.InvariantCulture))
                 : null;
+            ProjectWorkflowLog.Accepted(logger, "ledger-page-read");
             return new ApprovedTimeLedgerReadModel(items, next,
                 new(ProjectionFreshnessState.Fresh, snapshot.Position.ToString(CultureInfo.InvariantCulture), null, null),
                 true, string.Empty)
@@ -126,7 +133,7 @@ public sealed class ProjectionBackedApprovedTimeLedgerReader(
         }
         catch (Exception) when (!cancellationToken.IsCancellationRequested)
         {
-            return null;
+            return Withhold("ledger-read");
         }
     }
 
@@ -140,4 +147,16 @@ public sealed class ProjectionBackedApprovedTimeLedgerReader(
 
     private static bool IsTenantSnapshot(ApprovedTimeLedgerSnapshot snapshot, string tenant)
         => snapshot.TenantId == tenant && snapshot.Owners is not null && snapshot.Position >= 0;
+
+    private bool DeliveryUnavailable()
+    {
+        ProjectWorkflowLog.Withheld(logger, "ledger-delivery");
+        return false;
+    }
+
+    private ApprovedTimeLedgerReadModel? Withhold(string gate)
+    {
+        ProjectWorkflowLog.Withheld(logger, gate);
+        return null;
+    }
 }
