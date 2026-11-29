@@ -17,6 +17,11 @@ namespace Hexalith.Timesheets.Server.ApprovedTimeLedger;
 public sealed class ApprovedTimeLedgerQueryHandler(
     ApprovedTimeLedgerQueryService service, IHttpContextAccessor? httpContextAccessor = null) : IDomainQueryHandler
 {
+    private static readonly JsonSerializerOptions _queryJson = new(JsonSerializerDefaults.Web)
+    {
+        AllowDuplicateProperties = false
+    };
+
     /// <inheritdoc />
     public string Domain => TimesheetsDomain.Name;
 
@@ -28,7 +33,7 @@ public sealed class ApprovedTimeLedgerQueryHandler(
     {
         if (query.Domain != Domain || query.QueryType != QueryType
             || query.EntityId is { } entity && entity != query.AggregateId
-            || query.Paging is { Offset: not (null or 0) }
+            || query.Paging is { Offset: not null }
             || VerifiedQueryCaller.Get(httpContextAccessor?.HttpContext) is not { } caller
             || !ReferenceEquals(caller.Query, query) || query.OriginalActorId != query.UserId)
         {
@@ -37,7 +42,8 @@ public sealed class ApprovedTimeLedgerQueryHandler(
 
         try
         {
-            QueryApprovedTimeLedger? request = JsonSerializer.Deserialize<QueryApprovedTimeLedger>(query.Payload, JsonSerializerOptions.Web);
+            using JsonDocument payload = JsonDocument.Parse(query.Payload, new JsonDocumentOptions { AllowDuplicateProperties = false });
+            QueryApprovedTimeLedger? request = payload.RootElement.Deserialize<QueryApprovedTimeLedger>(_queryJson);
             var project = new ProjectReference(query.AggregateId);
             if (request is null || request.Project is not null && request.Project != project)
             {
@@ -47,6 +53,11 @@ public sealed class ApprovedTimeLedgerQueryHandler(
             request = request with { Project = project };
             if (query.Paging is { } paging)
             {
+                if (HasPagingConflict(payload.RootElement, request, paging))
+                {
+                    return QueryResult.Failure(QueryAdapterFailureReason.Forbidden);
+                }
+
                 request = request with { PageSize = paging.PageSize ?? request.PageSize, Cursor = paging.Cursor ?? request.Cursor };
             }
 
@@ -61,4 +72,11 @@ public sealed class ApprovedTimeLedgerQueryHandler(
             return QueryResult.Failure(QueryAdapterFailureReason.Forbidden);
         }
     }
+
+    private static bool HasPagingConflict(JsonElement payload, QueryApprovedTimeLedger request, QueryPagingOptions paging)
+        => (paging.Cursor is { } cursor && request.Cursor is { } payloadCursor
+                && !string.Equals(cursor, payloadCursor, StringComparison.Ordinal))
+            || (paging.PageSize is { } size && size != request.PageSize
+                && payload.EnumerateObject().Any(property =>
+                    string.Equals(property.Name, nameof(QueryApprovedTimeLedger.PageSize), StringComparison.OrdinalIgnoreCase)));
 }

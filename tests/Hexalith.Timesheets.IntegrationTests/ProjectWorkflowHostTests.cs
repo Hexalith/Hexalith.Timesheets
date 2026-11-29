@@ -604,7 +604,11 @@ public sealed class ProjectWorkflowHostTests
         {
             CallerAuthority = new QueryCallerAuthority("authenticated-caller", [], [])
         };
-        QueryEnvelope pagedEnvelope = envelope with { Paging = new(PageSize: 1) };
+        QueryEnvelope pagedEnvelope = envelope with
+        {
+            Payload = JsonSerializer.SerializeToUtf8Bytes(new { query.IncludeSupersededRows }, s_json),
+            Paging = new(PageSize: 1)
+        };
         AssertLedger(ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, envelope with { EntityId = Project })));
         ApprovedTimeLedgerReadModel first = ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, pagedEnvelope));
         first.Items.Count.ShouldBe(1);
@@ -616,6 +620,19 @@ public sealed class ProjectWorkflowHostTests
         second.NextCursor.ShouldBeNull();
         AssertLedger(first with { Items = [.. first.Items, .. second.Items] });
 
+        byte[] payloadContinuation = JsonSerializer.SerializeToUtf8Bytes(query with { PageSize = 1, Cursor = first.NextCursor }, s_json);
+        foreach (QueryEnvelope admitted in new[]
+        {
+            continuation with { Payload = payloadContinuation },
+            envelope with { Payload = payloadContinuation },
+            continuation with { Payload = JsonSerializer.SerializeToUtf8Bytes(query with { PageSize = 1 }, s_json) }
+        })
+        {
+            ApprovedTimeLedgerReadModel payloadPage = ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, admitted));
+            payloadPage.NextCursor.ShouldBeNull();
+            AssertLedger(first with { Items = [.. first.Items, .. payloadPage.Items] });
+        }
+
         foreach (QueryEnvelope denied in new[]
         {
             envelope with { AggregateId = "different-project" },
@@ -623,6 +640,14 @@ public sealed class ProjectWorkflowHostTests
             envelope with { Payload = JsonSerializer.SerializeToUtf8Bytes(query with { Project = new("different-project") }, s_json) },
             envelope with { TenantId = "different-tenant" },
             envelope with { Paging = new(PageSize: 1, Offset: 1) },
+            pagedEnvelope with { Paging = new(PageSize: 1, Offset: 0) },
+            pagedEnvelope with { Payload = envelope.Payload },
+            pagedEnvelope with { Payload = """{"includeSupersededRows":true,"PAGESIZE":2}"""u8.ToArray() },
+            continuation with { Payload = """{"includeSupersededRows":true,"CuRsOr":"different"}"""u8.ToArray() },
+            continuation with { Payload = """{"includeSupersededRows":true,"cursor":""}"""u8.ToArray() },
+            pagedEnvelope with { Payload = """{"includeSupersededRows":true,"pageSize":1,"pageSize":1}"""u8.ToArray() },
+            pagedEnvelope with { Payload = """{"includeSupersededRows":true,"pageSize":1,"PageSize":1}"""u8.ToArray() },
+            pagedEnvelope with { Payload = """{"includeSupersededRows":true,"unknown":{"mode":1,"mode":1}}"""u8.ToArray() },
             continuation with { UserId = "contributor", OriginalActorId = "contributor" }
         })
         {
