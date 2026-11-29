@@ -22,6 +22,7 @@ using Shouldly;
 namespace Hexalith.Timesheets.Projections.Tests;
 
 /// <summary>Qualifies the local bootstrap envelope without claiming deployed latency acceptance.</summary>
+[Collection(nameof(MagicLinkBootstrapLatencyCollection))]
 public sealed class MagicLinkBootstrapLatencyTests(ITestOutputHelper output) : IDomainSharedProjectionPartitionCursor
 {
     private const string Operation = "bootstrap-latency";
