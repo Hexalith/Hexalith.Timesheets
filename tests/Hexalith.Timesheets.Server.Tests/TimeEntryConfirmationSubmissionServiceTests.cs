@@ -278,7 +278,7 @@ public sealed class TimeEntryConfirmationSubmissionServiceTests
             Arg.Is<StreamReadRequest>(r => r.FromSequence == 0), Arg.Any<CancellationToken>());
         await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
         await guard.Received(1).AuthorizeAsync(
-            Arg.Is<TimesheetsAuthorizationRequest>(request => request.Project is not null), Arg.Any<CancellationToken>());
+            Arg.Is<TimesheetsAuthorizationRequest>(request => request.Project != null), Arg.Any<CancellationToken>());
         await guard.Received(2).AuthorizeAsync(Arg.Any<TimesheetsAuthorizationRequest>(), Arg.Any<CancellationToken>());
         CapturingLogger<TimeEntryConfirmationSubmissionService>.Entry log = logger.Entries.ShouldHaveSingleItem();
         log.Message.ShouldContain("outcome=policy-refusal");
