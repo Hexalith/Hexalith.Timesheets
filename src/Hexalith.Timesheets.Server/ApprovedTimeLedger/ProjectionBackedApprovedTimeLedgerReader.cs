@@ -121,7 +121,9 @@ public sealed class ProjectionBackedApprovedTimeLedgerReader(
                     rows.Add(current);
                 }
 
-                if (superseded is not null && query.Includes(superseded))
+                if (superseded is not null
+                    && superseded.Target.TargetKind == TimeEntryTargetKind.Project
+                    && query.Includes(superseded))
                 {
                     rows.Add(superseded);
                 }

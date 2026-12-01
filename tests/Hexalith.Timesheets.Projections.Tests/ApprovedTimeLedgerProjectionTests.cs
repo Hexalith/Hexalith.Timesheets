@@ -138,6 +138,7 @@ public sealed class ApprovedTimeLedgerProjectionTests
     public async Task DeliveredReaderExcludesApprovedWorkTargetRows()
     {
         const string workEntry = "work-entry-1";
+        const string crossTargetEntry = "work-to-project-entry-1";
         var store = new InMemoryReadModelStore();
         var coordinator = new SharedProjectionEpochCoordinator(store, store);
         var handler = new ApprovedTimeLedgerProjectionHandler(store);
@@ -153,6 +154,23 @@ public sealed class ApprovedTimeLedgerProjectionTests
         };
         snapshot.Owners[workEntry] = TimeEntryEvidenceCompactStorage.Pack(workEvidence);
 
+        var crossTargetId = new TimeEntryId(crossTargetEntry);
+        TimeEntryApprovedCorrectionEvidence originalCorrection = projectEvidence.ApprovedCorrection.ShouldNotBeNull();
+        TimeEntryEvidenceReadModel crossTargetEvidence = projectEvidence with
+        {
+            TimeEntryId = crossTargetId,
+            ApprovalDecision = projectEvidence.ApprovalDecision with { TimeEntryId = crossTargetId },
+            ApprovedCorrection = originalCorrection with
+            {
+                TimeEntryId = crossTargetId,
+                PreviousValues = originalCorrection.PreviousValues with
+                {
+                    Target = TimeEntryTargetReference.ForWork(new WorkReference("work-2"))
+                }
+            }
+        };
+        snapshot.Owners[crossTargetEntry] = TimeEntryEvidenceCompactStorage.Pack(crossTargetEvidence);
+
         var reader = new ProjectionBackedApprovedTimeLedgerReader(coordinator,
             new QueryCursorCodec(new EphemeralDataProtectionProvider(), "ledger-test"), TimesheetsEvidencePolicyOptions.FailClosedDefault);
         SharedProjectionScope scope = handler.CreateScope(LedgerTenant);
@@ -161,8 +179,11 @@ public sealed class ApprovedTimeLedgerProjectionTests
 
         ApprovedTimeLedgerReadModel page = (await reader.QueryAsync(
             context, new QueryApprovedTimeLedger { IncludeSupersededRows = true }, Cancellation)).ShouldNotBeNull();
-        page.Items.Count.ShouldBe(2);
-        page.Items.ShouldAllBe(row => row.Target.TargetKind == TimeEntryTargetKind.Project && row.TimeEntryId.Value == LedgerEntry);
+        page.Items.Count.ShouldBe(3);
+        page.Items.ShouldAllBe(row => row.Target.TargetKind == TimeEntryTargetKind.Project);
+        page.Items.Count(row => row.TimeEntryId.Value == LedgerEntry).ShouldBe(2);
+        page.Items.Single(row => row.TimeEntryId.Value == crossTargetEntry).RowState.ShouldBe(ApprovedTimeLedgerRowState.Current);
+        page.Items.ShouldNotContain(row => row.TimeEntryId.Value == workEntry);
         (await reader.QueryAsync(context, new QueryApprovedTimeLedger { Work = new WorkReference("work-1") }, Cancellation)).ShouldBeNull();
     }
 

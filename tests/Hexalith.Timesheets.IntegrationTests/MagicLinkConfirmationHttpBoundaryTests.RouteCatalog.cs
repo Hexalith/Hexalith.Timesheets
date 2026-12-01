@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Reflection;
 using System.Runtime.Loader;
+using System.Runtime.Versioning;
 using System.Text.Json;
 
 using Microsoft.CodeAnalysis.CSharp;
@@ -288,7 +289,9 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
 #else
         const string Configuration = "Release";
 #endif
-        string targetFramework = Path.GetFileName(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory));
+        string frameworkName = typeof(MagicLinkConfirmationHttpBoundaryTests).Assembly
+            .GetCustomAttribute<TargetFrameworkAttribute>().ShouldNotBeNull().FrameworkName;
+        string targetFramework = $"net{new FrameworkName(frameworkName).Version.ToString(2)}";
         string hostOutput = TestRepositoryRoot.PathTo("src", "Hexalith.Timesheets", "bin", Configuration, targetFramework);
         string rootTarget = Path.Combine(hostOutput, declarationFileName);
         string adapterPath = Path.Combine(hostOutput, adapterFileName);

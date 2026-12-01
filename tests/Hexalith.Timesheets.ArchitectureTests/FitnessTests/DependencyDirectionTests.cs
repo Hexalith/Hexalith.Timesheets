@@ -211,9 +211,28 @@ public sealed class DependencyDirectionTests
             }
 
             XElement[] sourceReferences = project.Descendants("ProjectReference").ToArray();
-            foreach (XElement reference in sourceReferences
-                .Where(static reference => reference.Attribute("Include")?.Value.StartsWith("$(Hexalith", StringComparison.OrdinalIgnoreCase) == true))
+            foreach (XElement reference in sourceReferences)
             {
+                string? include = reference.Attribute("Include")?.Value;
+                if (include is null)
+                {
+                    continue;
+                }
+
+                string projectName = Path.GetFileNameWithoutExtension(include.Replace('\\', '/'));
+                bool isExternalHexalith = include.StartsWith("$(Hexalith", StringComparison.OrdinalIgnoreCase)
+                    || (projectName.StartsWith("Hexalith.", StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(projectName, "Hexalith.Timesheets", StringComparison.OrdinalIgnoreCase)
+                        && !projectName.StartsWith("Hexalith.Timesheets.", StringComparison.OrdinalIgnoreCase));
+                if (!isExternalHexalith)
+                {
+                    continue;
+                }
+
+                (string.Equals(projectName, "Hexalith.EventStore", StringComparison.OrdinalIgnoreCase)
+                    || projectName.StartsWith("Hexalith.EventStore.", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(projectName, "Hexalith.Works.Contracts", StringComparison.OrdinalIgnoreCase)
+                    || (isHost && hostOnlyContracts.Contains(projectName, StringComparer.OrdinalIgnoreCase))).ShouldBeTrue(projectFile);
                 reference.Attribute("Condition")?.Value.ShouldBe("'$(UseHexalithProjectReferences)' == 'true'", projectFile);
             }
 

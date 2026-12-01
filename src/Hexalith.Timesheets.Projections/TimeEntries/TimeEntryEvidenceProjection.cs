@@ -61,11 +61,6 @@ public sealed class TimeEntryEvidenceProjection
             .Where(static item => item.Owner is not null)
             .ToLookup(static item => item.Owner!, static item => item.Event);
 
-        if (streams.Count == 0)
-        {
-            yield break;
-        }
-
         foreach (IGrouping<TimeEntryId, TimeEntryProjectionEvent> stream in streams)
         {
             TimeEntryEvidenceReadModel? evidence = Fold(stream.Key, stream, checkpoint);

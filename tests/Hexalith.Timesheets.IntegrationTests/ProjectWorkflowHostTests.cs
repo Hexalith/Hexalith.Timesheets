@@ -735,8 +735,8 @@ public sealed class ProjectWorkflowHostTests
             envelope with { EntityId = Entry },
             envelope with { Payload = JsonSerializer.SerializeToUtf8Bytes(query with { Project = new("different-project") }, s_json) },
             envelope with { TenantId = "different-tenant" },
-            envelope with { Paging = new(PageSize: 1, Offset: 1) },
-            envelope with { Paging = new(PageSize: 1, Offset: -1) },
+            pagedEnvelope with { Paging = new(PageSize: 1, Offset: 1) },
+            pagedEnvelope with { Paging = new(PageSize: 1, Offset: -1) },
             pagedEnvelope with { Paging = new(PageSize: 1, Offset: 0, Cursor: first.NextCursor) },
             envelope with { Payload = payloadContinuation, Paging = new(PageSize: 1, Offset: 0) },
             pagedEnvelope with { Payload = envelope.Payload },
@@ -1208,9 +1208,12 @@ public sealed class ProjectWorkflowHostTests
             });
             if (unavailable != "approval")
             {
-                builder.UseSetting("Timesheets:ProjectWorkflow:ApproverPartyIds:0",
-                    unavailable == "approver-whitespace" ? "   " : "approver");
-                if (contributorIsApprover)
+                builder.UseSetting("Timesheets:ProjectWorkflow:ApproverPartyIds:0", "approver");
+                if (unavailable == "approver-whitespace")
+                {
+                    builder.UseSetting("Timesheets:ProjectWorkflow:ApproverPartyIds:1", "   ");
+                }
+                else if (contributorIsApprover)
                 {
                     builder.UseSetting("Timesheets:ProjectWorkflow:ApproverPartyIds:1", "contributor");
                 }
