@@ -1909,6 +1909,12 @@ Local Aspire 13.6.4 qualification update, 2026-10-28: the new independent checko
 
 - [MEDIUM] `ApprovedTimeLedgerQueryHandler.ExecuteAsync` (`src/Hexalith.Timesheets.Server/ApprovedTimeLedger/ApprovedTimeLedgerQueryHandler.cs:55-57`) returns `QueryResult.FromPayload(...)` with `projectionType: null` and `metadata: null`, omitting SDK provenance (`ProjectionBacked`), lifecycle (`Current`), and `QueryPagingMetadata` headers for gateway callers — deferred: pre-existing from `5e2cf95`; surfacing EventStore `QueryResponseMetadata` requires plumbing `SharedProjectionReadResult` metadata through `ApprovedTimeLedgerQueryService` / `ApprovedTimeLedgerQueryResult` (clients currently read `ApprovedTimeLedgerReadModel.NextCursor` and `ProjectionFreshness` from the payload).
 
+## Deferred from: code review of spec-6-7-wire-one-project-capture-to-ledger-workflow (2026-12-01, src/ chunk)
+
+- [MEDIUM] No host assertion that `Timesheets:LiveDaprFixture:Enabled` and `Timesheets:ProjectWorkflow:Enabled` together keep the Project workflow access guard (`src/Hexalith.Timesheets/Program.cs:49-51`) — deferred: production Platform binding forces LiveDaprFixture false, and current test hosts never enable both flags.
+- [MEDIUM] `FoldCatchUpAsync` returns `[]` when the first owner event `Decode`s to null, so a later recognized suffix parks and omits the owner (`src/Hexalith.Timesheets.Projections/ApprovedTimeLedger/ApprovedTimeLedgerProjectionHandler.cs:97-106`) — deferred: pre-existing live-cutover/legacy-prefix gap already owned by Story 6.8.
+- [MEDIUM, unverified] `ReadProjectAsync` does not require `ProjectionBacked` + `Current` metadata the way Party and Tenant membership reads do (`src/Hexalith.Timesheets/Runtime/ProjectWorkflow/ProjectWorkflowSiblingQueries.cs:92-116`) — deferred: carried; settle from production-equivalent Projects `get-project` provenance (existing 2026-11-29 maybe-false).
+
 ## Deferred from: Story 6.7 follow-up implementation review (2026-11-29)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-7-wire-one-project-capture-to-ledger-workflow.md`

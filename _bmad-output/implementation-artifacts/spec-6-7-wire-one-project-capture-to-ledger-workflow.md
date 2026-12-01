@@ -2,7 +2,7 @@
 title: 'Wire one Project capture-to-ledger workflow'
 type: 'feature'
 created: '2026-11-28'
-status: 'done'
+status: 'in-progress'
 route: 'dispatch'
 review_loop_iteration: 0
 baseline_commit: '67eca813fccf7e887db2a56079e0b77d1f09da16'
@@ -145,6 +145,39 @@ Code review 2026-11-29 of `67eca81..5e2cf95`. The reviewed production files are 
 - `low` — `ProjectWorkflowEndpoints.CreateContext` `FindFirst` duplicate/conflicting claims, missing `finally` on per-request `http.Features`, and untested `workflow.Tenant.TenantId != tenant`; ASP.NET Core JWT validation emits a single subject claim, blank `party_id` fallback is established behavior (`MagicLinkPersistedSubmissionTests.cs:261`), `http.Features` is per-request with no post-response gateway calls, and `SubmitAsync` binds the same tenant it submits (`blind-hunter`; the `workload:` `sub` test gap is tracked as a `patch`).
 - `false` — `RefusedWorkflowDoesNotCommitOrDiscloseAsync` skipping `Approve` for `unavailable == "catalog"`; `ApproveTimeEntry` intentionally does not require the Activity Type catalog (`ProjectTimeEntryEventStoreReceiver.cs:126`, `docs/project-capture-to-ledger.md:73-75`) (`blind-hunter`).
 - `low` — `OrdinaryDeliveryThatExceedsBatchCapacityParksAndPreservesSelectedLedger` using 501 owners rather than exact byte-limit parity against private `SharedProjectionEpochCoordinator.PartitionMutations`; `Write` matches the SDK formula exactly and byte-exact padding tests add fragile test coupling (`blind-hunter`).
+
+#### Review Findings (2026-12-01, production `src/` chunk of `67eca81...HEAD`)
+
+Code review of Story 6.7 production sources at `48c2ce6`. Tests, docs/spec, and tooling remain a later chunk.
+
+- [ ] [Review][Patch] Clone `snapshot.Owners` before assigning the next packed owner in `FoldCatchUpAsync` — `selected.Value.Owners` is mutated in place, and `snapshot with { Position }` still shares that dictionary, so a later `Write` size failure poisons the coordinator's in-memory snapshot (`medium`, `verification-gap+blind-hunter`) [src/Hexalith.Timesheets.Projections/ApprovedTimeLedger/ApprovedTimeLedgerProjectionHandler.cs:93-115]
+- [ ] [Review][Patch] Admit SDK first-page `QueryPagingOptions.Offset` `0` (and `null`) and refuse only a non-zero offset — `query.Paging is { Offset: not null }` forbids `Offset: 0`, which `EventReplayProjectionActor` treats as unpaged; host tests currently lock the over-refusal (`medium`, `acceptance-auditor`) [src/Hexalith.Timesheets.Server/ApprovedTimeLedger/ApprovedTimeLedgerQueryHandler.cs:36]
+- [ ] [Review][Patch] Add a delivered-reader test that a selected snapshot with an approved Work-target owner returns only Project rows — removing `TargetKind != Project` would leak Work/magic-link rows onto `/api/timesheets/approved-ledger` and SDK `/query` (`medium`, `verification-gap`) [src/Hexalith.Timesheets.Server/ApprovedTimeLedger/ProjectionBackedApprovedTimeLedgerReader.cs:100-104]
+- [ ] [Review][Patch] Record the sibling Contracts versions the Release restore actually uses — `docs/project-capture-to-ledger.md` still claims Projects **2.0.0**, Parties **4.0.2**, Tenants **8.1.1**, while the imported Builds catalog pins **2.1.1 / 4.0.3 / 8.1.2** (`medium`, `acceptance-auditor`) [docs/project-capture-to-ledger.md:104-105]
+- [x] [Review][Defer] No host assertion that `Timesheets:LiveDaprFixture:Enabled` and `Timesheets:ProjectWorkflow:Enabled` together keep the Project workflow access guard (`medium`, `verification-gap`) [src/Hexalith.Timesheets/Program.cs:49-51] — deferred: production Platform binding forces LiveDaprFixture false, and current test hosts never enable both flags.
+- [x] [Review][Defer] `FoldCatchUpAsync` returns `[]` when the first owner event `Decode`s to null, so a later recognized suffix parks and omits the owner (`medium`, `edge-case-hunter+blind-hunter`) [src/Hexalith.Timesheets.Projections/ApprovedTimeLedger/ApprovedTimeLedgerProjectionHandler.cs:97-106] — deferred: pre-existing live-cutover/legacy-prefix gap already owned by Story 6.8.
+- [x] [Review][Defer] `ReadProjectAsync` does not require `ProjectionBacked` + `Current` metadata the way Party and Tenant membership reads do (`maybe-false`/`medium`, `edge-case-hunter`) [src/Hexalith.Timesheets/Runtime/ProjectWorkflow/ProjectWorkflowSiblingQueries.cs:92-116] — deferred: carried; settle from production-equivalent Projects `get-project` provenance (existing 2026-11-29 maybe-false).
+
+#### Rejected (2026-12-01 `src/` chunk)
+
+- `false` — Parking `ProjectionSuffixReplayRequiredException` instead of `DeliveryRebuildRequired` is the accepted 2026-11-29 patch so a suffix gap cannot stall the tenant journal (`blind-hunter`).
+- `false` — Missing `StoredTimeEntryRejected` / `StoredTimeEntryCorrected` wrappers; `Decode` already unwraps those domain events, and this workflow does not emit them (`blind-hunter`).
+- `false` — Enabling the workflow globally refuses magic-link, export, and Work surfaces; this host's kernel is already `DenyAll*` / `Unavailable*` until Platform binds them, and `!IsProjectWorkflow` stays fail-closed (`blind-hunter+acceptance-auditor`).
+- `false` — Removing default Project/Work approval sources leaves Work approval with no provider; this composition enrolls one Project and the kernel was already fail-closed (`blind-hunter`).
+- `false` — Process-wide `ProjectWorkflowLedgerReader` hides Work-scoped rows; the previous reader on this host was `UnavailableApprovedTimeLedgerProjectionReader` (`blind-hunter`).
+- `false` — `ProjectionBackedApprovedTimeLedgerReader` uses kernel evidence-policy options; comment publication is suppressed by review decision and `docs/project-capture-to-ledger.md` (`blind-hunter`).
+- `false` — `ValidateOnStart` ignores unconfigured `EvidencePolicy`; unconfigured policy is an intentional runtime fail-closed (`blind-hunter`).
+- `false` — HMAC vs `offset:` cursors and `CanUseForExport: true` on a healthy snapshot; this composition's live path is the HMAC reader, and export certification on a healthy selected snapshot was an accepted patch (`blind-hunter`).
+- `false` — `MapTimesheetsProjectWorkflow()` while `Enabled` is false; kernel `Unavailable*` / `DenyAll*` keep the mapped human routes fail-closed, matching the opting-out host tests (`blind-hunter`).
+- `false` — This `src/` chunk includes no tests or FrontComposer metadata; tests and docs are a later review chunk, and Timesheets does not own a UI project (`blind-hunter`).
+- `false` — SDK `/query` always builds `ForProjectWorkflow` without the HTTP `workload:` subject check; `VerifiedQueryCaller` plus `OriginalActorId == UserId` is the SDK delegated-caller gate (`blind-hunter`).
+- `false` — JSON round-trip drops `StringComparer.Ordinal` on `Owners`; default `string` equality is ordinal (`blind-hunter`).
+- `false` — Project idempotency adapters serialize the full `CommitProjectTimeEntry*` payload; the intent is the client command plus tenant/actor, not a server-clocked wrapper (`blind-hunter`).
+- `low` — `InternalsVisibleTo` on ReadModels omits Server.Tests and IntegrationTests; snapshot construction already lives in `Hexalith.Timesheets.Projections.Tests` (`blind-hunter`).
+- `false` — No Project reject command and `HasLedgerValues` omits `DurationMinutes > 0`; reject is outside the I/O matrix, and `TimeEntry.Handle` already refuses non-positive duration (`blind-hunter`).
+- `false` — Approval skips a stale Activity Type catalog; capture/submit/correct still require a fresh catalog, and approval after deactivation is the accepted 2026-11-29 patch (`edge-case-hunter`).
+- `false` — `HasCommittedStatus(..., eventCount: 1, allowMissingSequence: true)` treating Completed without a sequence as committed is the accepted unobserved-commit recovery, shared with `TimeEntryRecordSubmissionService` (`edge-case-hunter`).
+- `false` — Null `JsonObject` owner values and blank `Park` stream identities; this handler always packs non-null owners, and the SDK `Park` constructor's argument checks were not shown to be reachable from a real delivery (`edge-case-hunter`).
 
 ## Implementation Notes
 
