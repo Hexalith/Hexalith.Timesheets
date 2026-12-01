@@ -233,7 +233,8 @@ public sealed class DependencyDirectionTests
                     || projectName.StartsWith("Hexalith.EventStore.", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(projectName, "Hexalith.Works.Contracts", StringComparison.OrdinalIgnoreCase)
                     || (isHost && hostOnlyContracts.Contains(projectName, StringComparer.OrdinalIgnoreCase))).ShouldBeTrue(projectFile);
-                reference.Attribute("Condition")?.Value.ShouldBe("'$(UseHexalithProjectReferences)' == 'true'", projectFile);
+                string.Join(";", reference.AncestorsAndSelf().Attributes("Condition").Select(static value => value.Value))
+                    .Contains("'$(UseHexalithProjectReferences)' == 'true'", StringComparison.Ordinal).ShouldBeTrue(projectFile);
             }
 
             string[] hostContractSourceReferences = sourceReferences
