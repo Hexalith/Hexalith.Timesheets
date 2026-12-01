@@ -1,5 +1,5 @@
 # generated: 06-18-2026 23:50
-# last_updated: 12-01-2026 (Story 6.7 src/ code review left patch action items)
+# last_updated: 12-01-2026 (Story 6.7 review patches verified; ready for review)
 # project: timesheets
 # project_key: NOKEY
 # tracking_system: file-system
@@ -112,7 +112,7 @@ development_status:
   6-4-persist-workload-authenticated-external-confirmation: done
   6-5-bound-external-recording-readback-and-report-uncertainty: done
   6-6-support-independent-and-composed-route-discovery: done
-  6-7-wire-one-project-capture-to-ledger-workflow: in-progress
+  6-7-wire-one-project-capture-to-ledger-workflow: review
   6-8-qualify-the-deployed-project-workflow: in-progress
   6-9-reduce-repeated-ledger-folds-while-preserving-evidence: review
   6-10-recover-interrupted-period-submissions-and-reviews: backlog

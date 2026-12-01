@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 
-using Hexalith.Timesheets.Contracts.Events.TimeEntries;
 using Hexalith.Timesheets.Contracts.Models;
 using Hexalith.Timesheets.Contracts.Queries.TimeEntries;
 using Hexalith.Timesheets.Contracts.References;
@@ -32,22 +31,9 @@ public sealed class TimeEntryEvidenceListProjection
 
         checkpoint.ValidateTenant(tenantId);
 
-        TimeEntryProjectionEvent[] eventList = [.. TimeEntryStoredEventNormalizer.Normalize(events)];
-
         List<TimeEntryQueryRowReadModel> rows = [];
-        foreach (TimeEntryId timeEntryId in CandidateIds(eventList))
+        foreach (TimeEntryEvidenceReadModel evidence in _evidenceProjection.ProjectTenantHistory(tenantId, events, checkpoint))
         {
-            TimeEntryEvidenceReadModel? evidence = _evidenceProjection.Project(
-                tenantId,
-                timeEntryId,
-                eventList,
-                checkpoint);
-
-            if (evidence is null)
-            {
-                continue;
-            }
-
             TimeEntryQueryRowReadModel row = TimeEntryQueryRowReadModel.FromEvidence(evidence);
             if (Matches(row, query))
             {
@@ -67,32 +53,6 @@ public sealed class TimeEntryEvidenceListProjection
             : null;
 
         return new(pageItems, nextCursor, ProjectionFreshnessMetadataMapper.ToMetadata(checkpoint));
-    }
-
-    private static IEnumerable<TimeEntryId> CandidateIds(IEnumerable<TimeEntryProjectionEvent> events)
-    {
-        HashSet<TimeEntryId> seenTimeEntryIds = [];
-
-        foreach (TimeEntryProjectionEvent projectionEvent in events)
-        {
-            TimeEntryId? timeEntryId = projectionEvent.Payload switch
-            {
-                TimeEntryRecorded recorded => recorded.TimeEntryId,
-                TimeEntrySubmitted submitted => submitted.TimeEntryId,
-                TimeEntryContributorConfirmed confirmed => confirmed.TimeEntryId,
-                TimeEntryAdjustedThroughMagicLink adjusted => adjusted.TimeEntryId,
-                TimeEntryApproved approved => approved.TimeEntryId,
-                TimeEntryRejected rejected => rejected.TimeEntryId,
-                TimeEntryCorrected corrected => corrected.TimeEntryId,
-                TimeEntryApprovedCorrected approvedCorrected => approvedCorrected.TimeEntryId,
-                _ => null
-            };
-
-            if (timeEntryId is not null && seenTimeEntryIds.Add(timeEntryId))
-            {
-                yield return timeEntryId;
-            }
-        }
     }
 
     private static bool Matches(TimeEntryQueryRowReadModel row, QueryTimeEntries query)

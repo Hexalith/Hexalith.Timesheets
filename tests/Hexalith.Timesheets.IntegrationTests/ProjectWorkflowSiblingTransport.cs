@@ -33,6 +33,13 @@ internal sealed class ProjectWorkflowSiblingTransport(string? unavailable) : Htt
             return new(HttpStatusCode.ServiceUnavailable);
         }
 
+        if (unavailable == "sibling-redirect")
+        {
+            var redirect = new HttpResponseMessage(HttpStatusCode.Found);
+            redirect.Headers.Location = new Uri("https://workflow-gateway.example/redirected");
+            return redirect;
+        }
+
         object payload;
         QueryPagingMetadata? paging = null;
         switch (scope.Domain, scope.QueryType)
@@ -57,16 +64,21 @@ internal sealed class ProjectWorkflowSiblingTransport(string? unavailable) : Htt
                     {
                         "tenant-membership-unknown-role" => TenantRole.Unknown,
                         "tenant-reader" => TenantRole.TenantReader,
+                        "tenant-owner" => TenantRole.TenantOwner,
                         _ => TenantRole.TenantContributor
                     });
+                UserTenantMembership[] memberships = unavailable == "tenant-membership-multiple"
+                    ? [membership, membership with { TenantId = "other-tenant" }]
+                    : [membership];
                 bool payloadHasMore = unavailable == "tenant-membership-payload-incomplete";
                 bool metadataHasMore = unavailable == "tenant-membership-metadata-incomplete";
-                payload = new PaginatedResult<UserTenantMembership>([membership], payloadHasMore ? "owner-cursor" : null, payloadHasMore);
+                int? totalCount = unavailable == "tenant-membership-total-count-gt-one" ? 2 : null;
+                payload = new PaginatedResult<UserTenantMembership>(memberships, payloadHasMore ? "owner-cursor" : null, payloadHasMore);
                 paging = unavailable == "tenant-membership-paging-missing"
-                    ? null : new QueryPagingMetadata(2, NextCursor: metadataHasMore ? "owner-cursor" : null, HasMore: metadataHasMore);
+                    ? null : new QueryPagingMetadata(2, TotalCount: totalCount, NextCursor: metadataHasMore ? "owner-cursor" : null, HasMore: metadataHasMore);
                 break;
             case ("party", "PartyDetail") when scope.Tenant == "workflow-tenant":
-                payload = new { id = scope.AggregateId, type = "Person",
+                payload = new { id = unavailable == "party-id-mismatch" ? "different-party" : scope.AggregateId, type = "Person",
                     isActive = unavailable != "party-inactive", isRestricted = unavailable == "party-restricted",
                     isErased = unavailable == "party-erased", displayName = "Sibling Party display value",
                     sortName = "Sibling Party sort value",
@@ -79,16 +91,19 @@ internal sealed class ProjectWorkflowSiblingTransport(string? unavailable) : Htt
                 }
                 break;
             case ("projects", "Hexalith.Projects.Queries.GetProject.v1") when scope.Tenant == "workflow-tenant":
-                payload = new { projectId = scope.AggregateId, name = "Sibling Project display value",
+                payload = new { projectId = unavailable == "project-id-mismatch" ? "different-project" : scope.AggregateId,
+                    name = "Sibling Project display value",
                     lifecycleState = unavailable == "project-archived" ? "Archived" : "Active",
                     createdAt = DateTimeOffset.UnixEpoch, updatedAt = DateTimeOffset.UnixEpoch,
                     references = Array.Empty<object>(), snapshot = new { responseState = unavailable switch
                     {
                         "project-denied" => "Denied",
                         "project-unavailable" => "Unavailable",
+                        "project-partial" => "Partial",
                         _ => "Complete"
                     },
-                        asOf = DateTimeOffset.UtcNow, projectVersion = 1, components = Array.Empty<object>(),
+                        asOf = DateTimeOffset.UtcNow, projectVersion = unavailable == "project-version-zero" ? 0 : 1,
+                        components = Array.Empty<object>(),
                         recoveryActions = Array.Empty<string>() } };
                 if (unavailable is "project-lifecycle-missing" or "project-admission-missing")
                 {

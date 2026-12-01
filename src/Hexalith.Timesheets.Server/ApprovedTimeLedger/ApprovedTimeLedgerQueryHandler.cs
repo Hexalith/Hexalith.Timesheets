@@ -33,7 +33,7 @@ public sealed class ApprovedTimeLedgerQueryHandler(
     {
         if (query.Domain != Domain || query.QueryType != QueryType
             || query.EntityId is { } entity && entity != query.AggregateId
-            || query.Paging is { Offset: not null }
+            || query.Paging is { Offset: not null and not 0 }
             || VerifiedQueryCaller.Get(httpContextAccessor?.HttpContext) is not { } caller
             || !ReferenceEquals(caller.Query, query) || query.OriginalActorId != query.UserId)
         {
@@ -74,7 +74,8 @@ public sealed class ApprovedTimeLedgerQueryHandler(
     }
 
     private static bool HasPagingConflict(JsonElement payload, QueryApprovedTimeLedger request, QueryPagingOptions paging)
-        => (paging.Cursor is { } cursor && request.Cursor is { } payloadCursor
+        => (paging.Offset is not null && (paging.Cursor is not null || request.Cursor is not null))
+            || (paging.Cursor is { } cursor && request.Cursor is { } payloadCursor
                 && !string.Equals(cursor, payloadCursor, StringComparison.Ordinal))
             || (paging.PageSize is { } size && size != request.PageSize
                 && payload.EnumerateObject().Any(property =>

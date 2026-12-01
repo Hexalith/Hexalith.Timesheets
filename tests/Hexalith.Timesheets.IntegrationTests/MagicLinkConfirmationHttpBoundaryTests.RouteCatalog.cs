@@ -1,8 +1,12 @@
+using System.Collections;
 using System.Net;
 using System.Net.Http.Json;
 using System.Reflection;
+using System.Runtime.Loader;
 using System.Text.Json;
-using System.Text.RegularExpressions;
+
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 using Hexalith.EventStore.Client.Projections;
 using Hexalith.EventStore.Contracts.Projections;
@@ -256,19 +260,109 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         factory.Gateway.SubmissionCount.ShouldBe(0);
     }
 
-    /// <summary>Binds AppHost split-owner preparation to the composed host declarations and the Server command adapters.</summary>
+    /// <summary>Loads and validates the exact split declaration and adapter artifacts named by AppHost.</summary>
     [Fact]
     public void AppHostSplitOwnerPreparationNamesComposedHostDeclarationsAndServerAdapters()
     {
         string appHost = File.ReadAllText(TestRepositoryRoot.PathTo("src", "Hexalith.Timesheets.AppHost", "Program.cs"));
-        Match preparation = Regex.Matches(appHost,
-                @"PrepareEventStoreDevelopmentOwnerAsync\(\s*""(?<declarations>[^""]+)""\s*,\s*""(?<adapters>[^""]+)""")
+        InvocationExpressionSyntax invocation = CSharpSyntaxTree
+            .ParseText(appHost, cancellationToken: TestContext.Current.CancellationToken)
+            .GetRoot(TestContext.Current.CancellationToken)
+            .DescendantNodes().OfType<InvocationExpressionSyntax>()
+            .Where(static node => node.Expression is MemberAccessExpressionSyntax access
+                && access.Name.Identifier.ValueText == "PrepareEventStoreDevelopmentOwnerAsync")
             .ShouldHaveSingleItem();
+        ((MemberAccessExpressionSyntax)invocation.Expression).Expression
+            .ShouldBeOfType<IdentifierNameSyntax>().Identifier.ValueText.ShouldBe("timesheets");
+        invocation.ArgumentList.Arguments.Count.ShouldBeGreaterThanOrEqualTo(2);
+        string declarationFileName = invocation.ArgumentList.Arguments[0].Expression
+            .ShouldBeOfType<LiteralExpressionSyntax>().Token.ValueText;
+        string adapterFileName = invocation.ArgumentList.Arguments[1].Expression
+            .ShouldBeOfType<LiteralExpressionSyntax>().Token.ValueText;
 
-        preparation.Groups["declarations"].Value
-            .ShouldBe(typeof(TimesheetsHostRouteCatalogDeclarations).Assembly.GetName().Name + ".dll");
-        preparation.Groups["adapters"].Value
-            .ShouldBe(typeof(TimesheetsRouteCatalogAdapters).Assembly.GetName().Name + ".dll");
+        declarationFileName.ShouldBe(typeof(TimesheetsHostRouteCatalogDeclarations).Assembly.GetName().Name + ".dll");
+        adapterFileName.ShouldBe(typeof(TimesheetsRouteCatalogAdapters).Assembly.GetName().Name + ".dll");
+
+#if DEBUG
+        const string Configuration = "Debug";
+#else
+        const string Configuration = "Release";
+#endif
+        string targetFramework = Path.GetFileName(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory));
+        string hostOutput = TestRepositoryRoot.PathTo("src", "Hexalith.Timesheets", "bin", Configuration, targetFramework);
+        string rootTarget = Path.Combine(hostOutput, declarationFileName);
+        string adapterPath = Path.Combine(hostOutput, adapterFileName);
+        File.Exists(rootTarget).ShouldBeTrue($"Expected compiled host artifact at '{rootTarget}'.");
+        File.Exists(adapterPath).ShouldBeTrue($"Expected compiled adapter artifact at '{adapterPath}'.");
+        File.Exists(Path.ChangeExtension(rootTarget, ".deps.json")).ShouldBeTrue();
+        File.Exists(Path.ChangeExtension(rootTarget, ".runtimeconfig.json")).ShouldBeTrue();
+
+        AssemblyName.GetAssemblyName(rootTarget).Name.ShouldBe(Path.GetFileNameWithoutExtension(declarationFileName));
+        AssemblyName adapterIdentity = AssemblyName.GetAssemblyName(adapterPath);
+        adapterIdentity.Name.ShouldBe(Path.GetFileNameWithoutExtension(adapterFileName));
+        var resolver = new AssemblyDependencyResolver(rootTarget);
+        Path.GetFullPath(resolver.ResolveAssemblyToPath(adapterIdentity).ShouldNotBeNull())
+            .ShouldBe(Path.GetFullPath(adapterPath));
+
+        var loadContext = new SplitOwnerCatalogLoadContext(rootTarget);
+        try
+        {
+            Assembly declarations = loadContext.LoadFromAssemblyPath(rootTarget);
+            Assembly adapters = loadContext.LoadFromAssemblyPath(adapterPath);
+            declarations.GetCustomAttributesData()
+                .Any(static attribute => attribute.AttributeType.FullName == typeof(RouteCatalogAdapterSourceAttribute).FullName)
+                .ShouldBeFalse();
+            IReadOnlyList<RouteContractDeclaration> routes = CompiledRouteCatalogDeclarations.Read([declarations]);
+            IReadOnlyList<RouteOperationContract> operations = CompiledRouteCatalogDeclarations.ReadOperations([declarations]);
+            routes.Count.ShouldBe(16);
+            operations.Count.ShouldBe(16);
+            foreach (RouteContractDeclaration route in routes)
+            {
+                RouteCatalogValidator.ValidateDeclaration(route);
+            }
+
+            foreach (RouteOperationContract operation in operations)
+            {
+                RouteCatalogValidator.ValidateOperationContract(operation);
+            }
+
+            CommandIntentDeclaration[] declaredCommands = declarations.GetCustomAttributes<RouteCatalogDeclarationSourceAttribute>()
+                .SelectMany(static source => source.SourceType.GetProperty("Commands", BindingFlags.Public | BindingFlags.Static)?
+                    .GetValue(null) as IEnumerable<CommandIntentDeclaration>
+                    ?? throw new InvalidOperationException("Split owner declaration assembly lacks Commands."))
+                .ToArray();
+            List<CommandIntentDeclaration> actualAdapters = [];
+            foreach (CustomAttributeData source in adapters.GetCustomAttributesData()
+                .Where(static attribute => attribute.AttributeType.FullName == typeof(RouteCatalogAdapterSourceAttribute).FullName))
+            {
+                Type factory = source.ConstructorArguments.Single().Value.ShouldBeAssignableTo<Type>().ShouldNotBeNull();
+                IEnumerable created = factory.GetMethod("Create", BindingFlags.Public | BindingFlags.Static, Type.EmptyTypes)
+                    .ShouldNotBeNull().Invoke(null, null).ShouldBeAssignableTo<IEnumerable>().ShouldNotBeNull();
+                foreach (object? adapter in created)
+                {
+                    object item = adapter.ShouldNotBeNull();
+                    actualAdapters.Add(item.GetType().GetProperty("Declaration").ShouldNotBeNull()
+                        .GetValue(item).ShouldBeOfType<CommandIntentDeclaration>());
+                }
+            }
+
+            declaredCommands.Length.ShouldBe(10);
+            declaredCommands.Select(static command => RouteCatalogCodec.ComputeDeclarationDigest(command.Route))
+                .ShouldBe(routes.Where(static route => route.Kind == "command").Select(RouteCatalogCodec.ComputeDeclarationDigest), ignoreOrder: true);
+            declaredCommands.Select(static command => JsonSerializer.Serialize(command))
+                .ShouldBe(actualAdapters.Select(static command => JsonSerializer.Serialize(command)), ignoreOrder: true);
+
+            string projectionsPath = Path.Combine(hostOutput, "Hexalith.Timesheets.Projections.dll");
+            File.Exists(projectionsPath).ShouldBeTrue();
+            Assembly projections = loadContext.LoadFromAssemblyPath(projectionsPath);
+            projections.GetCustomAttributesData()
+                .Any(static attribute => attribute.AttributeType.FullName == typeof(RouteCatalogAdapterSourceAttribute).FullName)
+                .ShouldBeFalse();
+        }
+        finally
+        {
+            loadContext.Unload();
+        }
     }
 
     /// <summary>Proves supported fixture activation preserves receiver admission and unchanged projection state on refusal.</summary>

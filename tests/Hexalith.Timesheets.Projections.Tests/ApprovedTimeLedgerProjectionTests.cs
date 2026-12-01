@@ -86,6 +86,86 @@ public sealed class ApprovedTimeLedgerProjectionTests
         }
     }
 
+    /// <summary>Withholds the snapshot when an owner key or lineage item identifies another entry.</summary>
+    [Theory]
+    [InlineData("owner-key")]
+    [InlineData("approval-entry")]
+    [InlineData("approved-correction-entry")]
+    [InlineData("correction-entry")]
+    public async Task DeliveredReaderRefusesMismatchedOwnerOrLineageEntryId(string mismatch)
+    {
+        var store = new InMemoryReadModelStore();
+        var coordinator = new SharedProjectionEpochCoordinator(store, store);
+        var handler = new ApprovedTimeLedgerProjectionHandler(store);
+        ApprovedTimeLedgerSnapshot snapshot = await LedgerSnapshotAsync(handler);
+        TimeEntryEvidenceReadModel evidence = TimeEntryEvidenceCompactStorage.Unpack(snapshot.Owners[LedgerEntry]);
+        var reader = new ProjectionBackedApprovedTimeLedgerReader(coordinator,
+            new QueryCursorCodec(new EphemeralDataProtectionProvider(), "ledger-test"), TimesheetsEvidencePolicyOptions.FailClosedDefault);
+        SharedProjectionScope scope = handler.CreateScope(LedgerTenant);
+        TimesheetsRequestContext context = TimesheetsRequestContext.ForProjectWorkflow(new(LedgerTenant), Contributor(), "ledger-test");
+        QueryApprovedTimeLedger query = new() { IncludeSupersededRows = true };
+
+        var otherEntry = new TimeEntryId("different-entry");
+        TimeEntryApprovedCorrectionEvidence original = evidence.ApprovedCorrection.ShouldNotBeNull();
+        if (mismatch == "owner-key")
+        {
+            snapshot.Owners[otherEntry.Value] = snapshot.Owners[LedgerEntry];
+            snapshot.Owners.Remove(LedgerEntry);
+        }
+        else
+        {
+            evidence = mismatch switch
+            {
+                "approval-entry" => evidence with { ApprovalDecision = evidence.ApprovalDecision.ShouldNotBeNull() with { TimeEntryId = otherEntry } },
+                "approved-correction-entry" => evidence with { ApprovedCorrection = original with { TimeEntryId = otherEntry } },
+                "correction-entry" => evidence with
+                {
+                    Correction = new(otherEntry, new("rejected-correction"), original.CorrectedBy, new(LedgerTenant),
+                        original.CorrectedAtUtc, new("Rejection"), new("rejected-decision"), original.PreviousValues,
+                        original.CorrectedValues, original.CorrectionState)
+                },
+                _ => throw new ArgumentOutOfRangeException(nameof(mismatch))
+            };
+            snapshot.Owners[LedgerEntry] = TimeEntryEvidenceCompactStorage.Pack(evidence);
+        }
+
+        await PublishSnapshotAsync(coordinator, scope, snapshot, "mismatched-entry-ledger");
+        (await reader.QueryAsync(context, query, Cancellation)).ShouldBeNull();
+    }
+
+    /// <summary>Excludes approved Work-target owners from Project workflow ledger reads.</summary>
+    [Fact]
+    public async Task DeliveredReaderExcludesApprovedWorkTargetRows()
+    {
+        const string workEntry = "work-entry-1";
+        var store = new InMemoryReadModelStore();
+        var coordinator = new SharedProjectionEpochCoordinator(store, store);
+        var handler = new ApprovedTimeLedgerProjectionHandler(store);
+        ApprovedTimeLedgerSnapshot snapshot = await LedgerSnapshotAsync(handler);
+        TimeEntryEvidenceReadModel projectEvidence = TimeEntryEvidenceCompactStorage.Unpack(snapshot.Owners[LedgerEntry]);
+        var workId = new TimeEntryId(workEntry);
+        TimeEntryEvidenceReadModel workEvidence = projectEvidence with
+        {
+            TimeEntryId = workId,
+            Target = TimeEntryTargetReference.ForWork(new WorkReference("work-1")),
+            ApprovalDecision = projectEvidence.ApprovalDecision.ShouldNotBeNull() with { TimeEntryId = workId },
+            ApprovedCorrection = null
+        };
+        snapshot.Owners[workEntry] = TimeEntryEvidenceCompactStorage.Pack(workEvidence);
+
+        var reader = new ProjectionBackedApprovedTimeLedgerReader(coordinator,
+            new QueryCursorCodec(new EphemeralDataProtectionProvider(), "ledger-test"), TimesheetsEvidencePolicyOptions.FailClosedDefault);
+        SharedProjectionScope scope = handler.CreateScope(LedgerTenant);
+        await PublishSnapshotAsync(coordinator, scope, snapshot, "mixed-target-ledger");
+        TimesheetsRequestContext context = TimesheetsRequestContext.ForProjectWorkflow(new(LedgerTenant), Contributor(), "ledger-test");
+
+        ApprovedTimeLedgerReadModel page = (await reader.QueryAsync(
+            context, new QueryApprovedTimeLedger { IncludeSupersededRows = true }, Cancellation)).ShouldNotBeNull();
+        page.Items.Count.ShouldBe(2);
+        page.Items.ShouldAllBe(row => row.Target.TargetKind == TimeEntryTargetKind.Project && row.TimeEntryId.Value == LedgerEntry);
+        (await reader.QueryAsync(context, new QueryApprovedTimeLedger { Work = new WorkReference("work-1") }, Cancellation)).ShouldBeNull();
+    }
+
     /// <summary>Verifies the reader's default limit, 500-row cap, next page and tamper handling.</summary>
     [Fact]
     public async Task DeliveredReaderEnforcesPageLimitAndAuthenticatesCursor()
@@ -114,25 +194,48 @@ public sealed class ApprovedTimeLedgerProjectionTests
     }
 
     /// <summary>Parks a valid ordinary event whose ledger mutation would exceed the SDK batch limit.</summary>
-    [Fact]
-    public async Task OrdinaryDeliveryThatExceedsBatchCapacityParksAndPreservesSelectedLedger()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OrdinaryDeliveryThatExceedsBatchCapacityParksAndPreservesSelectedLedger(bool existingOwner)
     {
-        const string incomingOwner = "incoming-entry";
-        var store = new InMemoryReadModelStore();
+        string targetOwner = existingOwner ? LedgerEntry : "incoming-entry";
+        var innerStore = new InMemoryReadModelStore();
+        var store = new CachedReadModelStore(innerStore);
         var coordinator = new SharedProjectionEpochCoordinator(store, store);
         var handler = new ApprovedTimeLedgerProjectionHandler(store);
         SharedProjectionScope scope = handler.CreateScope(LedgerTenant);
-        ApprovedTimeLedgerSnapshot snapshot = await LedgerSnapshotAsync(handler);
-        await PublishSnapshotAsync(coordinator, scope, snapshot, "before-oversized-delivery");
-        SeedLargeSelectedSnapshot(store, scope, snapshot);
+        ApprovedTimeLedgerSnapshot snapshot = existingOwner
+            ? await LedgerSnapshotAsync(handler, includeCorrection: false)
+            : await LedgerSnapshotAsync(handler);
+        await PublishSnapshotAsync(coordinator, scope, snapshot, "before-oversized-delivery",
+            seedOwner: existingOwner, ownerSequence: existingOwner ? 3 : 4);
+        SeedLargeSelectedSnapshot(innerStore, scope, snapshot, preserveOwner: existingOwner ? LedgerEntry : null);
+        SharedProjectionReadResult<ApprovedTimeLedgerSnapshot> cachedBeforeRead = await coordinator
+            .ReadAsync<ApprovedTimeLedgerSnapshot>(scope, ApprovedTimeLedgerEpoch.SlotName, Cancellation);
+        ApprovedTimeLedgerSnapshot cachedBefore = cachedBeforeRead.Value.ShouldNotBeNull();
+        int expectedOwnerCount = cachedBefore.Owners.Count;
+        string? beforeOwnerJson = existingOwner ? cachedBefore.Owners[targetOwner].ToJsonString() : null;
         SharedProjectionLease lease = await coordinator.RefreshLeaseAsync(scope, handler.OrdinaryWriterId, Cancellation);
 
-        TimeEntryRecorded recorded = Recorded(incomingOwner, 45);
-        var item = new ProjectionEventDto(typeof(TimeEntryRecorded).FullName!, JsonSerializer.SerializeToUtf8Bytes(recorded, s_json),
-            "json", 1, DateTimeOffset.UnixEpoch, "oversized-ledger", "incoming-recorded", "ledger-actor", 5);
-        var request = new ProjectionRequest(LedgerTenant, "timesheets", incomingOwner, [item]);
-        var delivery = new SharedProjectionDelivery(incomingOwner, 5, JsonSerializer.SerializeToUtf8Bytes(request, s_json), [5],
-            OwnerSequenceNumber: 1);
+        ProjectionEventDto item;
+        long sequence;
+        if (existingOwner)
+        {
+            sequence = 4;
+            item = LedgerRequest().Events[3] with { SequenceNumber = sequence, GlobalPosition = 5 };
+        }
+        else
+        {
+            sequence = 1;
+            TimeEntryRecorded recorded = Recorded(targetOwner, 45);
+            item = new ProjectionEventDto(typeof(TimeEntryRecorded).FullName!, JsonSerializer.SerializeToUtf8Bytes(recorded, s_json),
+                "json", sequence, DateTimeOffset.UnixEpoch, "oversized-ledger", "incoming-recorded", "ledger-actor", 5);
+        }
+
+        var request = new ProjectionRequest(LedgerTenant, "timesheets", targetOwner, [item]);
+        var delivery = new SharedProjectionDelivery(targetOwner, 5, JsonSerializer.SerializeToUtf8Bytes(request, s_json), [5],
+            OwnerSequenceNumber: sequence);
         (await coordinator.JournalAsync(scope, lease, delivery, Cancellation)).ShouldBe(SharedProjectionJournalResult.Journaled);
 
         Task<int> FoldAsync() => coordinator.CatchUpAsync(scope,
@@ -141,13 +244,59 @@ public sealed class ApprovedTimeLedgerProjectionTests
         _ = await FoldAsync();
         SharedProjectionEpochStatus status = await coordinator.GetStatusAsync(scope, Cancellation);
         status.PendingDeliveryCount.ShouldBe(0);
-        status.ParkingEvidence.ShouldHaveSingleItem().SourceStream.ShouldBe(incomingOwner);
+        status.ParkingEvidence.ShouldHaveSingleItem().SourceStream.ShouldBe(targetOwner);
+        cachedBefore.Owners.Count.ShouldBe(expectedOwnerCount);
+        if (existingOwner)
+        {
+            cachedBefore.Owners[targetOwner].ToJsonString().ShouldBe(beforeOwnerJson);
+        }
+        else
+        {
+            cachedBefore.Owners.ContainsKey(targetOwner).ShouldBeFalse();
+        }
+
         SharedProjectionReadResult<ApprovedTimeLedgerSnapshot> selected = await coordinator.ReadAsync<ApprovedTimeLedgerSnapshot>(
             scope, ApprovedTimeLedgerEpoch.SlotName, Cancellation);
         selected.IsDegraded.ShouldBeTrue();
         selected.Value.ShouldNotBeNull().Position.ShouldBe(snapshot.Position);
-        selected.Value.Owners.Count.ShouldBe(snapshot.Owners.Count);
-        selected.Value.Owners.ContainsKey(incomingOwner).ShouldBeFalse();
+        selected.Value.Owners.Count.ShouldBe(expectedOwnerCount);
+        if (existingOwner)
+        {
+            selected.Value.Owners[targetOwner].ToJsonString().ShouldBe(beforeOwnerJson);
+        }
+        else
+        {
+            selected.Value.Owners.ContainsKey(targetOwner).ShouldBeFalse();
+        }
+    }
+
+    /// <summary>Rejects direct non-shared dispatch and oversized rebuild finalization.</summary>
+    [Fact]
+    public async Task DeliveredHandlerRefusesDirectProjectAndOversizedFinalize()
+    {
+        var handler = new ApprovedTimeLedgerProjectionHandler(new InMemoryReadModelStore());
+        DomainProjectionHandlerResult direct = await handler.ProjectAsync(LedgerRequest(), "direct-dispatch", Cancellation);
+        direct.ShouldBe(DomainProjectionHandlerResult.Failed(ProjectionDispatchReasonCodes.UnsupportedCapability));
+
+        ApprovedTimeLedgerSnapshot snapshot = await LedgerSnapshotAsync(handler);
+        TimeEntryEvidenceReadModel template = TimeEntryEvidenceCompactStorage.Unpack(snapshot.Owners[LedgerEntry]);
+        snapshot.Owners.Clear();
+        for (int index = 0; index < 501; index++)
+        {
+            var entry = new TimeEntryId($"time-entry-{index:D3}");
+            TimeEntryEvidenceReadModel row = template with
+            {
+                TimeEntryId = entry,
+                ApprovalDecision = template.ApprovalDecision.ShouldNotBeNull() with { TimeEntryId = entry },
+                ApprovedCorrection = null
+            };
+            snapshot.Owners[entry.Value] = TimeEntryEvidenceCompactStorage.Pack(row);
+        }
+
+        var oversizedCandidate = new DomainSharedProjectionRebuildCandidate(JsonSerializer.SerializeToUtf8Bytes(snapshot, s_json));
+        InvalidOperationException exception = await Should.ThrowAsync<InvalidOperationException>(() =>
+            handler.FinalizeAsync(LedgerIdentity(handler), oversizedCandidate, Cancellation));
+        exception.Message.ShouldContain("batch mutation limit");
     }
 
     /// <summary>Verifies authoritative rebuild admission before the candidate can be promoted.</summary>
@@ -220,7 +369,7 @@ public sealed class ApprovedTimeLedgerProjectionTests
     private static DomainSharedProjectionRebuildIdentity LedgerIdentity(ApprovedTimeLedgerProjectionHandler handler)
         => new(LedgerTenant, "timesheets", handler.ProjectionType, "ledger-fixture", "ledger-test");
 
-    private static ProjectionRequest LedgerRequest()
+    private static ProjectionRequest LedgerRequest(bool includeCorrection = true)
     {
         TimeEntryRecorded recorded = Recorded(LedgerEntry, 45) with { Comment = null };
         TimeEntryApprovedCorrected corrected = ApprovedCorrected(LedgerEntry, 75);
@@ -229,26 +378,36 @@ public sealed class ApprovedTimeLedgerProjectionTests
             PreviousValues = corrected.PreviousValues with { Comment = null },
             CorrectedValues = corrected.CorrectedValues with { Comment = null }
         };
-        object[] events = [recorded, Submitted(LedgerEntry), Approved(LedgerEntry), corrected];
+        object[] events = includeCorrection
+            ? [recorded, Submitted(LedgerEntry), Approved(LedgerEntry), corrected]
+            : [recorded, Submitted(LedgerEntry), Approved(LedgerEntry)];
         return new(LedgerTenant, "timesheets", LedgerEntry, events.Select((item, index) =>
             new ProjectionEventDto(item.GetType().FullName!, JsonSerializer.SerializeToUtf8Bytes(item, item.GetType(), s_json),
                 "json", index + 1, DateTimeOffset.UnixEpoch, "ledger-test", $"ledger-event-{index}", "ledger-actor", index + 1)).ToArray());
     }
 
-    private static async Task<ApprovedTimeLedgerSnapshot> LedgerSnapshotAsync(ApprovedTimeLedgerProjectionHandler handler)
+    private static async Task<ApprovedTimeLedgerSnapshot> LedgerSnapshotAsync(
+        ApprovedTimeLedgerProjectionHandler handler, bool includeCorrection = true)
     {
         DomainSharedProjectionRebuildIdentity identity = LedgerIdentity(handler);
         DomainSharedProjectionRebuildCandidate candidate = await handler.CreateEmptyCandidateAsync(identity, Cancellation);
-        candidate = await handler.AccumulateAsync(identity, candidate, LedgerRequest(), Cancellation);
+        candidate = await handler.AccumulateAsync(identity, candidate, LedgerRequest(includeCorrection), Cancellation);
         return JsonSerializer.Deserialize<ApprovedTimeLedgerSnapshot>(candidate.State.Span, s_json).ShouldNotBeNull();
     }
 
     private static void SeedLargeSelectedSnapshot(
-        InMemoryReadModelStore store, SharedProjectionScope scope, ApprovedTimeLedgerSnapshot snapshot)
+        InMemoryReadModelStore store, SharedProjectionScope scope, ApprovedTimeLedgerSnapshot snapshot, string? preserveOwner = null)
     {
+        JsonObject? preserved = preserveOwner is not null ? snapshot.Owners[preserveOwner] : null;
         TimeEntryEvidenceReadModel template = TimeEntryEvidenceCompactStorage.Unpack(snapshot.Owners[LedgerEntry]);
         snapshot.Owners.Clear();
-        for (int index = 0; index < 501; index++)
+        if (preserveOwner is not null && preserved is not null)
+        {
+            snapshot.Owners[preserveOwner] = preserved;
+        }
+
+        int generatedCount = preserveOwner is not null ? 500 : 501;
+        for (int index = 0; index < generatedCount; index++)
         {
             var entry = new TimeEntryId($"time-entry-{index:D3}");
             TimeEntryEvidenceReadModel row = template with
@@ -268,7 +427,7 @@ public sealed class ApprovedTimeLedgerProjectionTests
     }
 
     private static async Task PublishSnapshotAsync(SharedProjectionEpochCoordinator coordinator, SharedProjectionScope scope,
-        ApprovedTimeLedgerSnapshot snapshot, string operation, bool seedOwner = false)
+        ApprovedTimeLedgerSnapshot snapshot, string operation, bool seedOwner = false, long ownerSequence = 4)
     {
         _ = await coordinator.RegisterWriterAsync(scope, ApprovedTimeLedgerEpoch.OrdinaryWriterId, Cancellation);
         Dictionary<string, long> positions = seedOwner ? new() { [LedgerEntry] = snapshot.Position } : [];
@@ -278,7 +437,7 @@ public sealed class ApprovedTimeLedgerProjectionTests
         await coordinator.CommitAsync(scope, operation, Cancellation, requireOwnerSequenceHandoff: seedOwner);
         if (seedOwner)
         {
-            await coordinator.SeedCapturedOwnerSequenceAsync(scope, operation, LedgerEntry, 4, Cancellation);
+            await coordinator.SeedCapturedOwnerSequenceAsync(scope, operation, LedgerEntry, ownerSequence, Cancellation);
             await coordinator.CompleteOwnerSequenceHandoffAsync(scope, operation, Cancellation);
         }
     }
@@ -412,9 +571,9 @@ public sealed class ApprovedTimeLedgerProjectionTests
     [InlineData(true)]
     public void LedgerReturnsAnEmptyPageWhenNormalizationFindsNoLifecycleEvents(bool terminalOnly)
     {
-        var terminal = CapabilityUsed("terminal-only-entry", "tenant-2");
+        var terminal = CapabilityUsed("terminal-only-entry", LedgerTenant);
         TimeEntryProjectionEvent[] history = terminalOnly
-            ? [Event("terminal", 1, new StoredMagicLinkUsed(terminal)) with { TenantId = "tenant-2" },
+            ? [Event("terminal", 1, new StoredMagicLinkUsed(terminal)),
                 Event("terminal-replay", 1, terminal)]
             : [];
 
@@ -425,6 +584,24 @@ public sealed class ApprovedTimeLedgerProjectionTests
         page.ProjectionFreshness.State.ShouldBe(ProjectionFreshnessState.Fresh);
         page.CanUseForExport.ShouldBeTrue();
         page.ExportReadinessDetail.ShouldBe("No approved ledger rows are available for export preview.");
+    }
+
+    [Theory]
+    [InlineData("foreign-envelope", "delivery tenant")]
+    [InlineData("foreign-payload", "event tenant")]
+    public void LedgerRejectsForeignTenantTerminalOnlyHistory(string violation, string diagnostic)
+    {
+        var terminal = CapabilityUsed("terminal-only-entry", violation == "foreign-payload" ? "tenant-2" : LedgerTenant);
+        TimeEntryProjectionEvent delivery = Event("terminal", 1, new StoredMagicLinkUsed(terminal));
+        if (violation == "foreign-envelope")
+        {
+            delivery = delivery with { TenantId = "tenant-2" };
+        }
+
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() =>
+            Projector().Project(LedgerTenant, [delivery], FreshCheckpoint(1), new()));
+
+        exception.Message.ShouldContain(diagnostic);
     }
 
     [Fact]
@@ -444,12 +621,12 @@ public sealed class ApprovedTimeLedgerProjectionTests
     }
 
     [Fact]
-    public void LedgerChecksTheFirstRetainedEnvelopeForIdenticalTerminalDeliveries()
+    public void LedgerRejectsForeignDuplicateEnvelopeRegardlessOfOrder()
     {
         var terminal = CapabilityUsed("terminal-only-entry", LedgerTenant);
         TimeEntryProjectionEvent local = Event("terminal", 1, terminal);
-        TimeEntryProjectionEvent foreign = Event("terminal-replay", 1, new StoredMagicLinkUsed(terminal with { }))
-            with { TenantId = "tenant-2" };
+        TimeEntryProjectionEvent localDuplicate = Event("terminal-replay", 1, new StoredMagicLinkUsed(terminal with { }));
+        TimeEntryProjectionEvent foreign = localDuplicate with { TenantId = "tenant-2" };
         TimeEntryProjectionEvent[] history =
         [
             Event("project-recorded", 1, Recorded(LedgerEntry, 45)),
@@ -458,12 +635,16 @@ public sealed class ApprovedTimeLedgerProjectionTests
         ];
 
         ApprovedTimeLedgerReadModel page = Projector().Project(
-            LedgerTenant, [.. history, local, foreign], FreshCheckpoint(3), new());
-
+            LedgerTenant, [.. history, local, localDuplicate], FreshCheckpoint(3), new());
         page.Items.ShouldHaveSingleItem().EventLineage.Select(item => item.EventName).ShouldBe(
             [nameof(TimeEntryRecorded), nameof(TimeEntrySubmitted), nameof(TimeEntryApproved)]);
+
         Should.Throw<InvalidOperationException>(() => Projector().Project(
-            LedgerTenant, [.. history, foreign, local], FreshCheckpoint(3), new()));
+            LedgerTenant, [.. history, local, foreign], FreshCheckpoint(3), new()))
+            .Message.ShouldContain("delivery tenant");
+        Should.Throw<InvalidOperationException>(() => Projector().Project(
+            LedgerTenant, [.. history, foreign, local], FreshCheckpoint(3), new()))
+            .Message.ShouldContain("delivery tenant");
     }
 
     [Fact]

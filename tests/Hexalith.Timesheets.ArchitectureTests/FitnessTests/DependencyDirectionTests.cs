@@ -197,36 +197,38 @@ public sealed class DependencyDirectionTests
             bool isHost = projectFile == hostProject;
             XElement[] packageReferences = project
                 .Descendants("PackageReference")
-                .Where(static reference => reference.Attribute("Include")?.Value.StartsWith("Hexalith.", StringComparison.Ordinal) == true)
+                .Where(static reference => reference.Attribute("Include")?.Value.StartsWith("Hexalith.", StringComparison.OrdinalIgnoreCase) == true)
                 .ToArray();
 
             foreach (XElement reference in packageReferences)
             {
                 string package = reference.Attribute("Include")!.Value;
-                (package.StartsWith("Hexalith.EventStore.", StringComparison.Ordinal)
-                    || package == "Hexalith.Works.Contracts"
-                    || (isHost && hostOnlyContracts.Contains(package, StringComparer.Ordinal))).ShouldBeTrue(projectFile);
+                (package.StartsWith("Hexalith.EventStore.", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(package, "Hexalith.Works.Contracts", StringComparison.OrdinalIgnoreCase)
+                    || (isHost && hostOnlyContracts.Contains(package, StringComparer.OrdinalIgnoreCase))).ShouldBeTrue(projectFile);
                 string.Join(";", reference.AncestorsAndSelf().Attributes("Condition").Select(static value => value.Value))
                     .Contains("'$(UseHexalithProjectReferences)' != 'true'", StringComparison.Ordinal).ShouldBeTrue(projectFile);
             }
 
             XElement[] sourceReferences = project.Descendants("ProjectReference").ToArray();
             foreach (XElement reference in sourceReferences
-                .Where(static reference => reference.Attribute("Include")?.Value.StartsWith("$(Hexalith", StringComparison.Ordinal) == true))
+                .Where(static reference => reference.Attribute("Include")?.Value.StartsWith("$(Hexalith", StringComparison.OrdinalIgnoreCase) == true))
             {
                 reference.Attribute("Condition")?.Value.ShouldBe("'$(UseHexalithProjectReferences)' == 'true'", projectFile);
             }
 
             string[] hostContractSourceReferences = sourceReferences
-                .Select(reference => Path.GetFileNameWithoutExtension(reference.Attribute("Include")!.Value.Replace('\\', '/')))
-                .Where(name => hostOnlyContracts.Contains(name, StringComparer.Ordinal))
+                .Select(static reference => reference.Attribute("Include")?.Value)
+                .Where(static value => value is not null)
+                .Select(static value => Path.GetFileNameWithoutExtension(value!.Replace('\\', '/')))
+                .Where(name => hostOnlyContracts.Contains(name, StringComparer.OrdinalIgnoreCase))
                 .ToArray();
             if (isHost)
             {
                 project.Descendants("IsPackable").Single().Value.ShouldBe("false");
                 hostContractSourceReferences.ShouldBe(hostOnlyContracts, ignoreOrder: true);
                 packageReferences.Select(reference => reference.Attribute("Include")!.Value)
-                    .Where(name => hostOnlyContracts.Contains(name, StringComparer.Ordinal))
+                    .Where(name => hostOnlyContracts.Contains(name, StringComparer.OrdinalIgnoreCase))
                     .ShouldBe(hostOnlyContracts, ignoreOrder: true);
             }
             else

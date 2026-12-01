@@ -111,8 +111,11 @@ public sealed class ApprovedTimeLedgerProjectionHandler(
                 next = _evidence.AppendSelectedSuffix(owner, request, item);
             }
 
-            snapshot.Owners[request.AggregateId] = next;
-            return [Write(snapshot with { Position = Math.Max(snapshot.Position, item.GlobalPosition) })];
+            Dictionary<string, JsonObject> owners = new(snapshot.Owners, StringComparer.Ordinal)
+            {
+                [request.AggregateId] = next
+            };
+            return [Write(snapshot with { Position = Math.Max(snapshot.Position, item.GlobalPosition), Owners = owners })];
         }
         catch (Exception exception) when (IsInvalidEvidence(exception))
         {

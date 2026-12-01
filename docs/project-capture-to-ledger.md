@@ -11,7 +11,7 @@ approval and correction lineage.
 | Provider | Source of authority |
 | --- | --- |
 | Tenant | Tenants supplies the actor's active membership and role through the EventStore gateway's `get-user-tenants` query. The tenant index must report current, complete evidence. |
-| Party | Parties through the EventStore gateway validates the contributor's Party in that tenant. |
+| Party | Parties through the EventStore gateway (`PartyDetail` / `party-detail` on domain `party`) validates the contributor's Party in that tenant. |
 | Project | Projects through the EventStore gateway validates the configured target and its lifecycle. |
 | Activity | The Timesheets tenant Activity Type catalog supplies active types and Project restrictions. The selected catalog generation needs complete Project policy coverage from an authoritative rebuild. |
 | Approval | The host configures Project approver Party IDs for the selected tenant and Project. Existing approval policy evaluates the actor and the requested action. |
@@ -34,7 +34,7 @@ gateway catalog and grant the service identity `tenants:read`. Assign its
 authenticated subject the `TenantOwner` role scoped to the enrolled tenant. The
 schema-three catalog uses the authority credential's
 `eventstore:surface=service` claim. Grant the service identity read access to
-Party detail in that tenant. Project lifecycle reads require an authenticated
+Party detail (`PartyDetail` / `party-detail` on domain `party`) in that tenant. Project lifecycle reads require an authenticated
 workload identity with `projects.read`, the audience configured by Projects,
 the `TenantOperator` or `TenantProjectAdministrator` role, and fresh Tenant
 authorization for the enrolled tenant. On the gateway, include
@@ -90,10 +90,12 @@ envelope has a maximum of 200 rows. Follow the returned cursor with the same
 filters. Each cursor is bound to the selected generation, its ETag, and the
 snapshot position. A ledger write in the tenant invalidates open cursors. On an
 empty `404` while following a cursor, start from the first page. The SDK ledger
-query requires cursor paging when continuing.
+query requires cursor paging when continuing; first-page `Offset: 0` is admitted
+only without a cursor.
 
 The EventStore SDK exposes the four Project command receivers on `POST /process`,
-delivers the named `approved-time-ledger` projection on `POST /project/v2`, and
+delivers the named `approved-time-ledger` projection on `POST /project/v2`,
+rebuilds shared projection epochs on `POST /project/rebuild/shared/v1`, and
 dispatches `QueryApprovedTimeLedger` on `POST /query`. The SDK receiver policies and
 Timesheets internal-listener guard apply to these routes. The query route requires
 SDK-verified delegated caller evidence. The signed aggregate ID must identify the
@@ -101,8 +103,8 @@ configured Project and match any Project filter in the payload.
 
 ## Dependency graph
 
-The Release build and focused workflow tests used EventStore **5.6.0**, Projects
-Contracts **2.0.0**, Parties Contracts **4.0.2**, and Tenants Contracts **8.1.1**
+The Release build and focused workflow tests used EventStore **5.8.0**, Projects
+Contracts **2.1.1**, Parties Contracts **4.0.3**, and Tenants Contracts **8.1.2**
 with .NET SDK **11.0.100**. Debug used the root-declared source revisions. The
 local workflow tests exercised the EventStore aggregate actor and SDK routes
 with in-memory state and controlled sibling gateway responses. All seven packed

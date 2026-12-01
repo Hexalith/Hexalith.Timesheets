@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
+using Hexalith.EventStore.Contracts.Authorization;
 using Hexalith.EventStore.Contracts.Commands;
 using Hexalith.EventStore.Contracts.Routing;
 using Hexalith.EventStore.Contracts.Streams;
@@ -55,13 +56,21 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         assembly.GetCustomAttributes(typeof(RouteCatalogAdapterSourceAttribute), false)
             .Single().ShouldBeOfType<RouteCatalogAdapterSourceAttribute>().SourceType
             .ShouldBe(typeof(TimesheetsRouteCatalogAdapters));
-        CompiledRouteCatalogDeclarations.Read([assembly]).Where(route => route.Kind == "command").Select(route => route.RouteId)
+        IReadOnlyList<RouteContractDeclaration> compiledRoutes = CompiledRouteCatalogDeclarations.Read([assembly]);
+        compiledRoutes.Where(route => route.Kind == "command").Select(route => route.RouteId)
             .ShouldBe(declared.Select(command => command.Route.RouteId), ignoreOrder: true);
-        RouteOperationContract[] operations = CompiledRouteCatalogDeclarations.ReadOperations([assembly])
-            .Where(operation => operation.Kind == "command").ToArray();
-        operations.Select(operation => operation.RouteId)
-            .ShouldBe(declared.Select(command => command.Route.RouteId), ignoreOrder: true);
-        foreach (RouteOperationContract operation in operations)
+        RouteContractDeclaration ledgerQuery = compiledRoutes.Single(route => route.Kind == "query");
+        ledgerQuery.RouteId.ShouldBe("timesheets-query-approved-time-ledger");
+        RouteCatalogValidator.ValidateDeclaration(ledgerQuery);
+        ledgerQuery.CredentialKind.ShouldBe("workload");
+        ledgerQuery.Operation.ShouldBe(EventStoreOperationIdentifiers.DomainServiceQuery);
+        ledgerQuery.Execution.ShouldNotBeNull().AliasPolicy.ShouldBe("exact");
+        ledgerQuery.Execution.TargetKind.ShouldBe("domain-service");
+        ledgerQuery.Execution.RequiresDelegatedContext.ShouldBeTrue();
+        IReadOnlyList<RouteOperationContract> allOperations = CompiledRouteCatalogDeclarations.ReadOperations([assembly]);
+        allOperations.Select(operation => operation.RouteId)
+            .ShouldBe(compiledRoutes.Select(route => route.RouteId), ignoreOrder: true);
+        foreach (RouteOperationContract operation in allOperations)
         {
             RouteCatalogValidator.ValidateOperationContract(operation);
             operation.Ingress.ShouldBe("internal");
@@ -132,12 +141,28 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
             Tenant(), Operator());
         AssertChanged(projectRecord, projectRecord with { Actor = otherActor }, entry.Value);
         AssertChanged(projectRecord, projectRecord with { Tenant = otherTenant }, entry.Value);
+        AssertChanged(projectRecord, projectRecord with
+        {
+            Command = projectRecord.Command with { DurationMinutes = projectRecord.Command.DurationMinutes + 15 }
+        }, entry.Value);
         AssertChanged(projectSubmit, projectSubmit with { Actor = otherActor }, entry.Value);
         AssertChanged(projectSubmit, projectSubmit with { Tenant = otherTenant }, entry.Value);
+        AssertChanged(projectSubmit, projectSubmit with
+        {
+            Command = projectSubmit.Command with { TimeEntrySubmissionId = new("different-submit") }
+        }, entry.Value);
         AssertChanged(projectApprove, projectApprove with { Actor = otherActor }, entry.Value);
         AssertChanged(projectApprove, projectApprove with { Tenant = otherTenant }, entry.Value);
+        AssertChanged(projectApprove, projectApprove with
+        {
+            Command = projectApprove.Command with { TimeEntryApprovalDecisionId = new("different-decision") }
+        }, entry.Value);
         AssertChanged(projectCorrect, projectCorrect with { Actor = otherActor }, entry.Value);
         AssertChanged(projectCorrect, projectCorrect with { Tenant = otherTenant }, entry.Value);
+        AssertChanged(projectCorrect, projectCorrect with
+        {
+            Command = projectCorrect.Command with { DurationMinutes = projectCorrect.Command.DurationMinutes + 15 }
+        }, entry.Value);
 
         IDeclaredIdempotencyIntentAdapter confirmationAdapter = adapters.Single(candidate =>
             candidate.CommandType == typeof(CommitTimeEntryConfirmation).FullName);

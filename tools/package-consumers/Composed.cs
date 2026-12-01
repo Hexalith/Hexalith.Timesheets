@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 
+using Hexalith.EventStore.Contracts.Authorization;
 using Hexalith.EventStore.Contracts.Projections;
 using Hexalith.EventStore.Contracts.Results;
 using Hexalith.EventStore.Contracts.Routing;
@@ -94,6 +95,13 @@ foreach (var (name, handler) in projections)
 
 VerifyBinding("query-approved-time-ledger", typeof(ApprovedTimeLedgerQueryHandler), "query",
     nameof(QueryApprovedTimeLedger), null, "query", typeof(QueryApprovedTimeLedger), typeof(ApprovedTimeLedgerReadModel));
+var ledgerQuery = routes.Single(candidate => candidate.RouteId == "timesheets-query-approved-time-ledger");
+if (ledgerQuery.CredentialKind != "workload"
+    || ledgerQuery.Operation != EventStoreOperationIdentifiers.DomainServiceQuery
+    || ledgerQuery.Execution is not { AliasPolicy: "exact", TargetKind: "domain-service", RequiresDelegatedContext: true })
+{
+    throw new InvalidOperationException("The composed catalog weakens query security metadata on timesheets-query-approved-time-ledger.");
+}
 
 void VerifyBinding(string slug, Type handler, string kind, string? message, string? projection, string method, Type request, Type result)
 {

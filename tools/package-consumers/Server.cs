@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.Loader;
 using System.Text.Json;
 
+using Hexalith.EventStore.Contracts.Authorization;
 using Hexalith.EventStore.Contracts.Results;
 using Hexalith.EventStore.Contracts.Routing;
 using Hexalith.EventStore.DomainService;
@@ -89,7 +90,10 @@ var expectedQuerySchema = RouteOperationSchema.Create(ledgerQuery, typeof(QueryA
     "internal", "UI-only", JsonSerializerOptions.Web);
 if (ledgerQuery.Domain != "timesheets" || ledgerQuery.Kind != "query"
     || ledgerQuery.MessageType != nameof(QueryApprovedTimeLedger) || ledgerQuery.ProjectionType is not null
-    || ledgerQuery.Execution?.HandlerType != typeof(ApprovedTimeLedgerQueryHandler).FullName
+    || ledgerQuery.CredentialKind != "workload"
+    || ledgerQuery.Operation != EventStoreOperationIdentifiers.DomainServiceQuery
+    || ledgerQuery.Execution is not { AliasPolicy: "exact", TargetKind: "domain-service", RequiresDelegatedContext: true }
+    || ledgerQuery.Execution.HandlerType != typeof(ApprovedTimeLedgerQueryHandler).FullName
     || methods[LedgerQueryRoute] != "query"
     || operations.Single(operation => operation.RouteId == LedgerQueryRoute).Digest != expectedQuerySchema.Digest)
 {

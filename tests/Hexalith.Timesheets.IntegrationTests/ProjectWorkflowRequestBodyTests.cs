@@ -1,12 +1,15 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 
 using Hexalith.EventStore.Client.Gateway;
 using Hexalith.EventStore.Contracts.Commands;
+using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.EventStore.Testing.Fakes;
 using Hexalith.Timesheets.Contracts.Commands.TimeEntries;
+using Hexalith.Timesheets.Contracts.Models;
 using Hexalith.Timesheets.Contracts.Queries.Reporting;
 using Hexalith.Timesheets.Contracts.ValueObjects;
 using Hexalith.Timesheets.Server.Authorization;
@@ -93,6 +96,8 @@ public sealed class ProjectWorkflowRequestBodyTests
                 (duplicate, "application/json", null),
                 (nestedDuplicate, "application/json", null),
                 ("{", "application/json", null),
+                (string.Empty, "application/json", null),
+                ("null", "application/json", null),
                 (json, "application/json; charset=unsupported", null),
                 (json, "application/json", "different-party")
             })
@@ -106,9 +111,55 @@ public sealed class ProjectWorkflowRequestBodyTests
                 (await response.Content.ReadAsStringAsync(cancellation)).ShouldBeEmpty();
             }
 
+            // Non-JSON media types do not match Accepts("application/json"), so routing falls back
+            // to the SDK's closed fallback policy before reaching the endpoint handler.
+            using var nonJsonContent = new StringContent(json, Encoding.UTF8, "text/plain");
+            using HttpResponseMessage nonJson = await PostHumanContentAsync(client, path, nonJsonContent, "approver",
+                idempotency: "non-json-media-type");
+            nonJson.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+            (await nonJson.Content.ReadAsStringAsync(cancellation)).ShouldBeEmpty();
+
+            if (pattern != "/api/timesheets/approved-ledger")
+            {
+                foreach ((string? key, string[]? keys) in new (string?, string[]?)[]
+                {
+                    (null, null),
+                    ("   ", null),
+                    (new string('k', 129), null),
+                    (null, ["first-key", "second-key"])
+                })
+                {
+                    using var keyContent = new StringContent(json, Encoding.UTF8, "application/json");
+                    using HttpResponseMessage response = await PostHumanContentAsync(client, path, keyContent, "approver",
+                        idempotency: key, idempotencyValues: keys);
+                    response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+                    response.Headers.CacheControl.ShouldNotBeNull().NoStore.ShouldBeTrue();
+                    (await response.Content.ReadAsStringAsync(cancellation)).ShouldBeEmpty();
+                }
+            }
+
             using var anonymousContent = new StringContent(json, Encoding.UTF8, "application/json");
             using HttpResponseMessage anonymous = await client.PostAsync(path, anonymousContent, cancellation);
             anonymous.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        }
+
+        foreach ((string mismatchPath, object mismatchBody) in new (string, object)[]
+        {
+            ($"/api/timesheets/time-entries/{Entry}/submit",
+                new SubmitTimeEntriesForApproval(new("submission"), [], TimeEntrySubmissionScope.SelectedEntries)),
+            ($"/api/timesheets/time-entries/{Entry}/submit",
+                new SubmitTimeEntriesForApproval(new("submission"), [new(Entry), new("other-entry")], TimeEntrySubmissionScope.SelectedEntries)),
+            ($"/api/timesheets/time-entries/{Entry}/submit",
+                new SubmitTimeEntriesForApproval(new("submission"), [new("other-entry")], TimeEntrySubmissionScope.SelectedEntries)),
+            ($"/api/timesheets/time-entries/{Entry}/approve", new ApproveTimeEntry(new("other-entry"), new("decision"))),
+            ($"/api/timesheets/time-entries/{Entry}/corrections", Correction(Capture("other-entry")))
+        })
+        {
+            using HttpResponseMessage response = await PostHumanAsync(client, mismatchPath, mismatchBody, "approver",
+                idempotency: "path-body-mismatch");
+            response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+            response.Headers.CacheControl.ShouldNotBeNull().NoStore.ShouldBeTrue();
+            (await response.Content.ReadAsStringAsync(cancellation)).ShouldBeEmpty();
         }
 
         guard.ReceivedCalls().ShouldBeEmpty();
@@ -120,5 +171,41 @@ public sealed class ProjectWorkflowRequestBodyTests
         supported.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         supported.Headers.CacheControl.ShouldNotBeNull().NoStore.ShouldBeTrue();
         await guard.Received(1).AuthorizeAsync(Arg.Any<TimesheetsAuthorizationRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Refuses Work-filtered ledger queries on both human and SDK surfaces while admitting Project reads.</summary>
+    [Fact]
+    public async Task LedgerEndpointsRefuseWorkFilterWithEmptyNotFound()
+    {
+        CancellationToken cancellation = TestContext.Current.CancellationToken;
+        using var root = new WebApplicationFactory<Program>();
+        var catalog = new HttpRouteCatalogFixture();
+        var gateway = Substitute.For<IEventStoreGatewayClient>();
+        using WebApplicationFactory<Program> host = CreateHost(root, catalog, new InMemoryReadModelStore(), gateway, unavailable: null);
+        using HttpClient client = host.CreateClient();
+        await SeedCatalogAsync(host);
+        await SeedLedgerAsync(host, requireOwnerHandoff: false);
+
+        using HttpResponseMessage baseline = await PostHumanAsync(client, "/api/timesheets/approved-ledger",
+            new QueryApprovedTimeLedger { Project = new(Project) }, "approver");
+        baseline.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await baseline.Content.ReadFromJsonAsync<ApprovedTimeLedgerReadModel>(cancellation)).ShouldNotBeNull()
+            .Items.ShouldHaveSingleItem().TimeEntryId.Value.ShouldBe(ExistingApprovedEntry);
+
+        foreach (QueryApprovedTimeLedger workQuery in new[]
+        {
+            new QueryApprovedTimeLedger { Work = new("work-1") },
+            new QueryApprovedTimeLedger { Project = new(Project), Work = new("work-1") }
+        })
+        {
+            using HttpResponseMessage human = await PostHumanAsync(client, "/api/timesheets/approved-ledger", workQuery, "approver");
+            human.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+            human.Headers.CacheControl.ShouldNotBeNull().NoStore.ShouldBeTrue();
+            (await human.Content.ReadAsStringAsync(cancellation)).ShouldBeEmpty();
+
+            QueryResult sdk = await QuerySdkAsync(host, client, catalog, LedgerEnvelope(Tenant, "approver", workQuery));
+            sdk.Success.ShouldBeFalse();
+            sdk.PayloadBytes.ShouldBeNull();
+        }
     }
 }

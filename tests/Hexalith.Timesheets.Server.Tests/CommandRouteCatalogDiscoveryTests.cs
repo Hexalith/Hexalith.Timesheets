@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 
+using Hexalith.EventStore.Contracts.Authorization;
 using Hexalith.EventStore.Contracts.Results;
 using Hexalith.EventStore.Contracts.Routing;
 using Hexalith.EventStore.DomainService;
@@ -67,7 +68,12 @@ public sealed class CommandRouteCatalogDiscoveryTests
         query.RouteId.ShouldBe(LedgerQueryRoute);
         query.MessageType.ShouldBe(nameof(QueryApprovedTimeLedger));
         query.ProjectionType.ShouldBeNull();
-        query.Execution!.HandlerType.ShouldBe(typeof(ApprovedTimeLedgerQueryHandler).FullName);
+        query.CredentialKind.ShouldBe("workload");
+        query.Operation.ShouldBe(EventStoreOperationIdentifiers.DomainServiceQuery);
+        query.Execution.ShouldNotBeNull().HandlerType.ShouldBe(typeof(ApprovedTimeLedgerQueryHandler).FullName);
+        query.Execution.AliasPolicy.ShouldBe("exact");
+        query.Execution.TargetKind.ShouldBe("domain-service");
+        query.Execution.RequiresDelegatedContext.ShouldBeTrue();
 
         var expectedIds = expected.Select(pair => "timesheets-" + pair.Slug).Append(LedgerQueryRoute);
         routes.Select(route => route.RouteId).ShouldBe(expectedIds, ignoreOrder: true);

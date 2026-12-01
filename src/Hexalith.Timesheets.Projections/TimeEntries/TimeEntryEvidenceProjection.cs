@@ -45,7 +45,17 @@ public sealed class TimeEntryEvidenceProjection
         IEnumerable<TimeEntryProjectionEvent> events,
         TimesheetsProjectionCheckpoint checkpoint)
     {
-        IReadOnlyList<TimeEntryProjectionEvent> canonical = TimeEntryStoredEventNormalizer.Normalize(events);
+        TimeEntryProjectionEvent[] delivered = [.. events];
+        // Validate every delivery envelope before normalization so duplicate deduplication
+        // cannot hide a foreign-tenant delivery or skip checks on terminal-only histories.
+        ValidateDeliveryTenants(delivered, tenantId);
+
+        IReadOnlyList<TimeEntryProjectionEvent> canonical = TimeEntryStoredEventNormalizer.Normalize(delivered);
+        foreach (TimeEntryProjectionEvent item in canonical)
+        {
+            ValidatePayloadTenant(item.Payload, tenantId);
+        }
+
         ILookup<TimeEntryId, TimeEntryProjectionEvent> streams = canonical
             .Select(static item => (Owner: LifecycleOwnerOf(item.Payload), Event: item))
             .Where(static item => item.Owner is not null)
@@ -54,14 +64,6 @@ public sealed class TimeEntryEvidenceProjection
         if (streams.Count == 0)
         {
             yield break;
-        }
-
-        // Validate all retained deliveries, including terminal and unrecognized events,
-        // before inspecting their payload tenants.
-        ValidateDeliveryTenants(canonical, tenantId);
-        foreach (TimeEntryProjectionEvent item in canonical)
-        {
-            ValidatePayloadTenant(item.Payload, tenantId);
         }
 
         foreach (IGrouping<TimeEntryId, TimeEntryProjectionEvent> stream in streams)

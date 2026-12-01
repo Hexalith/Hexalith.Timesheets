@@ -84,6 +84,57 @@ public sealed class TimeEntryEvidenceProjectionTests
             "tenant-1", [recording], FreshCheckpoint(1), new QueryTimeEntries()));
     }
 
+    [Theory]
+    [InlineData("foreign-envelope", "delivery tenant")]
+    [InlineData("foreign-payload", "event tenant")]
+    public void ListRejectsForeignTenantTerminalOnlyHistory(string violation, string diagnostic)
+    {
+        var used = new MagicLinkConfirmationCapabilityUsed(
+            new MagicLinkCapabilityId("capability-1"),
+            new TenantReference(violation == "foreign-payload" ? "tenant-2" : "tenant-1"),
+            Contributor(),
+            TimeEntryId(),
+            DateTimeOffset.UnixEpoch,
+            new MagicLinkAuditMetadata("magic-link", "capability-1"));
+        TimeEntryProjectionEvent delivery = Event("m1", 1, new StoredMagicLinkUsed(used));
+        if (violation == "foreign-envelope")
+        {
+            delivery = delivery with { TenantId = "tenant-2" };
+        }
+
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() =>
+            ListProjector().Project("tenant-1", [delivery], FreshCheckpoint(1), new QueryTimeEntries()));
+
+        exception.Message.ShouldContain(diagnostic);
+    }
+
+    [Fact]
+    public void ListRejectsForeignDuplicateEnvelopeRegardlessOfOrder()
+    {
+        var used = new MagicLinkConfirmationCapabilityUsed(
+            new MagicLinkCapabilityId("capability-1"),
+            new TenantReference("tenant-1"),
+            Contributor(),
+            new TimeEntryId("terminal-only-entry"),
+            DateTimeOffset.UnixEpoch,
+            new MagicLinkAuditMetadata("magic-link", "capability-1"));
+        TimeEntryProjectionEvent local = Event("m-terminal", 1, used);
+        TimeEntryProjectionEvent localDuplicate = Event("m-terminal-replay", 1, new StoredMagicLinkUsed(used with { }));
+        TimeEntryProjectionEvent foreign = localDuplicate with { TenantId = "tenant-2" };
+        TimeEntryProjectionEvent[] history = [Event("m1", 1, Recorded("time-entry-1", 45))];
+
+        TimeEntryQueryReadModel valid = ListProjector().Project(
+            "tenant-1", [.. history, local, localDuplicate], FreshCheckpoint(1), new QueryTimeEntries());
+        valid.Items.ShouldHaveSingleItem().TimeEntryId.ShouldBe(TimeEntryId());
+
+        Should.Throw<InvalidOperationException>(() => ListProjector().Project(
+            "tenant-1", [.. history, local, foreign], FreshCheckpoint(1), new QueryTimeEntries()))
+            .Message.ShouldContain("delivery tenant");
+        Should.Throw<InvalidOperationException>(() => ListProjector().Project(
+            "tenant-1", [.. history, foreign, local], FreshCheckpoint(1), new QueryTimeEntries()))
+            .Message.ShouldContain("delivery tenant");
+    }
+
     [Fact]
     public void CrossTenantMagicLinkTerminalIsRejected()
     {
