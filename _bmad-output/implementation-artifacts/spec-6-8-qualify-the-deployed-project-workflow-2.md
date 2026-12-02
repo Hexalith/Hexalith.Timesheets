@@ -42,20 +42,21 @@ context:
 
 ## Open Questions
 
-- **Deployment bundle and authorization.** Supply the path to the secure local operator configuration and authorize writes, restart and rebuild on that target, or wait for the owners to provision it and keep the gate open. The bundle needs the HTTPS Timesheets origin and SDK `/query` and `/process` URLs, enrolled tenant/Project/Activity Type/contributor/approver/second-tenant IDs, bearer and Dapr credentials, signing and restart hooks, one rebuild mode, and the EventStore verification procedure. Include the approved comment-suppression fixture and evidence method. See the operator guide and CLI help for the input names.
+- **Deployment bundle and authorization.** Provide a secure local configuration path and explicitly authorize qualification writes, restart, and rebuild on the exact deployment, or wait for Platform and Release to provision it and keep the gate open. The bundle must bind the release to its HTTPS endpoints, enrolled identities, credentials, committed catalog root and epoch, signer, restart and rebuild hooks or HTTP rebuild inputs, and approved EventStore evidence procedures and fixtures.
 
 ## Code Map
 
-- `scripts/qualify_project_workflow.py` — `_load_config` validates inputs, `run_qualification` compares ledger stages and probes isolation, and `build_parser` lists flags. Use an explicit new entry ID to correlate receipts. For HTTP rebuild, export complete authoritative histories after the new events commit and before the runner reads the file.
-- Platform `3176ef63c52a990c9bff05051273436315096bb8` adds the Release `project-staging` chart profile and `eng/timesheets-deployment/story-6-8-operator-handoff.md`. The staging foundation checkpoint remains blocked. The handoff lists pending production EventStore catalog trust, digest-pinned release artifacts, enrolled scope, and target-bound deployment and qualification approval.
-- `docs/project-capture-to-ledger.md` describes owner prerequisites and the runner. `docs/launch-readiness.md` holds historical receipts and the release gate. `_bmad-output/implementation-artifacts/sprint-status.yaml` holds the Story 6.8 status.
+- `scripts/qualify_project_workflow.py` validates input in `_load_config`, compares stages in `run_qualification`, and lists inputs in `build_parser`. Use a fresh `--entry-id` for correlation. For HTTP rebuild, refresh complete authoritative histories after the new events commit and before the restart hook returns.
+- Platform `3176ef63c52a990c9bff05051273436315096bb8` pins `eng/timesheets-deployment/story-6-8-operator-handoff.md`. The 2026-12-01 foundation checkpoint records 42 unresolved checks. Production catalog trust and readback, digest-pinned release artifacts, enrollment, and target-bound approval remain pending.
+- `docs/project-capture-to-ledger.md` describes prerequisites. `docs/launch-readiness.md` and `_bmad-output/implementation-artifacts/sprint-status.yaml` record the gate and story status.
 
 ## Tasks & Acceptance
 
 **Execution:**
 - [ ] `scripts/qualify_project_workflow.py` — Run against the authorized deployment and save sanitized JSON and Markdown receipts.
-- [ ] Deployed EventStore — Correlate successful `/process` admission and `/project/v2` delivery, stateful denials and zero persisted effects for second-tenant probes, and committed generation promotion with the post-rebuild snapshot. Verify suppression using an approved fixture with populated comments.
-- [ ] Launch register, operator guide and sprint status — Record the deployed artifact revisions, environment, routes and sanitized outcomes. Close Story 6.8 after all evidence passes.
+- [ ] Platform operator handoff — Correlate the four owner events, `/process`, and `/project/v2` delivery. Verify renewed host and actor identities over durable stores and tie committed generation promotion to the new snapshot and source position.
+- [ ] Platform operator handoff — Verify absence of events and disclosure for absent and existing second-tenant streams at all three stages. Run the separate populated-comment fixture and prove comment presence at source and suppression on both ledger surfaces. The runner omits comment fields on positive writes and sends null current state on direct negative process probes.
+- [ ] `docs/launch-readiness.md`, `docs/project-capture-to-ledger.md`, and `sprint-status.yaml` — Record the deployed graph, routes and sanitized receipts. Close Story 6.8 after acceptance.
 
 **Acceptance Criteria:**
 - Given the authorized deployment, when the workflow runs across restart and shared rebuild, then the CLI exits `0` and the operator evidence corroborates persisted state, isolation, comment suppression and promotion.
@@ -72,4 +73,5 @@ context:
 **Commands:**
 - Deployed CLI — exit `0` with sanitized receipts and matching ledger values at all three stages.
 - EventStore operator checks — correlated receiver, owner-stream and promotion evidence.
-- `run-with-temp env PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v` — 52 passed during planning.
+- `run-with-temp env PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v` — 52 passed on 2026-12-01.
+- `run-with-temp env PYTHONDONTWRITEBYTECODE=1 python3 scripts/qualify_project_workflow.py` — Exit `2`, `target_or_credentials_unavailable`, zero routes exercised.
