@@ -17,23 +17,16 @@ DOTNET_CLI_HOME=/tmp/dotnet-cli-home dotnet build Hexalith.Timesheets.slnx --con
 ```
 
 Use the same dependency graph for restore, build, and the built test executables.
-Compare `HexalithEventStoreVersion` in the imported catalog with the default
-forwarded by the selected Works checkout. This checkout uses
-`references/Hexalith.Builds/Props/Directory.Packages.props` and
-`references/Hexalith.Works/Directory.Build.props`. Honor an explicit
-`HexalithWorksRoot`, the references-first/sibling-second fallback, and any alternate
-Builds import when locating the actual inputs. When the selected defaults differ,
-pass `-p:HexalithEventStoreVersion=<catalog version>` to **both** local commands
-above, then run the newly built Debug executables as documented in
-[README](../README.md#build-and-test). On 2026-10-21 both defaults are `3.126.0`, so
-no override is needed at this checkout. The Works forwarding-policy follow-up
-remains open; do not carry a historical `3.125.1` workaround into a newer catalog.
-
-The Timesheets Works adapter and its test project now preserve Configuration
-on external source references during solution traversal. The [integration handoff results](../_bmad-output/implementation-artifacts/tests/five-integration-handoffs.md)
-record this bounded correction. It does not close version propagation: NuGet
-restore drops per-reference AdditionalProperties metadata, so the
-conditional catalog-derived override above still applies to both commands.
+In Debug/source mode, `Directory.Solution.props`, `Directory.Solution.targets`,
+and `Directory.Build.targets` automatically propagate the evaluated consuming
+`HexalithEventStoreVersion` (including explicit caller overrides) to Works source
+references during both restore and build, while preserving `Configuration` on
+external source references during solution traversal. The documented Debug/source
+commands above require no `-p:HexalithEventStoreVersion` workaround; run the newly
+built Debug executables as documented in [README](../README.md#build-and-test).
+[Build and hosting verification](../_bmad-output/implementation-artifacts/tests/five-build-and-hosting-deferrals.md)
+and [integration handoff results](../_bmad-output/implementation-artifacts/tests/five-integration-handoffs.md)
+record the verified propagation and configuration behavior.
 
 Release uses published sibling NuGet packages exclusively. Both
 `Directory.Solution.props` and `Directory.Build.props` default an unspecified

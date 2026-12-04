@@ -65,45 +65,53 @@ Before working in a Hexalith repository, locate, read, and follow
   below, not in the shared baseline text above the markers.
 
 <!-- bmad:context -->
-<!-- Verified 2026-10-20 against d72899b4489aaca0b9a9b96d0ac267165920caf8. Managed by bmad-project-context; edits inside this block are replaced on refresh. Keep anything you want preserved outside the markers. -->
+<!-- Verified 2026-12-04 against a40dde014ec083084358e6751a7729d0e5b5beb7. Managed by bmad-project-context; edits inside this block are replaced on refresh. Keep anything you want preserved outside the markers. -->
 
 ## timesheets
 
-Hexalith Timesheets is a tenant-scoped effort-evidence module: time capture, approval, confirmation, reporting, and finance export. Persistence and hosting start from `hexalith-llm-instructions.md` and `hexalith-state-instructions.md`. Planning lives in `_bmad-output/planning-artifacts/`. Boundaries are in `docs/boundary-decision-record.md`; the overall launch verdict in `docs/launch-readiness.md` is **FAIL** while deployed acceptance remains unfinished.
+Hexalith Timesheets is a tenant-scoped effort-evidence module on .NET 11 / C# / Dapr / Aspire 17: time capture, approval, confirmation, reporting, and finance export. Persistence and hosting start from `hexalith-llm-instructions.md` and `hexalith-state-instructions.md`. Planning lives in `_bmad-output/planning-artifacts/`. Boundaries are in `docs/boundary-decision-record.md`; the overall launch verdict in `docs/launch-readiness.md` is **FAIL** while deployed acceptance remains unfinished.
 
 ## Policy
 
-- Never persist Timesheets domain state through SQL, EF, Redis, Dapr `SaveStateAsync`/`GetStateAsync`, local JSON, or direct projection mutation; add write paths through Hexalith.EventStore.
+- Stay infrastructure-agnostic behind Dapr and `Hexalith.EventStore` abstractions; never persist Timesheets domain state through SQL, EF, Redis, Dapr `SaveStateAsync`/`GetStateAsync`, local JSON, or direct projection mutation — add write paths through `Hexalith.EventStore`.
+- Do not reimplement capabilities owned by other Hexalith modules (`EventStore`, `Memories`, `FrontComposer`, `Tenants`, `Parties`, `Projects`, `Works`); consume or extend the owning module and keep Timesheets code minimal and pragmatic.
 - Store sibling Tenant, Party, Project, and Work identifiers only; never copy their owned data into events or read models.
 - Treat JWT claims and caller-submitted context as evidence; authorize through server-side gates.
-- Do not add a Timesheets UI project. Timesheets supplies contracts and FrontComposer metadata; a consuming FrontComposer host owns rendered Fluent UI V5 behavior and browser/WCAG evidence.
-- This repo ships `Hexalith.Timesheets.AppHost` and `Hexalith.Timesheets.ServiceDefaults` (architecture tests require them). Do not delete them, do not add topology or a second host, and change them only when a story names those projects.
+- Do not add a Timesheets UI project; supply contracts and FrontComposer metadata while a consuming FrontComposer host owns rendered Fluent UI V5 behavior and browser/WCAG evidence.
+- Keep `Hexalith.Timesheets.AppHost` and `Hexalith.Timesheets.ServiceDefaults` (architecture tests require them); do not delete them, add topology or a second host, or edit them unless a story names those projects.
+- Verify Dapr, .NET, and Aspire APIs against official Dapr docs (`https://docs.dapr.io/`) and Microsoft Learn (`https://learn.microsoft.com/`).
 
 ## Where things are
 
-- Aggregates and command services: `src/Hexalith.Timesheets.Server` (`src/Hexalith.Timesheets` is the HTTP host).
-- Works ports and opt-in DI: `src/Hexalith.Timesheets.Works`
-- `references/Hexalith.Works` is the sole default checkout. MSBuild preserves an explicit `HexalithWorksRoot`; otherwise it resolves `references/Hexalith.Works` first and `../Hexalith.Works` second. Treat the supplied checkout as read-only. Never initialize a repository-root `Hexalith.Works` checkout.
+- Aggregates and command services: `src/Hexalith.Timesheets.Server` (`src/Hexalith.Timesheets` is the unpacked HTTP host and the only project permitted to reference sibling `Projects`/`Parties`/`Tenants` Contracts).
+- Shared read-model helpers and stored event wrappers: `src/Hexalith.Timesheets.ReadModels` (consumed by `Server` and `Projections`; `Server` preserves CLR namespaces via type forwarding).
 - Rebuildable projections: `src/Hexalith.Timesheets.Projections`
+- Works ports and opt-in DI: `src/Hexalith.Timesheets.Works`
+- `references/Hexalith.Works` is the sole default checkout; MSBuild preserves explicit `HexalithWorksRoot`, otherwise resolves `references/Hexalith.Works` first and `../Hexalith.Works` second. Treat it as read-only and never initialize a repo-root `Hexalith.Works` checkout.
+- Opt-in Project capture-to-ledger workflow and Story 6.8 qualification: `docs/project-capture-to-ledger.md`
+- Packaging, 7-consumer validation, and Timesheets 3.0.0 route-discovery split: `docs/ci-cd.md`
 - Launch classifications, approval sources, and gates: `docs/launch-readiness.md`
-- Historical performance measurements and wire-path waiver: `docs/performance-evidence.md`
+- Historical performance measurements, Story 6.9 fold benchmarks, and wire-path waiver: `docs/performance-evidence.md`
 
 ## Running and verifying
 
-- Use the SDK in `global.json` (`11.0.100`, `rollForward: latestPatch`). The AppHost SDK is `17.0.0`; Timesheets overrides the imported Builds catalog's Aspire 13.6.5 family to the matching 17.0.0 line. C# AppHosts require `AspireUseCliBundle=true` and Aspire CLI `17.0.0`.
-- Restore/build `Hexalith.Timesheets.slnx` with matching local Debug/source-reference mode: `dotnet restore Hexalith.Timesheets.slnx -p:Configuration=Debug -p:UseHexalithProjectReferences=true -m:1 /nr:false`, then `dotnet build Hexalith.Timesheets.slnx --configuration Debug --no-restore -p:UseHexalithProjectReferences=true -warnaserror -m:1 /nr:false`.
-- CI workflows exist under `.github/workflows/`; CI/CD uses Release/published packages. Never mix these restore/build graphs. Works source edges receive the evaluated consuming EventStore version, including explicit caller overrides; the documented Debug/source commands require no version workaround.
-- Prefix `DOTNET_CLI_HOME=/tmp/dotnet-cli-home` in restricted environments. Run all six built xUnit v3 executables individually under `tests/<Project>/bin/Debug/net11.0/<Project>`, including `Hexalith.Timesheets.Works.Tests`. `global.json` selects Microsoft.Testing.Platform; alternatively use `dotnet test --project <project.csproj> --configuration Debug --no-build -p:UseHexalithProjectReferences=true` for each project. See README commands.
-- Performance lanes require `TIMESHEETS_PERF=1`; the local Dapr journey requires `TIMESHEETS_LIVE_DAPR=1` and its isolated fixture. Default skips are not runtime acceptance.
+- Use the SDK in `global.json` (`11.0.100`, `rollForward: latestPatch`), AppHost SDK `17.0.0` (keep `Directory.Packages.props` `Update="Aspire.*"` aligned at `17.0.0`), `AspireUseCliBundle=true`, and Aspire CLI `17.0.0`.
+- Restore and build `Hexalith.Timesheets.slnx` in matching Debug/source-reference mode (`Directory.Build.props` defaults to `Release` and `HXT0002` rejects mixed graphs): `dotnet restore Hexalith.Timesheets.slnx -p:Configuration=Debug -p:UseHexalithProjectReferences=true -m:1 /nr:false`, then `dotnet build Hexalith.Timesheets.slnx --configuration Debug --no-restore -p:UseHexalithProjectReferences=true -warnaserror -m:1 /nr:false`.
+- CI workflows under `.github/workflows/` use Release/published packages; never mix restore/build graphs. Works source edges receive the evaluated consuming EventStore version automatically — no version workaround is needed.
+- Prefix `DOTNET_CLI_HOME=/tmp/dotnet-cli-home` in restricted environments. Run all six built xUnit v3 executables individually under `tests/<Project>/bin/Debug/net11.0/<Project>`, including `Hexalith.Timesheets.Works.Tests` (or `dotnet test --project <project.csproj> --configuration Debug --no-build -p:UseHexalithProjectReferences=true` per project under Microsoft.Testing.Platform).
+- After Debug/source builds, run compiled AppHost probes with `DOTNET_CLI_HOME=/tmp/dotnet-cli-home python3 scripts/check_magic_link_apphost_guards.py --configuration-only` (CI runs `--configuration Release`).
+- Performance lanes require `TIMESHEETS_PERF=1`; the isolated local Dapr journey requires `TIMESHEETS_LIVE_DAPR=1` and `TMPDIR` outside any `.git` tree (e.g., `TMPDIR=/var/tmp`) when running `scripts/run_isolated_magic_link_dapr.py`. Default skips grant no runtime acceptance.
 
 ## Conventions that differ from defaults
 
-- Keep the authorization, tenant/reference validation, policy, and unavailable projection/reporting defaults in `AddTimesheetsServerKernel` fail-closed (`DenyAll*` / `Unavailable*`). The kernel also registers the concrete EventStore magic-link loader, gateway, and read-model store; the default Dapr-backed store requires `DaprClient`, supplied by the composed HTTP host through `AddEventStoreDomainService`. Standalone tests can instead pre-register `IEventStoreGatewayClient`, `IReadModelStore`, and `IReadModelBatchStore` seams, as `RuntimeRegistrationTests.ServerKernelResolvesConcreteMagicLinkLoaderWithoutLoaderOverride` demonstrates. Bind Works validation or planned effort only via `AddTimesheetsWorksReferenceValidation` / `AddTimesheetsWorksPlannedEffortReporting` after an `IWorksQueryChannel` is registered.
-- Keep aggregates pure (`Handle`/`Apply`); I/O stays in services and the host.
+- Keep authorization, tenant/reference validation, policy, and unavailable projection/reporting defaults in `AddTimesheetsServerKernel` fail-closed (`DenyAll*` / `Unavailable*`). The kernel registers the concrete EventStore magic-link loader, gateway, read-model store, and finance audit recorder (`EventStoreApprovedTimeExportAuditRecorder`); the default Dapr store needs `DaprClient` from `AddEventStoreDomainService`, while standalone tests can pre-register `IEventStoreGatewayClient`, `IReadModelStore`, and `IReadModelBatchStore` (see `RuntimeRegistrationTests.ServerKernelResolvesConcreteMagicLinkLoaderWithoutLoaderOverride`). Bind Works validation or planned effort via `AddTimesheetsWorksReferenceValidation` / `AddTimesheetsWorksPlannedEffortReporting` with an `IWorksQueryChannel` registered.
+- Keep `Projections` and `ReadModels` independent of `Server`, and keep aggregates pure (`Handle`/`Apply`) with all I/O in services and the host.
+- Route discovery is split in Timesheets 3.0.0: `TimesheetsProjectionRouteCatalogDeclarations.Commands` intentionally returns `[]` without an `[Obsolete]` warning. Discover both `Server` (`TimesheetsRouteCatalogDeclarations`) and `Projections`, or discover a composed host (`TimesheetsHostRouteCatalogDeclarations`) alone — never both a composed host and an owner assembly.
+- Reserve `finance-export-<ULID>` streams exclusively for immutable finance export receipts; refusals on those streams must return `DomainResult.NoOp()`, never rejection events.
 
 ## Known pitfalls
 
 - Do not stage `references/` submodule gitlinks unless the change owns that pointer.
-- The HTTP host registers the projection assembly and EventStore processing. Capability-index, Time Entry evidence, and tenant Activity Type catalog handlers have composed and historical isolated local persistence proof. Missing state still fails closed. The 2026-10-26 local pass is historical; the current Aspire 13.6.4 runtime remains unqualified after the 2026-10-28 admission refusal and failed shared-state preservation baseline. See `_bmad-output/implementation-artifacts/tests/remaining-repair-and-guidance-deferrals.md`; source/package builds and configuration-only probes grant no runtime acceptance. Deployed authority/shared-rebuild acceptance remains unfinished (Story 3.6). Do not restore the obsolete unwired-index diagnosis or infer deployed acceptance from local proof.
+- The HTTP host registers the projection assembly and EventStore processing (10 commands, 5 named projections, and `QueryApprovedTimeLedger`), and missing state fails closed. Earlier 2026-10-18/2026-10-26 local runs are historical; the current Aspire 17.0.0 local runtime remains unqualified after the 2026-11-22 metadata `ERR_DIRECT_INVOKE` (HTTP 500) failure, and deployed acceptance remains unfinished across Stories 3.6, 3.7, and 6.8 (see `docs/launch-readiness.md`). Source/package builds, configuration-only probes, and local in-process proof grant no runtime or deployed acceptance; do not restore the obsolete unwired-index diagnosis.
 
 <!-- /bmad:context -->
