@@ -1,7 +1,7 @@
 ---
 type: migration
 title: "Timesheets BMad Method v6 to v7 migration"
-status: in-progress
+status: done
 created: 2026-12-04
 ---
 
@@ -268,21 +268,61 @@ Matches can be unchanged evidence paths, paths to moved records, historical link
 
 ## Verification record
 
-Only the backup, inventory, and scoped baseline inspection have run. Every migration check is pending approval and execution.
+Completed on 2026-12-04T20:56+01:00. Commits are local only. Launch and deployed acceptance were not run and remain unchanged.
 
 | Check | Expected proof | Result |
 | --- | --- | --- |
-| Source accounting | Compare the recursive snapshot to the final disposition map. Every file is present as a live item, archived original, or explicitly unchanged path. Hash archive and sealed evidence against the backup. | Pending |
-| Document shape | Verify run folders kept sidecars and dates, named main files or routers exist, and initiative, backlog, and archive roots exist with `.gitkeep` wherever otherwise empty. | Pending |
-| Version retention | Verify each dated proposal, readiness report, and source run is still independently accessible. | Pending |
-| Ticket parser and parity | Run `uv run _bmad/method/scripts/tickets.py --project-root "$PWD" status _bmad-output/initiative-timesheets`. Confirm six epics and 49 entries, with mapped status totals and no separate backlog leaves. | Pending |
-| Entry and plan lookup | Run `tickets.py` `find` for all 49 IDs. Verify 48 joined plans, entry-only 6.10, 57 archived secondary records, and no epic story leaves. | Pending |
-| Status, baselines, retrospectives | Verify supported types, unchanged scope and acceptance status, canonical retrospectives and evidence-backed verdicts. Record every missing trusted baseline. | Pending |
-| Requirement trace | Run `tickets.py` `trace` and check every `covers` against the parent. Confirm all 23 FRs have traced entries. Verify explicit prerequisites resolve. | Pending |
-| Pre-release specs | Recheck for the `spec-<slug>.md` plus `.memlog.md` folder shape. No fold is expected. If one is found, record companion and scoped CAP mappings according to the Method migration. | Pending |
-| Path integrity | Check live internal and repository-relative references, preserving targets and anchors. Separate pre-existing dead links and inventory the external updates by file and line. | Pending |
-| Initiative and output selection | Resolve config with installed scripts. Confirm the personal active initiative and unchanged repo-local output folder. | Pending |
-| Nested module config paths | Verify no configured module-owned output moved with the planning folder. | Pending |
-| Git scope | Confirm a single repository owns the store, unrelated edits and submodule gitlinks are untouched, and staging/commits contain neither the backup nor personal setting. | Pending |
-| Backup | Retain verified snapshot path and current ignore status. Confirm no commit includes it. | Snapshot verified before plan; final check pending |
-| Decisions and reporting | Record choices, status conflicts, unresolved references, baseline gaps, and all check results here before marking done. Recheck later Method migration detection and report next steps. | Pending |
+| Source accounting | Compare the recursive snapshot to the final disposition map. Every file is present as a live item, archived original, or explicitly unchanged path. Hash archive and sealed evidence against the backup. | Pass. Checked all 6,893 snapshot files. Moved 155 tracked files, wrote 24 new artifacts, and retained 6,480 sealed evidence files at their original paths and SHA-256 digests. |
+| Document shape | Verify run folders kept sidecars and dates, named main files or routers exist, and initiative, backlog, and archive roots exist with `.gitkeep` wherever otherwise empty. | Pass. All original run sidecars are accounted for. Main documents, routers, initiative, backlog, and archive roots exist. |
+| Version retention | Verify each dated proposal, readiness report, and source run is still independently accessible. | Pass. Each dated proposal, readiness report, and run was preserved separately. |
+| Ticket parser and parity | Run `uv run _bmad/method/scripts/tickets.py --project-root "$PWD" status _bmad-output/initiative-timesheets`. Confirm six epics and 49 entries, with mapped status totals and no separate backlog leaves. | Pass. Six epics and 49 entries: 44 done, 3 in progress, 1 in review, and 1 planned. No standalone backlog leaves. |
+| Entry and plan lookup | Run `tickets.py` `find` for all 49 IDs. Verify 48 joined plans, entry-only 6.10, 57 archived secondary records, and no epic story leaves. | Pass. All 49 individual lookups succeeded. There are 48 joined plans, entry-only 6.10, and 57 archived secondary records. |
+| Status, baselines, retrospectives | Verify supported types, unchanged scope and acceptance status, canonical retrospectives and evidence-backed verdicts. Record every missing trusted baseline. | Pass with historical baseline gaps listed below. Five combined retrospectives preserve all seven originals. None claims a new verdict. |
+| Requirement trace | Run `tickets.py` `trace` and check every `covers` against the parent. Confirm all 23 FRs have traced entries. Verify explicit prerequisites resolve. | Pass. The installed trace reports clean across six epics and all 23 initiative FRs. The Story 6.8 prerequisite resolves to Story 6.7. |
+| Pre-release specs | Recheck for the `spec-<slug>.md` plus `.memlog.md` folder shape. No fold is expected. If one is found, record companion and scoped CAP mappings according to the Method migration. | Not applicable. No conversion or pre-release fold shape exists, so there is no CAP mapping from a folded spec to check. |
+| Path integrity | Check live internal and repository-relative references, preserving targets and anchors. Separate pre-existing dead links and inventory the external updates by file and line. | Pass for the migration. Checked 839 resolvable rendered paths and 64 retained anchors. Pre-existing issues and outside-store follow-up are recorded below. |
+| Initiative and output selection | Resolve config with installed scripts. Confirm the personal active initiative and unchanged repo-local output folder. | Pass. The installed status command without an explicit initiative resolves the personal selection and reports the repository store. |
+| Nested module config paths | Verify no configured module-owned output moved with the planning folder. | Pass. No module-owned output folder moved and installer-owned configuration is unchanged. |
+| Git scope | Confirm a single repository owns the store, unrelated edits and submodule gitlinks are untouched, and staging/commits contain neither the backup nor personal setting. | Pass. One repository owns the store. User edits, gitlinks, backup, and private settings remain outside the migration commits. |
+| Backup | Retain verified snapshot path and current ignore status. Confirm no commit includes it. | Pass. Snapshot intact and ignored at .v6-v7-migration-backup-20261204-2003. |
+| Decisions and reporting | Record choices, status conflicts, unresolved references, baseline gaps, and all check results here before marking done. Recheck later Method migration detection and report next steps. | Pass. Approved scope, tracker choices, known gaps, and verification are recorded. The follow-on preview migration does not match the final layout. |
+
+## Final notes
+
+- No trustworthy primary baseline was found for 1.11, 2.3, 3.1, 3.3, 3.4, 3.6, 5.2, 6.1, 6.8. These plans have no inferred baseline. The archived records retain their original metadata.
+- Backed-up and archived sources remain the historical record. The ignored backup can be removed by Jerome once satisfied.
+- Method migration 2 for the v7 preview layout does not apply. Both initiative and epic indexes are already under their own tickets directories.
+- Use Sofia (bmad-agent-po) to maintain the initiative and ticket tree. The next eligible story can be passed directly to bmad-build without pulling a leaf file. Use bmad-code-review for a historical plan, bmad-retrospective for an epic, and bmad-project-context for later repo instruction updates if desired.
+
+### Pre-existing path and anchor observations
+
+- Unresolved v6 path in _bmad-output/implementation-artifacts/3-6-implement-eventstore-backed-magic-link-state-loading.md — /home/administrator/hexalith-retirement-investigation-evidence/20261015t140709z-s427-expired-recovery-preparation/TIMESHEETS-REVIEWED-PACKET.md
+- Unresolved v6 path in _bmad-output/implementation-artifacts/3-6-implement-eventstore-backed-magic-link-state-loading.md — …
+- Unresolved v6 path in _bmad-output/implementation-artifacts/3-6-resume-checkpoint.md — /home/administrator/hexalith-retirement-investigation-evidence/20261015t140709z-s427-expired-recovery-preparation/TIMESHEETS-REVIEWED-PACKET.md
+- Unresolved v6 path in _bmad-output/implementation-artifacts/spec-3-6-deployment-authority-runtime-continuation.md — ../../references/Hexalith.EventStore/_bmad-output/implementation-artifacts/evidence/6-4-historical-retirement-20261018/authority-overlay.json
+- Anchor not found in the v6 target for _bmad-output/implementation-artifacts/3-6-implement-eventstore-backed-magic-link-state-loading.md — deferred-work.md#deferred-from-code-review-of-3-6-implement-eventstore-backed-magic-link-state-loading-2026-09-14
+- Anchor not found in the v6 target for _bmad-output/implementation-artifacts/3-6-implement-eventstore-backed-magic-link-state-loading.md — deferred-work.md#deferred-from-code-review-of-spec-3-6-implement-eventstore-backed-magic-link-state-loading-8md-2026-10-04
+- Anchor not found in the v6 target for _bmad-output/implementation-artifacts/3-6-implement-eventstore-backed-magic-link-state-loading.md — deferred-work.md#deferred-from-story-36-spec-15-verification-and-review-2026-10-08
+
+### Outside-store files with references to relocated records
+
+These files were not edited by the migration. Update current links separately as needed. Scope excludes pinned historical URLs and paths to preserved evidence.
+
+- .github/copilot-instructions.md — lines 72
+- AGENTS.md — lines 72
+- CLAUDE.md — lines 72
+- docs/deployed-magic-link-acceptance.md — lines 110
+- docs/deployed-magic-link-platform-candidate-recheck.md — lines 582, 678
+- docs/deployed-magic-link-qualification-handoff.md — lines 90
+- docs/launch-readiness.md — lines 16, 37, 41, 71, 75, 76, 77, 78, 79, 80, 81, 82, 98, 116, 117, 118, 119, 122, 123, 127, 128, 129, 130, 133, 139, 140, 141, 145, 151, 172, 185, 526, 545, 581, 598, 609, 623, 635, 650, 667, 684, 689, 969, 971, 989, 993, 1017, 1056
+- docs/local-magic-link-dapr-proof.md — lines 38, 88, 300, 312, 1125
+- docs/performance-evidence.md — lines 14
+
+### Local migration commits before the verification record
+
+- b337573 — docs(bmad): checkpoint the approved Method v7 migration plan
+- 6852de1 — docs(bmad): move planning artifacts into the Timesheets initiative
+- 1e26763 — docs(bmad): move v6 tracking and build records into their v7 locations
+- baa076b — docs(bmad): write the Timesheets v7 tickets and build plans
+- b8e29b6 — docs(bmad): relocate the deferred work ledger and test summaries
+- 1aa6ee3 — docs(bmad): rebase live references after the Method migration
