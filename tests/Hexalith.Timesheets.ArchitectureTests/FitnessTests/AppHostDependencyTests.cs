@@ -14,7 +14,7 @@ public sealed class AppHostDependencyTests
     [Fact]
     public void AppHostSdkTracksTheLocalAspireHostingOverride()
     {
-        const string approvedAspireVersion = "17.0.0";
+        const string approvedAspireVersion = "17.0.1";
         string appHostVersion = ReadAppHostSdkVersion();
         string hostingVersion = ReadLocalPackageVersionOverride("Aspire.Hosting");
 
