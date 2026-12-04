@@ -3,13 +3,14 @@ title: "Hexalith.Timesheets — Product Requirements Document"
 status: final
 created: 2026-06-18
 updated: 2026-11-21
+type: "prd"
 ---
 
 # PRD: Hexalith.Timesheets
 
 ## 0. Document Purpose
 
-This PRD specifies v1 of **Hexalith.Timesheets**, the Hexalith module for recording, approving, correcting, and reporting time spent against **Project** and **Work** references. It builds on the product brief and its addendum. The glossary is in §4, the numbered functional requirements are in §5, and §16 records current acceptance. [Product brief](../../briefs/brief-timesheets-2026-06-18/brief.md) · [Brief addendum](../../briefs/brief-timesheets-2026-06-18/addendum.md)
+This PRD specifies v1 of **Hexalith.Timesheets**, the Hexalith module for recording, approving, correcting, and reporting time spent against **Project** and **Work** references. It builds on the product brief and its addendum. The glossary is in §4, the numbered functional requirements are in §5, and §16 records current acceptance. [Product brief](../brief-timesheets-2026-06-18/brief-timesheets-2026-06-18.md) · [Brief addendum](../brief-timesheets-2026-06-18/addendum.md)
 
 ## 1. Vision
 
@@ -70,7 +71,7 @@ Primary sources used for the landscape check are captured in `addendum.md`.
 - **Approval State** — a Time Entry can be Draft, Submitted, Approved, or Rejected. A Timesheet Period has its own approval record with values Submitted, Approved, or Rejected.
 - **Correction State** — None, Corrected, or Superseded. An entry can remain Approved as an additive correction supersedes its earlier values.
 - **Lock State** — Unlocked, LockedFromDirectEdit, or SupersededLocked. This determines whether an entry accepts a direct edit.
-- **Ledger row state** — Current or Superseded. The row state identifies which version of the approved evidence a reader is viewing. [Published state vocabulary](../../../../src/Hexalith.Timesheets.Contracts/ValueObjects/TimesheetsEnums.cs)
+- **Ledger row state** — Current or Superseded. The row state identifies which version of the approved evidence a reader is viewing. [Published state vocabulary](../../../src/Hexalith.Timesheets.Contracts/ValueObjects/TimesheetsEnums.cs)
 - **Timesheet Period** — a weekly or monthly review artifact grouping a Contributor's Time Entries for submission and approval.
 - **Approver** — an authorized Party that can approve or reject Time Entries or Timesheet Periods.
 - **Correction** — an additive, auditable change that fixes or supersedes a prior Time Entry without silently rewriting history.
@@ -103,7 +104,7 @@ Timesheets verifies the Project or Work reference before recording a Draft and a
 **Consequences (testable):**
 - Project Reference validation uses a Projects-owned API/projection/adapter; Work Reference validation uses a Works-owned API/projection/adapter.
 - Timesheets stores stable IDs and minimal correlation metadata only; it does not copy Project, Work, or Party display state.
-- A protected write, including Draft capture, requires fresh evidence that the target is valid and authorized for this tenant. Missing, stale, or denied target authority blocks the write before an entry event is recorded. Tenant policy may permit showing a stale display label after the target check succeeds. [Draft capture criteria](../../../implementation-artifacts/1-7-record-draft-time-entry-against-project-or-work.md)
+- A protected write, including Draft capture, requires fresh evidence that the target is valid and authorized for this tenant. Missing, stale, or denied target authority blocks the write before an entry event is recorded. Tenant policy may permit showing a stale display label after the target check succeeds. [Draft capture criteria](../tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-record-draft-time-entry-against-project-or-work-plan.md)
 
 #### FR-3: Preserve entry history and correction lineage
 
@@ -125,7 +126,7 @@ A Contributor can submit Draft Time Entries for review individually or as part o
 **Consequences (testable):**
 - Submission changes Approval State from Draft to Submitted and records submitter, timestamp, and submission scope.
 - Submission validates required fields, Target Reference status, Activity Type validity, and policy-required comments.
-- When a contributor submits selected entries and policy permits partial submission, valid entries can proceed. Each blocked entry returns its ID and field-specific guidance. Submitting a whole Timesheet Period follows FR-7. [Selected-entry submission](../../../implementation-artifacts/2-1-submit-draft-time-entries-for-approval.md)
+- When a contributor submits selected entries and policy permits partial submission, valid entries can proceed. Each blocked entry returns its ID and field-specific guidance. Submitting a whole Timesheet Period follows FR-7. [Selected-entry submission](../tickets/epic-submission-approval-period-review-and-corrections/tickets/story-submit-draft-time-entries-for-approval-plan.md)
 - A rejected entry can be corrected and resubmitted without losing rejection reason history.
 
 #### FR-5: Approve or reject individual Time Entries
@@ -134,7 +135,7 @@ An Approver can approve a submitted Time Entry without giving a reason. Rejectio
 
 **Consequences (testable):**
 - Approval changes the entry to Approved and makes it eligible for the Approved-Time Ledger.
-- Rejection changes the entry to Rejected and records the approver, timestamp, and reason. A missing or blank rejection reason leaves the entry Submitted and emits no rejection event. [Entry approval and rejection](../../../implementation-artifacts/2-3-approve-or-reject-submitted-time-entries.md)
+- Rejection changes the entry to Rejected and records the approver, timestamp, and reason. A missing or blank rejection reason leaves the entry Submitted and emits no rejection event. [Entry approval and rejection](../tickets/epic-submission-approval-period-review-and-corrections/tickets/story-approve-or-reject-submitted-time-entries-plan.md)
 - An Approver cannot approve their own Time Entry unless policy explicitly allows it (§14.2).
 
 #### FR-6: Lock approved entries against direct edits
@@ -153,8 +154,8 @@ A Contributor can submit a weekly or monthly Timesheet Period containing their T
 **Consequences (testable):**
 - A Timesheet Period is scoped to one Contributor, one Tenant, and one weekly or monthly period.
 - Period submission records the included Time Entry IDs and the period boundary.
-- On whole-period submission, if any included entry fails validation, Timesheets emits neither a period-submission event nor an entry-submission event for that request. It returns the valid entry IDs and identifies the fields that need correction on each blocked entry so the contributor can retry the whole period. [Period submission criteria](../../../implementation-artifacts/2-7-submit-timesheet-periods.md)
-- An interrupted whole-period operation stays pending until the period decision and each required entry transition can be verified. An authorized retry after restart completes outstanding effects once. [Recovery criteria](../../epics.md#story-610-recover-interrupted-period-submissions-and-reviews)
+- On whole-period submission, if any included entry fails validation, Timesheets emits neither a period-submission event nor an entry-submission event for that request. It returns the valid entry IDs and identifies the fields that need correction on each blocked entry so the contributor can retry the whole period. [Period submission criteria](../tickets/epic-submission-approval-period-review-and-corrections/tickets/story-submit-timesheet-periods-plan.md)
+- An interrupted whole-period operation stays pending until the period decision and each required entry transition can be verified. An authorized retry after restart completes outstanding effects once. [Recovery criteria](../archive-v6/epics.md#story-610-recover-interrupted-period-submissions-and-reviews)
 - Period approval does not erase entry-level states; it records grouped review evidence and locks approved included entries from direct edit.
 
 #### FR-8: Reconcile entry-level and period-level approval
@@ -174,7 +175,7 @@ Timesheets authorizes Approvers using tenant and project/work context.
 - Entry and period approval fail closed when approver authority cannot be resolved.
 - The approval check can use Tenants membership/roles and Project/Work-specific approver projections.
 - Tenant admins and Project or Work approvers act under server-resolved policy. Providers have explicit precedence, and contradictory decisions at the same precedence deny approval. The provider owns the role names (§14.2).
-- If the highest-precedence applicable provider group is unavailable, approval is denied even when a lower-priority tenant or finance provider would allow it. [Authority policy and follow-up](../../../implementation-artifacts/2-2-enforce-timesheet-approval-authority-policy.md)
+- If the highest-precedence applicable provider group is unavailable, approval is denied even when a lower-priority tenant or finance provider would allow it. [Authority policy and follow-up](../tickets/epic-submission-approval-period-review-and-corrections/tickets/story-enforce-timesheet-approval-authority-policy-plan.md)
 
 ### 5.3 Activity Type Catalogs
 
@@ -230,7 +231,7 @@ External contributors can confirm or adjust a specific Time Entry through Magic-
 **Consequences (testable):**
 - Magic links are single-use, apply to one contribution confirmation, expire by policy, and require no full account login (§14.4).
 - Issuance, display, confirmation, and adjustment support tenant-owned Activity Types for both Project and Work targets. New issuance and adjustment require an active, selectable tenant type. A Project target applies its catalog restrictions. A Work target uses its own scope without inferring a Project.
-- A valid link may display and confirm the entry’s recorded tenant type after deactivation or exclusion by its Project. The usual capability, scope, and authorization checks still apply. [Magic-link selection and historical confirmation](../../../implementation-artifacts/tests/five-magic-link-consistency-deferrals.md)
+- A valid link may display and confirm the entry’s recorded tenant type after deactivation or exclusion by its Project. The usual capability, scope, and authorization checks still apply. [Magic-link selection and historical confirmation](../../implementation-artifacts/tests/five-magic-link-consistency-deferrals.md)
 - Expired, invalid, or already-used links reveal no tenant, Project, Work, Party, or Time Entry details.
 - Valid-link details include comment text only when explicit external-confirmation policy allows it with the required redaction; otherwise it is omitted, including when policy is missing.
 - Confirmed Magic-Link Confirmation entries are attributed to the external Contributor Party and retain link-use audit metadata.
@@ -264,7 +265,7 @@ Timesheets reports actual time by Project and Work item, including planned-vs-ac
 **Consequences (testable):**
 - Project reports roll up Time Entries by Project Reference and period.
 - Work reports roll up Time Entries by Work Reference. The default host reports planned effort as unavailable. An activated Works adapter can supply an estimate for comparison (§8).
-- If the planned value is missing or cannot be trusted or disclosed, show authorized actuals with their own freshness and mark the plan unavailable, or deny the read when policy requires it. Calculate a variance only when Works supplies an authorized estimate with a compatible unit. [Planned-effort reporting criteria](../../../implementation-artifacts/4-8-implement-works-planned-effort-reporting-adapter.md)
+- If the planned value is missing or cannot be trusted or disclosed, show authorized actuals with their own freshness and mark the plan unavailable, or deny the read when policy requires it. Calculate a variance only when Works supplies an authorized estimate with a compatible unit. [Planned-effort reporting criteria](../tickets/epic-approved-time-ledger-reporting-and-finance-export/tickets/story-implement-works-planned-effort-reporting-adapter-plan.md)
 - Reports do not require Timesheets to copy Project hierarchy or Work lifecycle state.
 
 #### FR-18: Maintain the Approved-Time Ledger
@@ -272,7 +273,7 @@ Timesheets reports actual time by Project and Work item, including planned-vs-ac
 Timesheets maintains a projection of approved time suitable for downstream finance, billing, and audit consumers.
 
 **Consequences (testable):**
-- An authorized ledger row includes Time Entry ID, Contributor Party ID, Target Reference, date, duration, Activity Type, Billable Flag, approval metadata, and correction lineage. A direct ledger read includes comment text only when the row’s projection policy explicitly permits it. A denied or missing inclusion decision omits text from the row and its original and corrected values while preserving authorized identifiers and lineage. [Ledger disclosure criteria](../../../implementation-artifacts/4-2-project-approved-time-ledger-from-domain-events.md)
+- An authorized ledger row includes Time Entry ID, Contributor Party ID, Target Reference, date, duration, Activity Type, Billable Flag, approval metadata, and correction lineage. A direct ledger read includes comment text only when the row’s projection policy explicitly permits it. A denied or missing inclusion decision omits text from the row and its original and corrected values while preserving authorized identifiers and lineage. [Ledger disclosure criteria](../tickets/epic-approved-time-ledger-reporting-and-finance-export/tickets/story-project-approved-time-ledger-from-domain-events-plan.md)
 - Superseded or corrected approved entries remain visible with lineage.
 - The ledger can be rebuilt from events and does not become authoritative storage.
 
@@ -284,7 +285,7 @@ Authorized finance/accounting consumers can export approved billable time.
 - Export filters include tenant, Project Reference, Work Reference, Contributor, Activity Type, period, and Billable Flag.
 - Export output includes stable IDs and correction lineage sufficient for downstream reconciliation.
 - Preview and generation evaluate the same trusted tenant export policy and each row’s export permission. Both must allow a comment before it can appear in generated CSV or returned rows, including original and corrected values. Redaction preserves IDs and correction lineage. Missing required export policy blocks the action.
-- The v1 preview service returns readiness, freshness, row count, and effective disclosure policy for the authorized scope. Its response contains no evidence rows or comment text. Preview creates neither a file nor an export audit event. [Preview contract](../../../../src/Hexalith.Timesheets.Contracts/Models/ApprovedTimeExportPreviewReadModel.cs)
+- The v1 preview service returns readiness, freshness, row count, and effective disclosure policy for the authorized scope. Its response contains no evidence rows or comment text. Preview creates neither a file nor an export audit event. [Preview contract](../../../src/Hexalith.Timesheets.Contracts/Models/ApprovedTimeExportPreviewReadModel.cs)
 - If a caller requests a full export while browsing a later page, Timesheets starts at the first page of the authorized scope or explicitly rejects the request. Each matching row appears once in deterministic order at one ledger version, including requested superseded rows. If the service cannot verify completeness or a single version, it withholds both the CSV and returned rows.
 - Before delivery, Timesheets verifies a durable receipt for the request identity, requester, filter scope, row count, format version, and hash of the CSV bytes. Rejection or uncertainty withholds both bytes and rows. Retrying after a lost acknowledgement, including after restart, yields one matching receipt. Reusing the identity for different scope or content cannot authorize delivery.
 - Export does not calculate rates, invoice totals, taxes, payroll values, or revenue recognition.
@@ -377,7 +378,7 @@ Timesheets references Projects, Works, Parties, Tenants, and EventStore instead 
 - **Hexalith.Tenants** — tenant lifecycle, membership, roles, access projections, and fail-closed tenant isolation.
 - **Hexalith.Parties** — Contributor identity and display hydration. Timesheets stores Party IDs, not personal data.
 - **Hexalith.Projects** — Project Reference validation, project-level Activity Type scope, project manager/approver context, and project reporting roll-up context.
-- **Hexalith.Works** owns Work Reference validation, planned effort, and AI-agent execution context. In the default host, Work capture is denied and planned effort is unavailable. Live activation is waived until Platform supplies a live Works query channel and enables the relevant validation or reporting adapter (Stories 1.10 and 4.8). A separate waiver covers detection of stale Works state until Works supplies sufficient freshness evidence. [Launch-scope classification](../../../../docs/launch-readiness.md#launch-scope-classification)
+- **Hexalith.Works** owns Work Reference validation, planned effort, and AI-agent execution context. In the default host, Work capture is denied and planned effort is unavailable. Live activation is waived until Platform supplies a live Works query channel and enables the relevant validation or reporting adapter (Stories 1.10 and 4.8). A separate waiver covers detection of stale Works state until Works supplies sufficient freshness evidence. [Launch-scope classification](../../../docs/launch-readiness.md#launch-scope-classification)
 - **Hexalith.FrontComposer** — generated/admin UI metadata and internal operational surfaces where suitable.
 
 ## 9. Data Governance and Audit Requirements
@@ -394,8 +395,8 @@ Timesheets references Projects, Works, Parties, Tenants, and EventStore instead 
 
 - **Security and authorization.** All command, query, API, Magic-Link Confirmation, export, and admin paths enforce tenant and resource gates. JWT tenant claims are not sufficient by themselves; local tenant/resource authorization decides access.
 - **Reliability.** Projections tolerate at-least-once delivery, duplicate events, replay, and rebuild. Reads expose stale/rebuilding/unavailable states instead of pretending data is fresh.
-- **Performance.** NFR10 targets 500 ms p95 for common command acknowledgements in a warmed local service. NFR11 targets 2 seconds p95 for common Project and Work reports filtered by tenant, Project, and period. Historical in-process measurements passed for the command pipeline and reads over seeded projections. The release owner tracks the waiver for the EventStore/Dapr persistence and transport path with the owners of Stories 1.11 and 4.10. Revisit it when representative persisted fixtures can measure end-to-end latency. [Measured scenarios and waiver](../../../../docs/performance-evidence.md)
-- **Ledger performance qualification.** The reporting owner agrees on a representative tenant volume and budgets for elapsed time and memory allocation. At that volume, compare the existing and revised ledger reads under the same load and verify identical effective rows, superseded lineage, and CSV bytes. [Story 6.9](../../epics.md#story-69-reduce-repeated-ledger-folds-while-preserving-evidence)
+- **Performance.** NFR10 targets 500 ms p95 for common command acknowledgements in a warmed local service. NFR11 targets 2 seconds p95 for common Project and Work reports filtered by tenant, Project, and period. Historical in-process measurements passed for the command pipeline and reads over seeded projections. The release owner tracks the waiver for the EventStore/Dapr persistence and transport path with the owners of Stories 1.11 and 4.10. Revisit it when representative persisted fixtures can measure end-to-end latency. [Measured scenarios and waiver](../../../docs/performance-evidence.md)
+- **Ledger performance qualification.** The reporting owner agrees on a representative tenant volume and budgets for elapsed time and memory allocation. At that volume, compare the existing and revised ledger reads under the same load and verify identical effective rows, superseded lineage, and CSV bytes. [Story 6.9](../archive-v6/epics.md#story-69-reduce-repeated-ledger-folds-while-preserving-evidence)
 - **Observability.** Logs and traces use structured metadata and correlation IDs without logging event payloads, comments, personal data, tokens, secrets, or full command bodies.
 - **Accessibility.** Any rendered Timesheets surface in a consuming FrontComposer host follows Hexalith/FrontComposer/Fluent UI V5 rules and targets WCAG 2.2 AA (NFR13). Timesheets contracts and metadata express accessible semantics; component and browser conformance require consumer-host evidence.
 - **Compatibility.** Event and contract evolution is additive and serialization-tolerant. Do not remove or rename previously emitted event fields.
@@ -440,7 +441,7 @@ Timesheets references Projects, Works, Parties, Tenants, and EventStore instead 
 
 Launch readiness requires: passing tenant-isolation tests, approval/correction evidence tests, projection rebuild tests, export contract tests, privacy/logging scans, a documented owns-vs-references boundary decision, concrete launch-scope integration adapters implemented in their owning feature phases, and performance evidence for the stated command/report targets. Story-complete evidence is not the same as launch-complete evidence: unresolved host wiring, runtime fixtures, consumer-host rendering/accessibility, deployment, stakeholder acceptance, legal-hold sign-off, or formally accepted waivers must remain visible in the launch-readiness record.
 
-Story 6.7 requires a Project approver and contributor to be able to complete capture, submission, approval, additive correction, and ledger readback through supported release entry points. To qualify that workflow under Story 6.8, the release owner must repeat it with production-equivalent providers in an authorized tenant. After restart and again after rebuilding projections, the ledger must return the same row identities, effective values, and correction lineage. A caller from a second tenant must be denied access to read or change the first tenant’s entry. The release owner records the deployed evidence in the launch register. [Epic 6](../../epics.md#epic-6-qualify-project-time-and-finance-evidence) · [Launch register](../../../../docs/launch-readiness.md)
+Story 6.7 requires a Project approver and contributor to be able to complete capture, submission, approval, additive correction, and ledger readback through supported release entry points. To qualify that workflow under Story 6.8, the release owner must repeat it with production-equivalent providers in an authorized tenant. After restart and again after rebuilding projections, the ledger must return the same row identities, effective values, and correction lineage. A caller from a second tenant must be denied access to read or change the first tenant’s entry. The release owner records the deployed evidence in the launch register. [Epic 6](../archive-v6/epics.md#epic-6-qualify-project-time-and-finance-evidence) · [Launch register](../../../docs/launch-readiness.md)
 
 ## 14. Open Questions
 
@@ -453,7 +454,7 @@ Story 6.7 requires a Project approver and contributor to be able to complete cap
 7. **Export format (Q7)** — **[RESOLVED 2026-09-12]** Deterministic approved-time CSV v1 is the launch export. Stories 4.5/4.6 supplied the original CSV and reconciliation evidence. Stories 6.1–6.3 own the outstanding finance delivery criteria in FR-19. Structured API/webhook export is post-v1 and needs a named downstream consumer and contract story.
 8. **Comment sensitivity (Q8)** — **[RESOLVED 2026-09-12]** Comments are sensitive unstructured evidence. Authorized internal display is policy-controlled; external confirmation display, diagnostics, and export are excluded by default. External disclosure requires explicit policy/redaction; missing comment policy fails trust-bearing actions closed. Richer tenant classification/redaction schemes are post-v1. Story 1.4 implements the baseline; legal-hold and tenant-policy configuration remain separate launch concerns.
 
-9. **Carrying previously approved entries into another period** — Deferred to post-v1. The product owner will decide whether a later period may include previously approved entries when revisiting period approval policy. [Launch register](../../../../docs/launch-readiness.md#launch-scope-classification)
+9. **Carrying previously approved entries into another period** — Deferred to post-v1. The product owner will decide whether a later period may include previously approved entries when revisiting period approval policy. [Launch register](../../../docs/launch-readiness.md#launch-scope-classification)
 
 ## 15. Assumptions Index
 
@@ -463,8 +464,8 @@ Section 14 records settled policy and deferred decisions. The reporting owner st
 
 ## 16. Decision History and Current Acceptance — 2026-11-20
 
-**Release decision: FAIL.** The November 20 audit of v2.1.1 found gaps in finance delivery, workload-authenticated confirmation, and the production Project approval-to-ledger path. The nine audit follow-ups entered the backlog on November 20. Story 6.10 tracks the subsequent period recovery decision. The onboarding instructions were corrected. Finance delivery requires Stories 6.1–6.3, external API confirmation and recording reliability are tracked in 6.4–6.5, and production composition and deployed Project qualification are tracked separately in 6.7 and 6.8. [November 20 change proposal](../../sprint-change-proposal-2026-11-20.md) · [Sprint status](../../../implementation-artifacts/sprint-status.yaml)
+**Release decision: FAIL.** The November 20 audit of v2.1.1 found gaps in finance delivery, workload-authenticated confirmation, and the production Project approval-to-ledger path. The nine audit follow-ups entered the backlog on November 20. Story 6.10 tracks the subsequent period recovery decision. The onboarding instructions were corrected. Finance delivery requires Stories 6.1–6.3, external API confirmation and recording reliability are tracked in 6.4–6.5, and production composition and deployed Project qualification are tracked separately in 6.7 and 6.8. [November 20 change proposal](../sprint-change-proposal-2026-11-20/sprint-change-proposal-2026-11-20.md) · [Sprint status](../archive-v6/sprint-status.yaml)
 
-The October 26 isolated magic-link journey demonstrated persistence and restart locally. Deployed authority, legacy inventory and continuity, shared rebuild, and ingress privacy remain open under Stories 3.6 and 3.7 (FR-14). Tenant policy configuration, legal-hold sign-off, and product UAT also await their owners. Stories 5.1 and 5.2 closed their scoped reconciliations. Package currency remains **CONCERNS**. The release owner maintains the dated evidence and waivers in the [launch register](../../../../docs/launch-readiness.md).
+The October 26 isolated magic-link journey demonstrated persistence and restart locally. Deployed authority, legacy inventory and continuity, shared rebuild, and ingress privacy remain open under Stories 3.6 and 3.7 (FR-14). Tenant policy configuration, legal-hold sign-off, and product UAT also await their owners. Stories 5.1 and 5.2 closed their scoped reconciliations. Package currency remains **CONCERNS**. The release owner maintains the dated evidence and waivers in the [launch register](../../../docs/launch-readiness.md).
 
-The September 12 decisions on catalog governance, CSV v1, comment sensitivity, and consumer-host UI ownership still apply. Richer comment classification and structured API/webhook export remain post-v1. [September 12 change proposal, §4.6](../../sprint-change-proposal-2026-09-12.md)
+The September 12 decisions on catalog governance, CSV v1, comment sensitivity, and consumer-host UI ownership still apply. Richer comment classification and structured API/webhook export remain post-v1. [September 12 change proposal, §4.6](../sprint-change-proposal-2026-09-12/sprint-change-proposal-2026-09-12.md)

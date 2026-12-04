@@ -10,7 +10,7 @@
 
 The AppHost has an isolated Development-only selection for the SDK's compiled eight-route Timesheets owner, exact gateway/Timesheets receiver cohort, closed Dapr policies and private catalog custody. The runner checks a fresh owned Redis and actual component/sidecar identities, then requires committed SDK receiver and workload observations before fixture requests. The extended journey checks valid, forged, undeclared and same-key conflicting requests against EventStore streams and Dapr read models, including restart/rebuild readback. These checks are implemented, but this attempt did **not** execute them live.
 
-Matching Debug/source solution restore and warnings-as-errors build pass with zero warnings/errors. The isolated runner's Python suite passes **216/216**, including the private-profile and foreign-inventory privacy checks. Focused catalog HTTP cases pass **30/30**, and LaunchReadiness cases pass **16/16**. The single [`--route-catalog` attempt](../evidence/3-6/20261102-route-catalog-live-proof/README.md) exited 1 at idle admission because a separate EventStore AppHost already owned eight Dapr applications. The runner created no fixture infrastructure, owner profile, AppHost or domain state and did not read or lock shared Redis. Its no-resource finalizer completed. Exact live receiver/workload observations, persisted EventStore/Dapr end state, restart/rebuild preservation, source identity across runtime and owned-resource cleanup are **unobserved**; the no-resource finalizer is not runtime cleanup proof. Current Aspire 13.6.4 and deployed acceptance remain unqualified. Story 3.6 stays in progress and launch stays **FAIL**.
+Matching Debug/source solution restore and warnings-as-errors build pass with zero warnings/errors. The isolated runner's Python suite passes **216/216**, including the private-profile and foreign-inventory privacy checks. Focused catalog HTTP cases pass **30/30**, and LaunchReadiness cases pass **16/16**. The single [`--route-catalog` attempt](../../../../implementation-artifacts/evidence/3-6/20261102-route-catalog-live-proof/README.md) exited 1 at idle admission because a separate EventStore AppHost already owned eight Dapr applications. The runner created no fixture infrastructure, owner profile, AppHost or domain state and did not read or lock shared Redis. Its no-resource finalizer completed. Exact live receiver/workload observations, persisted EventStore/Dapr end state, restart/rebuild preservation, source identity across runtime and owned-resource cleanup are **unobserved**; the no-resource finalizer is not runtime cleanup proof. Current Aspire 13.6.4 and deployed acceptance remain unqualified. Story 3.6 stays in progress and launch stays **FAIL**.
 
 ### Offline native enrollment/execution revision — 2026-10-16 11:09 UTC
 
@@ -19,7 +19,7 @@ revision are complete: **135 synthetic tests**, **13 built LaunchReadiness**,
 three independent review layers/follow-ups and **19 addressed finding rows**.
 Final manifest SHA-256: `c71f38517e02ea5bc7fa176cfb1abe8f12b43b499fbe6f74fbdc339d91f0b23d`; active binding v4. The original supplement
 `a7b9bf06139cec3022fbced5fe182b42c773b9a7099c40c84162893a766e2631` remains unchanged.
-[Exact source, packet, commands, review and missing evidence](../evidence/3-6/20261016t103632z-native-enrollment-execution-bindings/README.md).
+[Exact source, packet, commands, review and missing evidence](../../../../implementation-artifacts/evidence/3-6/20261016t103632z-native-enrollment-execution-bindings/README.md).
 
 At **2026-10-16T11:09:28Z** the new offline verifier exits 0: 89 packet files,
 56 original supplement files, 140 v4 files, 348 historical files, six original
@@ -52,7 +52,7 @@ at **07:51:58 UTC** reports `candidateExpired=false`, `executionApprovalReady=fa
 and operational gate closed. The unchanged ceiling is **2026-10-16T16:27:56Z**.
 The existing ArchitectureTests executable passes **13/13 LaunchReadiness**
 checks in **0.130s**, without failures, errors or skips. No build, synthetic
-rerun or live/deployed test is claimed. [Exact commands and results](../evidence/3-6/20261016t075158z-build-resume-recheck/README.md)
+rerun or live/deployed test is claimed. [Exact commands and results](../../../../implementation-artifacts/evidence/3-6/20261016t075158z-build-resume-recheck/README.md)
 record the independent investigation and unchanged external blockers.
 
 ### Offline native measurement qualification (2026-10-16)
@@ -73,8 +73,8 @@ six sources. At 06:56:14 UTC candidateExpired=false; unchanged ceiling
 2026-10-16T16:27:56Z. Built LaunchReadiness passes13/13. Initial failures,
 reviewed source snapshots and all packet revisions remain retained.
 
-[Receipt](../evidence/3-6/20261016t065614z-native-measurement-qualification/verification.json)
-and [current prerequisite](../evidence/3-6/20261016t065614z-native-measurement-qualification/NEXT-PREREQUISITE.md)
+[Receipt](../../../../implementation-artifacts/evidence/3-6/20261016t065614z-native-measurement-qualification/verification.json)
+and [current prerequisite](../../../../implementation-artifacts/evidence/3-6/20261016t065614z-native-measurement-qualification/NEXT-PREREQUISITE.md)
 record exact bindings and unresolved blockers. No executable measurement approval
 is ready; live activation is unconditionally closed. Story3.6/Epic3/4.27 remain
 in progress, spec-23 draft,4.1 closed,release FAIL. No operational evidence added.
@@ -86,7 +86,7 @@ Platform owns sources and sanitized evidence at observed HEAD
 `3a29fe039320ab13d95ff7d9801761dad72bfed9`. Existing/concurrent changes are
 preserved. Fresh RID `20261015t162756z` uses explicit `packet-v4.json`, SHA-256
 `1ed5eec5579adeedf7e49519fcba125656caacbaaeaffb6509c49b6575714b14`.
-The [exact next approval](../evidence/3-6/20261015t162631z-fresh40-offline-preparation/NEXT-PREREQUISITE.md)
+The [exact next approval](../../../../implementation-artifacts/evidence/3-6/20261015t162631z-fresh40-offline-preparation/NEXT-PREREQUISITE.md)
 is **Administrator protected local static transport preflight only**; no
 actual config/preflight, authentication or API/provider/IAM work has run.
 
@@ -125,9 +125,9 @@ No revision changes policy time: prepared **2026-10-15T16:27:56Z**, ceiling ends
 original signatures authenticate and the failed canonical OIDC hash matches.
 The old 162-file inventory has 161 matches; pre-existing Platform sprint drift
 is recorded rather than overwritten or reported clean. The dated v2 receipt
-remains separate from the [final verification](../evidence/3-6/20261015t162631z-fresh40-offline-preparation/verification.json).
+remains separate from the [final verification](../../../../implementation-artifacts/evidence/3-6/20261015t162631z-fresh40-offline-preparation/verification.json).
 
-In Timesheets, SDK **10.0.401** matches `global.json`. The existing executable
+In Timesheets, SDK **10.0.401** matches `../../../../../global.json`. The existing executable
 passed **13/13 LaunchReadiness tests in 0.127s**, no failures/errors/skips:
 
 ```bash
@@ -176,7 +176,7 @@ performed no cryptographic verification. Synthetic signatures/provider versions
 prove metadata refusals only. All **30 scoped private checksum entries** match.
 
 The existing document fitness lane passed **13/13 in 0.126s**, zero errors,
-failures, skips or not-run; SDK **10.0.401** matches current `global.json`:
+failures, skips or not-run; SDK **10.0.401** matches current `../../../../../global.json`:
 
 ```bash
 DOTNET_CLI_HOME=/tmp/dotnet-cli-home dotnet --version
@@ -189,9 +189,9 @@ schema/fixture stop remain preserved, followed by the independent passing
 frozen-source run. No historical executable or completed operational stage was
 replayed. No broad build/suite, AppHost or local/deployed journey ran.
 
-[Exact final receipt](../evidence/3-6/20261015t141204z-expired-recovery-preparation/verification.json),
-[triage](../evidence/3-6/20261015t141204z-expired-recovery-preparation/review-triage.json)
-and [remaining prerequisite](../evidence/3-6/20261015t141204z-expired-recovery-preparation/NEXT-PREREQUISITE.md)
+[Exact final receipt](../../../../implementation-artifacts/evidence/3-6/20261015t141204z-expired-recovery-preparation/verification.json),
+[triage](../../../../implementation-artifacts/evidence/3-6/20261015t141204z-expired-recovery-preparation/review-triage.json)
+and [remaining prerequisite](../../../../implementation-artifacts/evidence/3-6/20261015t141204z-expired-recovery-preparation/NEXT-PREREQUISITE.md)
 retain hashes, results and attribution. The next input is separate exact
 authorization for fresh **4.0 preparation**, before current signed recovery and
 separately covered operational **4.1** external-etcd/node recovery and recovered
@@ -220,7 +220,7 @@ uv run --quiet --no-project --with boto3 python -B /home/administrator/hexalith-
 
 Final validation provider version `1792063538323774` (2,955,092 bytes) and
 signature version `1792063538589066` (314 bytes) freshly match at **11:28:38 UTC**.
-The [unsigned final receipt](../evidence/3-6/20261015t112105z-signed-recovery-reconcile/final-signed-acceptance.json)
+The [unsigned final receipt](../../../../implementation-artifacts/evidence/3-6/20261015t112105z-signed-recovery-reconcile/final-signed-acceptance.json)
 records every exact original signature/version and owner-acceptance lineage.
 At **11:29:22 UTC**, further bounded native reads again passed isolated target
 name/UID/storage/claim and temporary-copy absence with intake **2/2** ready.
@@ -228,7 +228,7 @@ Fresh 4.0 is accepted at **11:28:43 UTC**, **only until 11:40:42 UTC**;
 policy age **85,681.800962s < 86,400s**. Expiry requires separately authorized
 fresh recovery, preserving this RID and timestamps, without automatic replay.
 
-The [current checkpoint](../../../docs/deployed-magic-link-platform-candidate-recheck.md#fresh-signed-recovery-accepted-within-deadline--2026-10-15-1129-utc)
+The [current checkpoint](../../../../../docs/deployed-magic-link-platform-candidate-recheck.md#fresh-signed-recovery-accepted-within-deadline--2026-10-15-1129-utc)
 names fresh 4.1 external-etcd/node/configuration recovery and independent
 recovered-native access as the next separately scoped prerequisite. Concurrent
 offline preparation has zero remote requests and a closed gate. Retirement,
@@ -239,7 +239,7 @@ Earlier barrier receipts and all historical failures remain unchanged.
 After recording final acceptance, the same existing LaunchReadiness executable
 command passed **13/13 in 0.122s**, zero errors/failures/skips/not-run; final
 `git diff --check` passed. Prior sealed checksum sets remain valid. The
-[final local verification](../evidence/3-6/20261015t112105z-signed-recovery-reconcile/final-local-verification.json)
+[final local verification](../../../../implementation-artifacts/evidence/3-6/20261015t112105z-signed-recovery-reconcile/final-local-verification.json)
 records preservation and custody checks. No broad build/suite/journey ran.
 The first final local custody audit exited **1** on the new unsigned
 `preservation-after.json` summary at mode `0644`; its content was preserved and
@@ -274,8 +274,8 @@ uv run --quiet --no-project --with boto3 python -B /home/administrator/hexalith-
 uv run --quiet --no-project --with boto3 python -B /home/administrator/hexalith-retirement-investigation-evidence/20261015t112105z-s427-timesheets-signed-records-reconcile/check_final_prerequisite.py
 ```
 
-The [unsigned receipt](../evidence/3-6/20261015t112105z-signed-recovery-reconcile/verification.json)
-and [current checkpoint](../../../docs/deployed-magic-link-platform-candidate-recheck.md#signed-recovery-reconciled-final-attestation-pending--2026-10-15-1124-utc)
+The [unsigned receipt](../../../../implementation-artifacts/evidence/3-6/20261015t112105z-signed-recovery-reconcile/verification.json)
+and [current checkpoint](../../../../../docs/deployed-magic-link-platform-candidate-recheck.md#signed-recovery-reconciled-final-attestation-pending--2026-10-15-1124-utc)
 record exact versions, hashes, current action and expiry prerequisite. Stop for
 the honest Administrator M1/M2 attestation/final signature, then authenticate
 the original and obtain both exact immutable final readbacks before accepting
@@ -286,7 +286,7 @@ changes and failures remain preserved. Spec-23 stays draft; 4.27/Story 3.6/Epic 
 stay in progress, 4.1 stays closed and release stays **FAIL**. No broad suite,
 solution build, capture/restore or local/deployed journey is claimed here.
 
-Focused document checks passed: SDK **10.0.401** matches `global.json`;
+Focused document checks passed: SDK **10.0.401** matches `../../../../../global.json`;
 the existing built **13/13 LaunchReadinessTests** passed in **0.124s**, zero
 errors/failures/skips/not-run. Whitespace validation passed. Exact commands:
 
@@ -299,7 +299,7 @@ git diff --check
 Preservation checks confirm insertions only over all five existing Timesheets
 documents, unchanged frozen spec-23/pinned acceptance bytes, unchanged bound
 Platform execution/procedure/maintenance snapshots, preserved prior untracked
-receipts and unchanged Git index. The [local verification receipt](../evidence/3-6/20261015t112105z-signed-recovery-reconcile/local-verification.json)
+receipts and unchanged Git index. The [local verification receipt](../../../../implementation-artifacts/evidence/3-6/20261015t112105z-signed-recovery-reconcile/local-verification.json)
 records these checks. No dependency, runtime/test source or gitlink changed.
 
 ### Current unsigned/unpublished recovery barrier (2026-10-15 10:20 UTC)
@@ -327,12 +327,12 @@ Read-only reconciliation exited **0**; exact command:
 env -u PYTHONOPTIMIZE PYTHONDONTWRITEBYTECODE=1 uv run --offline --quiet --no-project --with boto3 python /home/administrator/hexalith-retirement-investigation-evidence/20261015t101936z-s427-timesheets-readonly-resume/reconcile.py
 ```
 
-The [current recheck](../../../docs/deployed-magic-link-platform-candidate-recheck.md#current-signature-and-publication-barrier--2026-10-15-1020-utc)
+The [current recheck](../../../../../docs/deployed-magic-link-platform-candidate-recheck.md#current-signature-and-publication-barrier--2026-10-15-1020-utc)
 records four exact HEAD/GET/retention readbacks (10:20:38–39 UTC), eight
 prepared-pair HEAD **404** results, 73 local evidence-file matches and the
 protected native guards. The private reconciliation SHA-256 is
 `6d96d06f015ade9da3579473662ce24e3fcf4621cfa59167167619e80b334886`;
-the [sanitized unsigned receipt](../evidence/3-6/20261015t101936z-recovery-readonly-resume/verification.json)
+the [sanitized unsigned receipt](../../../../implementation-artifacts/evidence/3-6/20261015t101936z-recovery-readonly-resume/verification.json)
 has SHA-256 `9ebda6f92e60e1387d89d72a3ed47a8bbc21eb1150fa8d83ae577135cf5201ce`. No broad suite, fixture, solution build or
 local/deployed journey is claimed for this documentation-only continuation.
 No later operational gate was dispatched past the missing protected signatures.
@@ -340,12 +340,12 @@ No later operational gate was dispatched past the missing protected signatures.
 At **10:24:21 UTC**, four bounded read-only `ListObjectVersions` prefix scans
 confirmed **zero immutable versions and zero delete markers** for the eight
 exact manifest/proof/signature keys. No provider write occurred. The [separate
-publication-history receipt](../evidence/3-6/20261015t101936z-recovery-readonly-resume/publication-version-presence.json)
+publication-history receipt](../../../../implementation-artifacts/evidence/3-6/20261015t101936z-recovery-readonly-resume/publication-version-presence.json)
 has SHA-256 `a5aacbe38563e395918db9767dc2d2143454f1a825a5bb44e677e0ea0bba999b`; full responses remain encrypted in private custody.
 
 Focused document verification passed using the existing built test executable:
 **13/13 LaunchReadinessTests**, zero errors/failures/skips/not-run, **0.118s**.
-SDK **10.0.401** matches current `global.json`. No rebuild was required for
+SDK **10.0.401** matches current `../../../../../global.json`. No rebuild was required for
 these tests, which read current repository documents. Exact commands:
 
 ```bash
@@ -362,7 +362,7 @@ runtime/test source, frozen spec-23 intent and production tasks are unchanged.
 Timesheets starts at `c9f71a9fc8db778ab364a955d0b30afde3104204`; the separate
 owning Platform checkout is `55bee680e6901a45946dd8bf1e4a4060952bd7ea` with
 local continuation evidence. Its unchanged Timesheets gitlink was not staged
-or updated. SDK **10.0.401** matches the current `global.json`.
+or updated. SDK **10.0.401** matches the current `../../../../../global.json`.
 
 Original policy/cleanup signatures verify against the pinned Administrator
 identity. At **08:49:13.225649 UTC**, the separate read-only reconciliation
@@ -375,7 +375,7 @@ independently matched its manifest/proof hashes, 73 local evidence files, RPO,
 isolation and accepted correction provenance; it did not replay those stages.
 All four record signatures, gate and final validation were absent at that
 observation. Exact versions/hashes, retained private receipt identity and the
-[guarded signing action](../../../docs/deployed-magic-link-platform-candidate-recheck.md#signed-cleanup-and-concurrent-records-reconciled--2026-10-15)
+[guarded signing action](../../../../../docs/deployed-magic-link-platform-candidate-recheck.md#signed-cleanup-and-concurrent-records-reconciled--2026-10-15)
 are recorded in the checkpoint. Policy freshness ends **2026-10-15T11:40:42Z**.
 
 The failed bounded prerequisite wrapper is retained separately: child exit
@@ -434,18 +434,18 @@ submodule checkouts. Timesheets HEAD remained
 `9fa572c6afb0782bf434e98b6e1b30674eb265d2`; observed Platform was
 `4b9cb5624159de0782dd3329cdcc3b2d66010509`, and EventStore was
 `210b90da172cc7ca946fbb06cfd44390bffa707b`. `dotnet --version` returned
-**10.0.401**, matching the current `global.json`. No clean-tree or released
+**10.0.401**, matching the current `../../../../../global.json`. No clean-tree or released
 artifact claim is made for these checkout identities.
 
 Eight native reads at **19:26:22 UTC** repeated the exact retained-client
-commands under [the staging recheck](../../../docs/deployed-magic-link-platform-candidate-recheck.md#latest-staging-dependency-recheck).
+commands under [the staging recheck](../../../../../docs/deployed-magic-link-platform-candidate-recheck.md#latest-staging-dependency-recheck).
 The first six exited **0**, with client v1.34.12, server v1.34.9, unchanged
 cluster UID, 23 namespaces, 100 workload/service objects, 111 pods and no
 matching names/images. Both staging namespaces were NotFound, exit **1**;
 the Gateway resource type was unavailable, exit **1**. Responses were reduced
 in memory; raw responses, credentials, Secrets and domain histories were not
 printed or retained. Exact source/provider findings and bounded-discovery
-limits are in [the current recheck](../../../docs/deployed-magic-link-platform-candidate-recheck.md#latest-authorized-working-tree-recheck).
+limits are in [the current recheck](../../../../../docs/deployed-magic-link-platform-candidate-recheck.md#latest-authorized-working-tree-recheck).
 
 A fresh focused ArchitectureTests build passed with **zero warnings/errors
 in 1.27s**, exit **0**. The rebuilt readiness class passed **13/13 in
@@ -469,7 +469,7 @@ Concurrent synchronization advanced Timesheets HEAD to
 prerequisite hashes changed externally; both input snapshots are retained,
 and the preservation check reported that drift rather than claiming unchanged
 inputs. No checkout, index or commit mutation was issued by this run.
-[The concurrent owner checkpoint](../../../docs/deployed-magic-link-platform-candidate-recheck.md#latest-concurrent-owner-checkpoint)
+[The concurrent owner checkpoint](../../../../../docs/deployed-magic-link-platform-candidate-recheck.md#latest-concurrent-owner-checkpoint)
 records approved partial recovery/cleanup and its unsigned receipt, without
 promoting it to accepted recovery or Timesheets deployment. This run adds evidence to six
 Timesheets documents; runtime/test source is unchanged. No solution build,
@@ -494,7 +494,7 @@ the earlier detected drift is preserved as external activity, not hidden.
 
 Initial clean Timesheets `main`: `9fa572c6afb0782bf434e98b6e1b30674eb265d2`;
 Platform: `2bd78603e164265e3b6c00af9950429cff5510f9`. `dotnet --version`
-returned **10.0.401**, matching `global.json`. The new offline retirement
+returned **10.0.401**, matching `../../../../../global.json`. The new offline retirement
 preparation packet records no production source observation, plan, approval
 or accepted retirement. Platform's recorded 284/284 tests (including 31
 preparation tests) and historical integrity checks were inspected as retained
@@ -502,7 +502,7 @@ evidence; neither software checks nor private preparation were rerun here.
 Independent source investigation established no separate Timesheets runtime fix.
 
 Eight native reads at **10:57:18 UTC** used the same exact commands as
-[the staging recheck](../../../docs/deployed-magic-link-platform-candidate-recheck.md#latest-staging-dependency-recheck).
+[the staging recheck](../../../../../docs/deployed-magic-link-platform-candidate-recheck.md#latest-staging-dependency-recheck).
 The first six exited **0**: client v1.34.12, server v1.34.9, unchanged
 cluster UID, 23 namespaces, 100 workload/service objects and 111 pods, with
 no matching names/images. Both staging namespaces were NotFound, exit **1**;
@@ -510,7 +510,7 @@ the Gateway resource type was unavailable, exit **1**. Responses were projected
 in memory; raw JSON, credentials, Secrets and domain histories were not printed
 or retained. These bounded observations do not certify domain history or
 exclude renamed applications. Receipt/source identities and all qualification
-limits are in [the current recheck](../../../docs/deployed-magic-link-platform-candidate-recheck.md#latest-offline-retirement-preparation-recheck).
+limits are in [the current recheck](../../../../../docs/deployed-magic-link-platform-candidate-recheck.md#latest-offline-retirement-preparation-recheck).
 
 After reconciliation, the existing executable passed **13/13 in 0.163s**,
 zero errors/failures/skips/not-run, exit **0**:
@@ -537,7 +537,7 @@ Spec-23 stays draft, Story 3.6/Epic 3 stay in progress and release stays **FAIL*
 
 Initial clean Timesheets `main`: `9ecda28dc7ff540d83fad7ba1e5d585bdc33d0ae`;
 Platform: `92a02924894f6f2f219801a90e5bf25716abd028`. `dotnet --version`
-returned **10.0.401**, matching `global.json`. Independent source investigation
+returned **10.0.401**, matching `../../../../../global.json`. Independent source investigation
 confirmed the new staging dependency handoff and missing deployed providers;
 no independent Timesheets runtime fix was established. Platform's retained
 preparation tests/receipts were read as dated evidence and were not rerun or
@@ -549,7 +549,7 @@ the first six exited **0**, reporting server v1.34.9, unchanged cluster UID,
 names/images. The staging namespace command exited **1** with both names
 NotFound; the Gateway command exited **1** because the resource type is
 unavailable. Exact full commands, response minimization and census limits are
-in [the current recheck](../../../docs/deployed-magic-link-platform-candidate-recheck.md#latest-staging-dependency-recheck).
+in [the current recheck](../../../../../docs/deployed-magic-link-platform-candidate-recheck.md#latest-staging-dependency-recheck).
 
 After the evidence/tracking reconciliation, the existing executable passed
 **13/13 in 0.170s**, zero errors/failures/skips/not-run, exit **0**:
@@ -579,7 +579,7 @@ draft; Story 3.6/Epic 3 stay in progress and release stays **FAIL**.
 
 Initial clean Timesheets `main`: `b9f968221a014c95869f3add8e16eda398b989c8`;
 Platform: `416878a74975b1023b3a00ab5d35aad4ce6365d9`. `dotnet --version`
-returned **10.0.401**, matching `global.json`. Independent source investigations
+returned **10.0.401**, matching `../../../../../global.json`. Independent source investigations
 confirmed the new explicit Development/source host binding and unchanged missing
 production/certification prerequisites. Platform's recorded focused/full/Python
 checks were read as historical evidence, not executed again. No separate
@@ -603,7 +603,7 @@ The name/namespace and pod container/init-container image scan found no
 to these fields; raw JSON, credentials, Secrets and domain histories were neither
 printed nor retained. Bounded discovery cannot certify complete history or exclude
 arbitrarily renamed applications. Exact new binding/retained-plan limits are in
-[the candidate recheck](../../../docs/deployed-magic-link-platform-candidate-recheck.md#latest-development-binding-recheck).
+[the candidate recheck](../../../../../docs/deployed-magic-link-platform-candidate-recheck.md#latest-development-binding-recheck).
 
 After the evidence/tracking reconciliation, the existing executable passed
 **13/13 in 0.154s**, zero errors/failures/skips/not-run, exit **0**:
@@ -633,7 +633,7 @@ and deployed subscriber/shared-rebuild proof.
 Initial clean Timesheets `main`:
 `aefd76772e84018442eb21b36549b8499a488721`; Platform:
 `ce6f2d34398803644b29d02ba57625898190ce20`. SDK `dotnet --version`
-returned **10.0.401**, matching `global.json`. Platform now retains an offline
+returned **10.0.401**, matching `../../../../../global.json`. Platform now retains an offline
 staging candidate and blocked preparation, with no active Timesheets binding
 or retained release digests. Its P1 HTTP adapter supplies no Timesheets
 operational enrollment or certified inventory authority.
@@ -646,7 +646,7 @@ namespace read exited **1**: both `hexalith-staging` and
 **1**, reporting unavailable/invalid inputs and publishing no plan. Required
 nested Platform inputs are absent and were not initialized. Exact commands,
 retained preparation revisions/hash and discovery limits are in
-[the candidate recheck](../../../docs/deployed-magic-link-platform-candidate-recheck.md).
+[the candidate recheck](../../../../../docs/deployed-magic-link-platform-candidate-recheck.md).
 
 After readiness/tracking reconciliation, the existing test executable passed
 **13/13 in 0.120s**, zero errors/failures/skips/not-run, exit **0**:
@@ -679,13 +679,13 @@ No infrastructure approval or domain/maintenance operation was issued.
 
 Clean baseline: Timesheets `28ffeaee83e9414ce9e205e57f674e4c29a6e40b`;
 Platform remains `2c3f0fd4befe4e7e2aa1a3f7ce8ae1d5e1808f3c`.
-SDK `dotnet --version` returned **10.0.401**, matching `global.json`.
+SDK `dotnet --version` returned **10.0.401**, matching `../../../../../global.json`.
 Four bounded native cluster reads exited **0**, observing the same namespace
 UID, 23 namespaces, 100 workload/service objects and 111 pods. Names and
 pod images contained no `timesheet`, `eventstore` or `platform` matches.
 The projected responses contained no credentials or domain payloads; raw
 responses were not retained. Exact commands and bounded-discovery limits are
-in [the qualification record](../../../docs/deployed-magic-link-acceptance.md).
+in [the qualification record](../../../../../docs/deployed-magic-link-acceptance.md).
 
 Independent source investigation confirmed missing production resource-binding,
 verified-inventory and migration-authority providers. Existing mapped handlers
@@ -722,7 +722,7 @@ DOTNET_CLI_HOME=/tmp/dotnet-cli-home dotnet build Hexalith.Timesheets.slnx --con
 DOTNET_CLI_HOME=/tmp/dotnet-cli-home python3 scripts/run_isolated_magic_link_dapr.py --log-directory /tmp/timesheets-36-build23-fresh
 ```
 
-SDK **10.0.401** matches `global.json`. Restore exited **0**; fresh Debug
+SDK **10.0.401** matches `../../../../../global.json`. Restore exited **0**; fresh Debug
 solution build exited **0**, zero warnings/errors in **17.64s**.
 
 | Local attempt | Evidence | Result |
@@ -769,7 +769,7 @@ git diff --check
 Only documentation and a draft qualification spec changed. The six default
 suites were not rerun; their reviewed 1,899-pass evidence below remains
 historical. The refreshed live pass closes the latest-tree local-proof gap,
-not deployed certification. The draft [spec-23](../spec-3-6-implement-eventstore-backed-magic-link-state-loading-23.md)
+not deployed certification. The draft [spec-23](../tickets/story-implement-eventstore-backed-magic-link-state-loading-plan.md)
 needs the selected deployment, operator/access and genuine binding,
 inventory/maintenance evidence before dependent work. Story 3.6/Epic 3
 remain in progress; release remains **FAIL**. No legacy data was migrated,
@@ -791,7 +791,7 @@ follow-up; all were patched and targeted verification found no remaining
 issue. No new public API, persistence path, authority, dependency, gitlink or
 AppHost/ServiceDefaults change was made.
 
-SDK `dotnet --version`: **10.0.401**, matching `global.json`. Exact commands:
+SDK `dotnet --version`: **10.0.401**, matching `../../../../../global.json`. Exact commands:
 
 ```bash
 DOTNET_CLI_HOME=/tmp/dotnet-cli-home dotnet restore Hexalith.Timesheets.slnx -p:Configuration=Debug -p:UseHexalithProjectReferences=true -m:1 /nr:false > /tmp/timesheets-36-record-response-restore.log 2>&1
@@ -1020,7 +1020,7 @@ Evidence root: `/tmp/timesheets-apphost-hardening-20261013`.
 
 | Check | Exact result | Evidence under root |
 | --- | --- | --- |
-| SDK | `dotnet --version`: 10.0.401, matching `global.json` | pinned source-reference build |
+| SDK | `dotnet --version`: 10.0.401, matching `../../../../../global.json` | pinned source-reference build |
 | Source-reference restore | exit 0; 23/28 projects up to date | `restore.log` |
 | Debug solution build | exit 0; 0 warnings/errors; 11.68s | `build.log` |
 | Architecture | exit 0; 56/56; no errors/failures/skips/not-run; 2.435s | `architecture.log` |
@@ -1438,7 +1438,7 @@ Default authority denies and the inventory provider is unavailable. Story
 
 ### Previous independent evidence and isolated Dapr run (2026-10-12)
 
-With the `global.json` SDK `10.0.401`, source-reference solution restore
+With the `../../../../../global.json` SDK `10.0.401`, source-reference solution restore
 exited 0 and the Debug build with `--no-restore -warnaserror
 -p:UseHexalithProjectReferences=true -p:HexalithCommonsRoot=/tmp/no-commons
 -m:1 /nr:false` exited 0 in 15.96 seconds, with zero warnings/errors.
@@ -1482,7 +1482,7 @@ enforcement/census, and deployed shared rebuild remain open. Runtime C#
 was unchanged; prior broad test runs are retained below.
 
 Commands, lifecycle details, and limits are in
-[the local proof](../../../docs/local-magic-link-dapr-proof.md).
+[the local proof](../../../../../docs/local-magic-link-dapr-proof.md).
 Exact logs are `/tmp/timesheets-story3-6-20261012-implementation-{restore,build,python,live,stop}.log`.
 The start log redacts credentials and the description log retains only safe
 resource metadata.
@@ -1624,7 +1624,7 @@ Time Entry readback. EventStore logs showed pending named-projection retries,
 500/503 responses, actor rate limiting, and a host timeout. The Timesheets
 AppHost was stopped; Dapr and Aspire returned empty inventories, and Redis
 was not cleared. The failed attempts are recorded in
-[the local proof](../../../docs/local-magic-link-dapr-proof.md). Story 3.6,
+[the local proof](../../../../../docs/local-magic-link-dapr-proof.md). Story 3.6,
 deployed acceptance, and release remain `FAIL`.
 
 ### Round-21 selected lookup and effective-value checks (2026-10-12)
@@ -1831,7 +1831,7 @@ regression passed after the broad suites.
 The isolated local Dapr journey passed **1/1 in 112.376 seconds** with one
 `eventstore` and one `timesheets` app ID, persisted confirm and adjust, the
 one-winner race, restart, and exact selected readbacks. Dapr and Aspire were
-empty after stopping the AppHost. [The local proof](../../../docs/local-magic-link-dapr-proof.md)
+empty after stopping the AppHost. [The local proof](../../../../../docs/local-magic-link-dapr-proof.md)
 records commands and limits. This does not certify deployed coverage,
 authority, or a live shared rebuild. Story 3.6 and release remain `FAIL`.
 
@@ -1861,7 +1861,7 @@ retry was then added. The passing rerun verified persisted confirm/adjust,
 the race, EventStore restart, exact selected Time Entry lineage, and
 capability readbacks. Strict pre/post checks each found one `eventstore` and
 one `timesheets` Dapr ID; both Dapr and Aspire were empty after stopping the
-Timesheets AppHost. [The local proof](../../../docs/local-magic-link-dapr-proof.md)
+Timesheets AppHost. [The local proof](../../../../../docs/local-magic-link-dapr-proof.md)
 records the command. Deployed source coverage, authority, selected readback,
 and a certified live shared rebuild remain open. Story 3.6 and release stay
 `FAIL`.
@@ -1888,7 +1888,7 @@ The opt-in local Dapr journey passed **1/1 in 125.174 seconds** on this tree.
 It verified persisted confirm/adjust, the one-winner race, EventStore restart,
 and selected Time Entry and capability readbacks. Strict pre/post checks each
 found one `eventstore` and one `timesheets` Dapr app ID; both Dapr and Aspire
-were empty after stopping this Timesheets AppHost. [The local proof](../../../docs/local-magic-link-dapr-proof.md)
+were empty after stopping this Timesheets AppHost. [The local proof](../../../../../docs/local-magic-link-dapr-proof.md)
 records the command. This does not certify deployed source coverage, a live
 shared rebuild, or deployed authority; Story 3.6 and release remain open.
 
@@ -1931,7 +1931,7 @@ app ID; after `aspire stop`, Dapr and Aspire lists were empty. The fixture
 checked real persisted global-position continuity, both persisted confirm
 and adjust batches, one-winner confirm race, restart, and exact selected Time
 Entry and capability readbacks. The exact command and earlier failed attempts
-are in [the local Dapr proof](../../../docs/local-magic-link-dapr-proof.md).
+are in [the local Dapr proof](../../../../../docs/local-magic-link-dapr-proof.md).
 
 Two preceding isolated current-tree retries failed `[403,403]` at the confirm
 race. The first had stored recording, use, confirmation, and competing commit
@@ -2307,7 +2307,7 @@ Story 3.6 remains `in-progress`; launch remains `FAIL` for production gates.
 The checked-in Timesheets Aspire composition now runs distinct healthy
 EventStore and Timesheets Dapr applications. The opt-in
 `MagicLinkLiveDaprTests` and `MagicLinkLiveDaprFixture` run the isolated
-[persisted journey](../../../docs/local-magic-link-dapr-proof.md#run-the-persisted-journey).
+[persisted journey](../../../../../docs/local-magic-link-dapr-proof.md#run-the-persisted-journey).
 Development-only signed binding claims and a fixture guard supply test
 identity. The real Timesheets HTTP writer receives EventStore `Completed` plus
 exact readback before each `202`; the fixture also queries command status
@@ -2382,7 +2382,7 @@ passed, and the full ArchitectureTests command above exited 0 with 56/56 passed.
 
 ### Historical local Dapr acceptance preflight (2026-10-11)
 
-The preflight in [the local Dapr proof record](../../../docs/local-magic-link-dapr-proof.md) stopped before the opt-in acceptance journey. `docker info --format '{{.ServerVersion}}'` returned `29.8.2`, and `dapr list` exited 0 but listed no `timesheets` app ID. `aspire ps --non-interactive` found an EventStore AppHost run owned by a separate EventStore integration test; it was not modified. Source inspection found no Timesheets Dapr module or trusted-effect allow-list entry in the EventStore AppHost, while the Timesheets AppHost declares no EventStore resource or Dapr sidecar. The EventStore local `statestore` component also excludes Timesheets and directs domain services to use a separate scoped component, so adding a sidecar alone would not deliver the persisted index/catalog. The environment exposed no Timesheets/EventStore/Dapr/signing variable names. A connected, isolated Timesheets identity and persisted index/catalog delivery cannot be prepared from the checked-in topology without the separately owned platform work.
+The preflight in [the local Dapr proof record](../../../../../docs/local-magic-link-dapr-proof.md) stopped before the opt-in acceptance journey. `docker info --format '{{.ServerVersion}}'` returned `29.8.2`, and `dapr list` exited 0 but listed no `timesheets` app ID. `aspire ps --non-interactive` found an EventStore AppHost run owned by a separate EventStore integration test; it was not modified. Source inspection found no Timesheets Dapr module or trusted-effect allow-list entry in the EventStore AppHost, while the Timesheets AppHost declares no EventStore resource or Dapr sidecar. The EventStore local `statestore` component also excludes Timesheets and directs domain services to use a separate scoped component, so adding a sidecar alone would not deliver the persisted index/catalog. The environment exposed no Timesheets/EventStore/Dapr/signing variable names. A connected, isolated Timesheets identity and persisted index/catalog delivery cannot be prepared from the checked-in topology without the separately owned platform work.
 
 Per the spec's preflight stop condition, `MagicLinkLiveDaprTests` and `MagicLinkLiveDaprFixture` were not added, and `TIMESHEETS_LIVE_DAPR=1` was not run. No record, issue, use, restart, race, or stored-event observation was made. `DOTNET_CLI_HOME=/tmp/dotnet-cli-home tests/Hexalith.Timesheets.ArchitectureTests/bin/Debug/net10.0/Hexalith.Timesheets.ArchitectureTests -class '*LaunchReadinessTests'` exited 0 with 13/13 passed; `git diff --check` found no whitespace errors. The 2026-10-10 in-process and actor tests below remain the latest full Timesheets suite evidence; this documentation-only preflight did not rerun restore or build. Story 3.6 remains `in-progress` and release remains `FAIL`.
 
@@ -2515,7 +2515,7 @@ ASPNETCORE_TEST_CONTENTROOT_HEXALITH_TIMESHEETS=/tmp/timesheets-privacy-60-used-
 - Prior privacy-assertion and record-patch verification (2026-10-08), changed worktree based on `aba488b18c4a4b96e08442538c41481c752c0382`: the prescribed source-reference Debug restore/build passed with zero warnings/errors. All six direct executables ran individually: Architecture 56 total / 55 pass / one failure; Contracts 90/90; Server 482/482; Projections 150/150; Integration 122 total / 76 pass / 42 failures / four existing skips; Works 76/76. Overall: 976 total, 929 passed, 43 failed, four skipped. The architecture failure is `Launch_readiness_record_captures_package_currency_verdict_dimensions`, which expects the current imported Aspire `13.6.1` text while the dated verdict records `13.6.0`. Every integration failure is an unexpected 401 after the pre-existing `da172a8effe484be96c17aaef1c007e1ecb8f27c` EventStore update enabled workload authorization before the endpoint paths under test. The four scratch-content-root privacy cases also stop at that 401, before their diagnostic assertions. These failures are unresolved; they are not a passing HTTP/privacy or release gate.
 - Prior focused fallback verification (2026-10-08): a retained reflection verifier exercised the rebuilt IntegrationTests assembly's privacy helpers independently of HTTP authorization. All 144 checks passed: harmless domain vocabulary in framework messages is accepted; raw token/hash and all six protected fixture identifiers are rejected in category, message and structured state across three framework/third-party categories; Timesheets logs and response bodies retain the generic-vocabulary exclusions. Command: `DOTNET_CLI_HOME=/tmp/dotnet-cli-home dotnet run --project _bmad-output/implementation-artifacts/tests/3-6-privacy-assertion-verifier/Verifier.csproj --configuration Debug -- "$PWD/tests/Hexalith.Timesheets.IntegrationTests/bin/Debug/net10.0"`. This is helper-level evidence, not an HTTP boundary or exported-scope/exception proof. Before rebuilding, the previous IntegrationTests binary reproduced the checkout-path false positive with `ASPNETCORE_TEST_CONTENTROOT_HEXALITH_TIMESHEETS=/tmp/timesheets-privacy-60-used-token-Draft-Delivery-comment-revoked`; the selected privacy test failed on the framework content-root message.
 - Prior runtime baseline (2026-10-08): explicit-AppHost `aspire start` succeeded, but `aspire wait timesheets --apphost src/Hexalith.Timesheets.AppHost/Hexalith.Timesheets.AppHost.csproj --timeout 30 --non-interactive` exited 18. Describe reported Timesheets Finished; logs reported missing `APP_API_TOKEN` and missing JWT Authority/SigningKey configuration. `aspire stop` succeeded. This current startup blocker differs from spec-14's historical port conflict. No authentication bypass, dependency change or submodule pointer change was made.
-- Latest passing full run: spec-14 final post-review verification (2026-10-05), changed worktree based on `ee87e39f9f43e442e5426bb090afbe70be26492a`: source-reference Debug restore/build passed with zero warnings/errors. All six direct test executables passed individually: Architecture 56/56, Contracts 90/90, Server 482/482, Projections 150/150, Integration 122 total / 118 pass / four existing skips, Works 76/76 (976 total, 972 pass, four skips, zero failures). These final results include four additional HTTP review-remediation cases; the focused 72/72 loader, 101/101 projection and 39/39 HTTP/guard counts belong to the closure run before independent review. Live topology, durable atomic writes, concurrent single-use, non-Fresh diagnostic distinctions and deployed Activity Type inventory remain open; release remains `FAIL`. See [spec-14 final verification](../spec-3-6-implement-eventstore-backed-magic-link-state-loading-14.md#final-post-review-verification).
+- Latest passing full run: spec-14 final post-review verification (2026-10-05), changed worktree based on `ee87e39f9f43e442e5426bb090afbe70be26492a`: source-reference Debug restore/build passed with zero warnings/errors. All six direct test executables passed individually: Architecture 56/56, Contracts 90/90, Server 482/482, Projections 150/150, Integration 122 total / 118 pass / four existing skips, Works 76/76 (976 total, 972 pass, four skips, zero failures). These final results include four additional HTTP review-remediation cases; the focused 72/72 loader, 101/101 projection and 39/39 HTTP/guard counts belong to the closure run before independent review. Live topology, durable atomic writes, concurrent single-use, non-Fresh diagnostic distinctions and deployed Activity Type inventory remain open; release remains `FAIL`. See [spec-14 final verification](../../../archive-v6/spec-3-6-implement-eventstore-backed-magic-link-state-loading-14.md#final-post-review-verification).
 - Prior record-correction increment (2026-10-05), changed worktree based on `c9f543f0623c7cde775eac99d4f39ce70fb4c84e`: documentation only. The increment ran no new tests. The four record patches are closed; acceptance and release gaps remain open. Review triage then verified `aab64cf`, after `c9f543f` moved the Builds, EventStore, FrontComposer and Tenants pointers: the source-reference Debug restore/build passed with zero warnings and errors, and all six direct test executables passed individually: Architecture 56/56, Contracts 90/90, Server 479/479, Projections 146/146, Integration 106 pass/4 declared skips, and Works 76/76 (957 total, 953 pass, four skips).
 - Prior review-patch increment (2026-10-05), changed worktree based on `c5fcf987046018c980c5def7c2d3e1a9ce310abe`: source-reference Debug restore/build passed with zero warnings and errors. All six direct test executables passed individually: Architecture 56/56, Contracts 90/90, Server 479/479, Projections 146/146, Integration 106 pass/4 declared skips, and Works 76/76 (957 total, 953 pass, four skips). New assertions pin the fail-closed `InternalSurfaceOptions` defaults and use MessageIds whose lexical order conflicts with event sequence in the complete-fold regression. Eight review patches were closed; acceptance and release gaps remained open. Pre-edit Aspire start succeeded; `aspire describe` reported Timesheets Finished with exit code 134; Aspire was stopped. No bind-failure cause was captured for that attempt. This is not a live EventStore proof.
 - Prior date / build baseline: 2026-10-04, changed worktree based on `2b03356b4866900559c772c402301ac89c084ef5` (historical-review reconciliation and complete-fold determinism increment).
@@ -2616,7 +2616,7 @@ After rebuilding, all four selected cases stop at unexpected 401 responses befor
 ASPNETCORE_TEST_CONTENTROOT_HEXALITH_TIMESHEETS=/tmp/timesheets-privacy-60-used-token-Draft-Delivery-comment-revoked DOTNET_CLI_HOME=/tmp/dotnet-cli-home tests/Hexalith.Timesheets.IntegrationTests/bin/Debug/net10.0/Hexalith.Timesheets.IntegrationTests -method 'Hexalith.Timesheets.IntegrationTests.MagicLinkConfirmationHttpBoundaryTests.Invalid_magic_link_http_boundary_emits_no_timesheets_sensitive_diagnostics' -method 'Hexalith.Timesheets.IntegrationTests.MagicLinkConfirmationHttpBoundaryTests.HostingDiagnosticsFilterSurvivesProviderSpecificInformationConfiguration' -method 'Hexalith.Timesheets.IntegrationTests.MagicLinkConfirmationHttpBoundaryTests.Empty_magic_link_token_records_the_malformed_outcome_category_without_sensitive_diagnostics'
 ```
 
-Create that empty scratch directory before either invocation. The prior binary's failure is dated evidence, not reproducible from the current rebuilt output. The retained [privacy assertion verifier](3-6-privacy-assertion-verifier/Program.cs) and its command above reproduced 144 helper checks on 2026-10-08 without changing authentication; the current in-lane theory supersedes it.
+Create that empty scratch directory before either invocation. The prior binary's failure is dated evidence, not reproducible from the current rebuilt output. The retained [privacy assertion verifier](../../../../implementation-artifacts/tests/3-6-privacy-assertion-verifier/Program.cs) and its command above reproduced 144 helper checks on 2026-10-08 without changing authentication; the current in-lane theory supersedes it.
 
 The same four scratch-root HTTP cases were rerun on 2026-10-09 from the spec-16 pre-review output with the second command above: four failures, all `HttpStatusCode.Unauthorized`, before any privacy log loop. The spec-16 420-case in-lane theory superseded the retained verifier; the current spec-17 theory has 432 cases and also checks the exact fixture comment in every category.
 
@@ -2728,7 +2728,7 @@ remain historical; parent broad verification/review is pending.
 
 The reviewed implementation candidate is the working tree based on
 `60580d974c6e77a7e9fe0cbab93f22670c02ecda`, including abort-cleanup recovery.
-SDK `10.0.401` is selected by current `global.json`.
+SDK `10.0.401` is selected by current `../../../../../global.json`.
 
 ```bash
 DOTNET_CLI_HOME=/tmp/dotnet-cli-home dotnet restore Hexalith.Timesheets.slnx -p:UseHexalithProjectReferences=true -p:HexalithCommonsRoot=/tmp/no-commons -m:1 /nr:false
@@ -2957,7 +2957,7 @@ readiness stays **FAIL** pending legacy and deployed certification.
 
 ## Deployment/authority continuation — 2026-10-17
 
-[Exact new commands, outcomes, source identities and limits](../evidence/3-6/20261017t142841z-deployment-authority-runtime/README.md)
+[Exact new commands, outcomes, source identities and limits](../../../../implementation-artifacts/evidence/3-6/20261017t142841z-deployment-authority-runtime/README.md)
 record pinned-SDK Debug build success (zero warnings/errors), all six individual
 default suites (1,899 passed / five declared skips / zero failures), and a fresh
 isolated persistence journey (1/1, 126.032s, existing host assets). Owned cleanup
@@ -2969,7 +2969,7 @@ unproven; Story 3.6 remains in progress and release FAIL. No live mutation occur
 
 ## Restart investigation continuation — 2026-10-18
 
-The completed [Debug/source selection correction](../spec-pin-isolated-restart-debug-assets.md)
+The completed [Debug/source selection correction](../../../../implementation-artifacts/spec-pin-isolated-restart-debug-assets.md)
 keeps isolated commands on current local assets even when the caller selects Release
 or Aspire retains stale Release launch metadata. The Python module passes **82/82**;
 independent review verified all findings addressed. A real validation-only CLI probe
@@ -2990,8 +2990,8 @@ Fresh evidence is mixed and retained without replacing the failed result:
   matched. This passing retry does not close the intermittent stop fault.
 
 Exact timeline, diagnostic limits, built-source identities and separately preserved
-external reference updates are in the [investigation](../eventstore-restart-timeout-investigation-2026-10-18.md).
-The separate [direct-execution spec](../spec-direct-isolated-eventstore-execution.md)
+external reference updates are in the [investigation](../../../../implementation-artifacts/eventstore-restart-timeout-investigation-2026-10-18.md).
+The separate [direct-execution spec](../../../../implementation-artifacts/spec-direct-isolated-eventstore-execution.md)
 is awaiting its bmad-build checkpoint; no platform restart repair is implemented yet.
 Default integration verification passed **727**, with five intentional skips and
 zero errors/failures in 498.939 seconds. This is local evidence only; legacy/deployed
@@ -3013,7 +3013,7 @@ returned no containers. Python compilation and `git diff --check` passed.
 
 ## Direct EventStore executable implementation — 2026-10-18
 
-The user approved the [direct-execution spec](../spec-direct-isolated-eventstore-execution.md). The additive EventStore.Aspire helper, private SDK resolution and pre-resource AppHost guards are implemented against Timesheets `72d9fdaa813daf9d39d296e268fd2e1086a8dd87` and EventStore `d55c6f7c11e9bce6f17d490a84c83f1561979d63`, plus the uncommitted changes. SDK 10.0.402 is the current `global.json` pin. Existing investigation, prerequisite-spec and test-summary edits are preserved; no stage/commit/push, dependency update or gitlink update occurred.
+The user approved the [direct-execution spec](../../../../implementation-artifacts/spec-direct-isolated-eventstore-execution.md). The additive EventStore.Aspire helper, private SDK resolution and pre-resource AppHost guards are implemented against Timesheets `72d9fdaa813daf9d39d296e268fd2e1086a8dd87` and EventStore `d55c6f7c11e9bce6f17d490a84c83f1561979d63`, plus the uncommitted changes. SDK 10.0.402 is the current `../../../../../global.json` pin. Existing investigation, prerequisite-spec and test-summary edits are preserved; no stage/commit/push, dependency update or gitlink update occurred.
 
 Focused commands/results:
 
@@ -3070,7 +3070,7 @@ The AppHost now compiles the new API only when `Configuration=Debug` and source 
 
 Focused verification passed: Python 92/92; three final cleanup/proof regressions; Debug/source AppHost and helper-test builds with zero warnings/errors; compiled guards 35/35; helper tests 13/13; published-package branch probes 5/5. Only focused checks ran during these corrections. The parent owns the complete solution/six-suite/checked-in-live rerun. Earlier full and live success receipts remain historical, with their qualification limits preserved.
 
-[Sanitized durable local proof, input hashes and exact package qualification](../evidence/3-6/20261018-direct-eventstore-local-proof/README.md).
+[Sanitized durable local proof, input hashes and exact package qualification](../../../../implementation-artifacts/evidence/3-6/20261018-direct-eventstore-local-proof/README.md).
 
 
 ## Preserve unconditional listener fitness — 2026-10-18
@@ -3085,7 +3085,7 @@ The exact focused method command was:
 tests/Hexalith.Timesheets.IntegrationTests/bin/Debug/net10.0/Hexalith.Timesheets.IntegrationTests -method Hexalith.Timesheets.IntegrationTests.MagicLinkConfirmationCapabilityEndpointTests.AppHostExportsTheInternalListenerPortToTheHostOptionsSection -noColor
 ```
 
-[Durable correction receipts, package inputs and refreshed input hashes](../evidence/3-6/20261018-direct-eventstore-local-proof/README.md#listener-fitness-correction).
+[Durable correction receipts, package inputs and refreshed input hashes](../../../../implementation-artifacts/evidence/3-6/20261018-direct-eventstore-local-proof/README.md#listener-fitness-correction).
 
 ## Final direct-execution qualification — 2026-10-18
 
@@ -3093,17 +3093,17 @@ After the listener adapter correction, a fresh Debug/source solution build passe
 
 The checked-in runner then passed the unchanged live journey **1/1 in 131.536s**, exit **0**, at `/dev/shm/timesheets-direct-corrected-live/run-h1k9tkf_`. Its permanent receipts confirm the selected zero-argument native executable, direct DCP ownership and PID/start replacement **10230/20390107 → 41101/20397845**, under DCP **10096/20390046**, with the old identity exited. Shared persistent/TTL contents and scheduler identity/content/revision matched. All **16** captured process identities exited; three private containers and component copies were removed. Final Aspire/Dapr inventories and the fixture-container query were empty.
 
-A preceding admission attempt refused a separate six-application Dapr run and created no resources. The successful attempt began only after that run ended and repeated admission/stability checks passed. No failed restart was retried. Python 92/92, helper tests 13/13, compiled guards 35/35 and package probes 5/5 also passed. Exact commands, source hashes, current full-suite and checked-in runtime receipts are retained in the [durable local proof packet](../evidence/3-6/20261018-direct-eventstore-local-proof/README.md#final-corrected-source-verification).
+A preceding admission attempt refused a separate six-application Dapr run and created no resources. The successful attempt began only after that run ended and repeated admission/stability checks passed. No failed restart was retried. Python 92/92, helper tests 13/13, compiled guards 35/35 and package probes 5/5 also passed. Exact commands, source hashes, current full-suite and checked-in runtime receipts are retained in the [durable local proof packet](../../../../implementation-artifacts/evidence/3-6/20261018-direct-eventstore-local-proof/README.md#final-corrected-source-verification).
 
 The explicit verification property remains `HexalithEventStoreVersion=3.125.1`, matching the current catalog; the pre-existing Works version-forwarding mismatch is recorded separately in deferred work. No dependency/gitlink update, staging, commit, push, shared-state mutation or unrelated runtime stop occurred. The selected local restart correction is verified; Story 3.6, deployment/legacy certification and release readiness are unchanged.
 
 ## Git publication checks — 2026-10-18
 
-The later user request to push all changes authorizes Git publication after the completed qualification. EventStore fast-forwarded existing upstream commits, then published the additive helper as `9b66153515687463fc1b1e929f8b0e73d8145e2c`; the parent pointer is a separate commit. Each exact commit message passed the owning repository's pinned commitlint. An additional dependency rebuild failed on duplicate `Hexalith.Commons.UniqueIds` imports (**CS1704/MSB3243**); the documented focused-build fallback passed with zero warnings/errors and helper tests **13/13**. [Exact commands and retained publication receipts](../evidence/3-6/20261018-direct-eventstore-local-proof/README.md#publication-follow-up--2026-10-18) distinguish this extra check from the prior successful full Timesheets/live qualification. No dependency configuration was changed to hide that failure.
+The later user request to push all changes authorizes Git publication after the completed qualification. EventStore fast-forwarded existing upstream commits, then published the additive helper as `9b66153515687463fc1b1e929f8b0e73d8145e2c`; the parent pointer is a separate commit. Each exact commit message passed the owning repository's pinned commitlint. An additional dependency rebuild failed on duplicate `Hexalith.Commons.UniqueIds` imports (**CS1704/MSB3243**); the documented focused-build fallback passed with zero warnings/errors and helper tests **13/13**. [Exact commands and retained publication receipts](../../../../implementation-artifacts/evidence/3-6/20261018-direct-eventstore-local-proof/README.md#publication-follow-up--2026-10-18) distinguish this extra check from the prior successful full Timesheets/live qualification. No dependency configuration was changed to hide that failure.
 
 ## Spec-21 focused verification and terminal admission refusal — 2026-10-30
 
-The [approved spec-21](../spec-3-6-implement-eventstore-backed-magic-link-state-loading-21.md) was executed against Timesheets HEAD `c4393bbcaad70ba12901c0d71c05fd7c9a9a4c36`. The existing journey already resolves through the selected index and compares effective duration, billable/approval state, target and contributor against stored events, including packed lineage, use, rebuild and restart checks. It retains token-free diagnostics, the one-`eventstore`/one-`timesheets` duplicate-id preflight, and recording/retry delays `(1, 5, 15, 45)`. The existing Python tests cover directory candidates, approval transitions, metrics and comment publication. No source/test implementation or test case was added.
+The [approved spec-21](../../../archive-v6/spec-3-6-implement-eventstore-backed-magic-link-state-loading-21.md) was executed against Timesheets HEAD `c4393bbcaad70ba12901c0d71c05fd7c9a9a4c36`. The existing journey already resolves through the selected index and compares effective duration, billable/approval state, target and contributor against stored events, including packed lineage, use, rebuild and restart checks. It retains token-free diagnostics, the one-`eventstore`/one-`timesheets` duplicate-id preflight, and recording/retry delays `(1, 5, 15, 45)`. The existing Python tests cover directory candidates, approval transitions, metrics and comment publication. No source/test implementation or test case was added.
 
 ### Exact focused commands and results
 
@@ -3141,9 +3141,9 @@ DOTNET_CLI_HOME=/tmp/dotnet-cli-home python3 scripts/run_isolated_magic_link_dap
 
 The command ran once from **2026-10-30T17:39:31.295966+00:00** to **2026-10-30T17:39:31.713406+00:00**, exiting **1** after **0.417432s**. It stopped at **runtime-inventory admission** with the exact reason **“A Dapr application is already running or inventory is unsafe; no AppHost started”**. The original `dapr list --output json` command exited **0** and returned a valid JSON array with **eight rows**; only that shape/count observation is retained, without row contents. The original inventory log SHA-256 remains `c18f73ee9c01d7285a6deb0e494cb30066a18bf25664cc824991ff56162ec643`. No AppHost, infrastructure, component copies, build or live test started. Cleanup completed, no journey descendants remained, and zero containers were removed. Neither shared-baseline observation nor a preservation comparison ran; no preservation receipt or passing live journey exists. There was no retry, alternative audit or live migration.
 
-The runner retained original command logs at `/tmp/timesheets-spec21-20261030/run-mmwu9279`; original check reports and the assembled safe receipt remain at `/tmp/timesheets-spec21-checks-20261030`. Sanitized focused reports are now retained in the repository and linked below, with [original/sanitized hash provenance](../evidence/3-6/20261030-spec21-focused/report-provenance.json). Raw runtime command logs remain temporary because the Dapr inventory contains foreign rows. The following inline receipt retains exact argv, **explicit invocation environment overrides**, timing, source digests, safe admission/cleanup contents and original byte counts/SHA-256. Inherited variables and the runner's effective environment were not captured; the explicit overrides cannot reconstruct that environment. The manual before/after source snapshot matched across the attempt; it binds root HEAD, tracked-diff bytes, root-submodule status and the listed sources, not a qualified running process or complete runtime-asset identity. The pre-existing user edit to this spec was retained. A later evidence-only append naturally changes the root diff digest.
+The runner retained original command logs at `/tmp/timesheets-spec21-20261030/run-mmwu9279`; original check reports and the assembled safe receipt remain at `/tmp/timesheets-spec21-checks-20261030`. Sanitized focused reports are now retained in the repository and linked below, with [original/sanitized hash provenance](../../../../implementation-artifacts/evidence/3-6/20261030-spec21-focused/report-provenance.json). Raw runtime command logs remain temporary because the Dapr inventory contains foreign rows. The following inline receipt retains exact argv, **explicit invocation environment overrides**, timing, source digests, safe admission/cleanup contents and original byte counts/SHA-256. Inherited variables and the runner's effective environment were not captured; the explicit overrides cannot reconstruct that environment. The manual before/after source snapshot matched across the attempt; it binds root HEAD, tracked-diff bytes, root-submodule status and the listed sources, not a qualified running process or complete runtime-asset identity. The pre-existing user edit to this spec was retained. A later evidence-only append naturally changes the root diff digest.
 
-The original successful version-command logs reported Aspire **13.6.4+c89352703f78ae46de90fbf751ed8b52b77b89bf**, Dapr CLI **1.18.2** / runtime **1.18.7**, and Docker server **29.8.2**. These versions and the privacy-safe inventory observation are retained with original-log provenance in [runtime observations](../evidence/3-6/20261030-spec21-focused/runtime-observations.json). They were extracted from the original logs; no runtime/version command was rerun. Other inherited/effective configuration remains unrecorded.
+The original successful version-command logs reported Aspire **13.6.4+c89352703f78ae46de90fbf751ed8b52b77b89bf**, Dapr CLI **1.18.2** / runtime **1.18.7**, and Docker server **29.8.2**. These versions and the privacy-safe inventory observation are retained with original-log provenance in [runtime observations](../../../../implementation-artifacts/evidence/3-6/20261030-spec21-focused/runtime-observations.json). They were extracted from the original logs; no runtime/version command was rerun. Other inherited/effective configuration remains unrecorded.
 
 ```json
 {
@@ -3239,44 +3239,44 @@ The original successful version-command logs reported Aspire **13.6.4+c89352703f
 }
 ```
 
-Retrievable sanitized focused reports are linked below. The byte counts and hashes in this table describe the **original reports**, preserving the initial record. [Report provenance](../evidence/3-6/20261030-spec21-focused/report-provenance.json) records the sanitized byte counts/hashes and transformations: replace the absolute repository prefix with `[repository]/`; remove XML `computer`, `user` and `environment` attributes; serialize XML while retaining test cases, results, durations and source lines. No machine/user identity or foreign inventory rows are retained in these artifacts.
+Retrievable sanitized focused reports are linked below. The byte counts and hashes in this table describe the **original reports**, preserving the initial record. [Report provenance](../../../../implementation-artifacts/evidence/3-6/20261030-spec21-focused/report-provenance.json) records the sanitized byte counts/hashes and transformations: replace the absolute repository prefix with `[repository]/`; remove XML `computer`, `user` and `environment` attributes; serialize XML while retaining test cases, results, durations and source lines. No machine/user identity or foreign inventory rows are retained in these artifacts.
 
 | Sanitized report | Original bytes | Original SHA-256 |
 | --- | ---: | --- |
-| [global-index.txt](../evidence/3-6/20261030-spec21-focused/global-index.txt) | 612 | `23e96f99e613052f93d86fe44f43d6a66e6651aaa8b9a0332675825bcb956025` |
-| [global-index.xml](../evidence/3-6/20261030-spec21-focused/global-index.xml) | 52673 | `967a063fc8cc6557f8b480dc5dfaa15e7afa2c663125b388208631672349e980` |
-| [projections-build.txt](../evidence/3-6/20261030-spec21-focused/projections-build.txt) | 2363 | `18ddf95882fb2835682ee243dd8fcb553cd3828f510eeb954c3b0cb8bb4f5b45` |
-| [projections-restore.txt](../evidence/3-6/20261030-spec21-focused/projections-restore.txt) | 80 | `40d104602671164ab3958225da3e1c8cabd55f0251d6df6bc911d9d5a24f44ce` |
-| [test_magic_link_evidence_lineage.txt](../evidence/3-6/20261030-spec21-focused/test_magic_link_evidence_lineage.txt) | 101 | `921b60a7fd52e978fbb551cacd29df2d6708879400278e1fcc70fceeb0c6f8e0` |
-| [test_magic_link_index_selection.txt](../evidence/3-6/20261030-spec21-focused/test_magic_link_index_selection.txt) | 129 | `a96583f6003a98b4229cce83b9ac85d96b64d2d18c6d15ea7bc9ccb490eff83e` |
-| [v1-migration.txt](../evidence/3-6/20261030-spec21-focused/v1-migration.txt) | 725 | `c59452f5b195baf919dbb457ccb07d292a8fa337c21f92818e587755cef59356` |
-| [v1-migration.xml](../evidence/3-6/20261030-spec21-focused/v1-migration.xml) | 42246 | `3167fbcd8b39e172360ee16c54ac5f6663df5df96dcafddb69f5bb0d650622f0` |
-| [v6-refusal.txt](../evidence/3-6/20261030-spec21-focused/v6-refusal.txt) | 610 | `d535ceae5c4f9b4764ab80ce769d73663d02d788ff98c641aea827056522fd1a` |
-| [v6-refusal.xml](../evidence/3-6/20261030-spec21-focused/v6-refusal.xml) | 3771 | `f8238c4caaa9476f39c198cae6019072d6ef2e85a582ee608f123c5e8708ebfe` |
+| [global-index.txt](../../../../implementation-artifacts/evidence/3-6/20261030-spec21-focused/global-index.txt) | 612 | `23e96f99e613052f93d86fe44f43d6a66e6651aaa8b9a0332675825bcb956025` |
+| [global-index.xml](../../../../implementation-artifacts/evidence/3-6/20261030-spec21-focused/global-index.xml) | 52673 | `967a063fc8cc6557f8b480dc5dfaa15e7afa2c663125b388208631672349e980` |
+| [projections-build.txt](../../../../implementation-artifacts/evidence/3-6/20261030-spec21-focused/projections-build.txt) | 2363 | `18ddf95882fb2835682ee243dd8fcb553cd3828f510eeb954c3b0cb8bb4f5b45` |
+| [projections-restore.txt](../../../../implementation-artifacts/evidence/3-6/20261030-spec21-focused/projections-restore.txt) | 80 | `40d104602671164ab3958225da3e1c8cabd55f0251d6df6bc911d9d5a24f44ce` |
+| [test_magic_link_evidence_lineage.txt](../../../../implementation-artifacts/evidence/3-6/20261030-spec21-focused/test_magic_link_evidence_lineage.txt) | 101 | `921b60a7fd52e978fbb551cacd29df2d6708879400278e1fcc70fceeb0c6f8e0` |
+| [test_magic_link_index_selection.txt](../../../../implementation-artifacts/evidence/3-6/20261030-spec21-focused/test_magic_link_index_selection.txt) | 129 | `a96583f6003a98b4229cce83b9ac85d96b64d2d18c6d15ea7bc9ccb490eff83e` |
+| [v1-migration.txt](../../../../implementation-artifacts/evidence/3-6/20261030-spec21-focused/v1-migration.txt) | 725 | `c59452f5b195baf919dbb457ccb07d292a8fa337c21f92818e587755cef59356` |
+| [v1-migration.xml](../../../../implementation-artifacts/evidence/3-6/20261030-spec21-focused/v1-migration.xml) | 42246 | `3167fbcd8b39e172360ee16c54ac5f6663df5df96dcafddb69f5bb0d650622f0` |
+| [v6-refusal.txt](../../../../implementation-artifacts/evidence/3-6/20261030-spec21-focused/v6-refusal.txt) | 610 | `d535ceae5c4f9b4764ab80ce769d73663d02d788ff98c641aea827056522fd1a` |
+| [v6-refusal.xml](../../../../implementation-artifacts/evidence/3-6/20261030-spec21-focused/v6-refusal.xml) | 3771 | `f8238c4caaa9476f39c198cae6019072d6ef2e85a582ee608f123c5e8708ebfe` |
 
-Historical failed/refused attempts, including the [2026-10-28 preservation investigation](shared-state-preservation-investigation.md), remain unchanged. Current runtime qualification, deployed authority/inventory/continuity/shared-rebuild acceptance and Story 3.6 remain open; the story remains **in-progress** and release remains **FAIL**. AppHost/ServiceDefaults, projection stores, migration authorization defaults, opaque 403 behavior, dependencies and gitlinks were unchanged.
+Historical failed/refused attempts, including the [2026-10-28 preservation investigation](../../../../implementation-artifacts/tests/shared-state-preservation-investigation.md), remain unchanged. Current runtime qualification, deployed authority/inventory/continuity/shared-rebuild acceptance and Story 3.6 remain open; the story remains **in-progress** and release remains **FAIL**. AppHost/ServiceDefaults, projection stores, migration authorization defaults, opaque 403 behavior, dependencies and gitlinks were unchanged.
 
 Final `git diff --check` exited **0**. Byte-prefix SHA-256 checks confirmed all three evidence documents retain their original contents unchanged before these appends; the approved frozen spec block and every listed tested implementation source also retain their pre-work digests. The initial implementation changed this spec and the three named evidence documents; the review correction additionally retains ten sanitized focused reports and two provenance/observation files in the linked repository evidence directory. The pre-existing spec edit is preserved.
 
 
 ## Current-source live-proof continuation admission refusal — 2026-10-30
 
-The [current-source continuation](../spec-3-6-obtain-current-source-isolated-live-magic-link-proof.md) performed exactly one availability inspection under `scripts/local_runtime_admission.py`'s canonical nonblocking lock against Timesheets `c4393bbcaad70ba12901c0d71c05fd7c9a9a4c36`. The lock was acquired at **2026-10-30T18:02:28.049337+00:00** and released at **2026-10-30T18:02:28.312097+00:00**. Inspection timing was **2026-10-30T18:02:28.049236+00:00 → 2026-10-30T18:02:28.312107+00:00**, exit **1**, **0.262842s**.
+The [current-source continuation](../../../archive-v6/spec-3-6-obtain-current-source-isolated-live-magic-link-proof.md) performed exactly one availability inspection under `scripts/local_runtime_admission.py`'s canonical nonblocking lock against Timesheets `c4393bbcaad70ba12901c0d71c05fd7c9a9a4c36`. The lock was acquired at **2026-10-30T18:02:28.049337+00:00** and released at **2026-10-30T18:02:28.312097+00:00**. Inspection timing was **2026-10-30T18:02:28.049236+00:00 → 2026-10-30T18:02:28.312107+00:00**, exit **1**, **0.262842s**.
 
-The sole runtime command was `dapr list --output json`, executed **2026-10-30T18:02:28.049341+00:00 → 2026-10-30T18:02:28.310875+00:00**, exit **0**, **0.261558s**. Stdout was a valid JSON array of **eight objects**, **3,451 bytes**, SHA-256 `ce7753c5eb987a5b57e839842caace5b3b45d584d521230c24b2b09e470fae79`; stderr was **0 bytes**, SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`. Empty inventory was mandatory, so admission was refused. No foreign row or field is retained in the [admission receipt](../evidence/3-6/20261030-current-source-live-proof/admission-inspection.json).
+The sole runtime command was `dapr list --output json`, executed **2026-10-30T18:02:28.049341+00:00 → 2026-10-30T18:02:28.310875+00:00**, exit **0**, **0.261558s**. Stdout was a valid JSON array of **eight objects**, **3,451 bytes**, SHA-256 `ce7753c5eb987a5b57e839842caace5b3b45d584d521230c24b2b09e470fae79`; stderr was **0 bytes**, SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`. Empty inventory was mandatory, so admission was refused. No foreign row or field is retained in the [admission receipt](../../../../implementation-artifacts/evidence/3-6/20261030-current-source-live-proof/admission-inspection.json).
 
 `aspire ps --non-interactive --format Json` was not invoked. No solution restore/build, supported runner, shared-store observation, infrastructure/AppHost, component copy or fixture domain write started. The conditional command `DOTNET_CLI_HOME=/tmp/dotnet-cli-home python3 scripts/run_isolated_magic_link_dapr.py --log-directory /tmp/timesheets-current-source-live-proof-20261030` was **not invoked**. There was no retry, alternate lane, migration or foreign-resource stop. Shared baseline, live journey, shared-state preservation and owned cleanup remain **unobserved**; creating no resources does not qualify runner cleanup.
 
-The [durable evidence packet](../evidence/3-6/20261030-current-source-live-proof/README.md) retains the inspection harness, original/sanitized provenance, source identity, exact commands and explicit missing-gate dispositions. Only receipt/hash/prefix/link checks and `git diff --check` followed terminal refusal. Source assertions, authorization defaults, earlier evidence and original document prefixes are preserved. No tests were rerun; the earlier **173 focused cases** retain their dated spec-21 meaning. No current built/running-asset identity, runtime-version or effective-environment claim is made. Story 3.6 and current live proof remain **in-progress**, deployed authority/inventory/continuity/shared-rebuild acceptance remains unfinished, and release remains **FAIL**.
+The [durable evidence packet](../../../../implementation-artifacts/evidence/3-6/20261030-current-source-live-proof/README.md) retains the inspection harness, original/sanitized provenance, source identity, exact commands and explicit missing-gate dispositions. Only receipt/hash/prefix/link checks and `git diff --check` followed terminal refusal. Source assertions, authorization defaults, earlier evidence and original document prefixes are preserved. No tests were rerun; the earlier **173 focused cases** retain their dated spec-21 meaning. No current built/running-asset identity, runtime-version or effective-environment claim is made. Story 3.6 and current live proof remain **in-progress**, deployed authority/inventory/continuity/shared-rebuild acceptance remains unfinished, and release remains **FAIL**.
 
 
 ## Authorized current-source live-proof admission refusal — 2026-10-31
 
 The one newly authorized availability inspection used the canonical `LocalRuntimeAdmission` lock at Timesheets `c4393bbcaad70ba12901c0d71c05fd7c9a9a4c36`. It ran **2026-10-31T05:06:39.210529+00:00 → 2026-10-31T05:06:39.320801+00:00**, exit **1**, **0.110244s**. The lock was acquired at **2026-10-31T05:06:39.210640+00:00** and released at **2026-10-31T05:06:39.320797+00:00**. The only runtime command, `dapr list --output json`, ran **2026-10-31T05:06:39.210643+00:00 → 2026-10-31T05:06:39.320462+00:00**, exited **0** after **0.109844s**, and returned a JSON array of **eight application objects**. The required successful empty inventory was absent.
 
-Inventory stdout was **3,451 bytes**, SHA-256 `69da8a78cdbb842539445567c8f12e61395eff0ff3458640a81dbb66641b5df8`; stderr was **0 bytes**, SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`. The [new admission receipt](../evidence/3-6/20261031-current-source-live-proof/admission-inspection.json) retains aggregate metadata only; foreign rows/identities remain withheld in private temporary originals.
+Inventory stdout was **3,451 bytes**, SHA-256 `69da8a78cdbb842539445567c8f12e61395eff0ff3458640a81dbb66641b5df8`; stderr was **0 bytes**, SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`. The [new admission receipt](../../../../implementation-artifacts/evidence/3-6/20261031-current-source-live-proof/admission-inspection.json) retains aggregate metadata only; foreign rows/identities remain withheld in private temporary originals.
 
-The conditional command `DOTNET_CLI_HOME=/tmp/dotnet-cli-home python3 scripts/run_isolated_magic_link_dapr.py --log-directory /tmp/timesheets-current-source-live-proof-20261031` was **not invoked**. The [new evidence packet](../evidence/3-6/20261031-current-source-live-proof/README.md) retains original/sanitized provenance, source identity, the exact inspection harness and explicit gate dispositions. The [continuation spec](../spec-3-6-obtain-current-source-isolated-live-magic-link-proof.md#authorized-continuation-disposition--2026-10-31) records this newly authorized attempt.
+The conditional command `DOTNET_CLI_HOME=/tmp/dotnet-cli-home python3 scripts/run_isolated_magic_link_dapr.py --log-directory /tmp/timesheets-current-source-live-proof-20261031` was **not invoked**. The [new evidence packet](../../../../implementation-artifacts/evidence/3-6/20261031-current-source-live-proof/README.md) retains original/sanitized provenance, source identity, the exact inspection harness and explicit gate dispositions. The [continuation spec](../../../archive-v6/spec-3-6-obtain-current-source-isolated-live-magic-link-proof.md#authorized-continuation-disposition--2026-10-31) records this newly authorized attempt.
 
 No Aspire inventory, solution restore/build, supported runner, shared-store observation, fixture resource or fixture domain write followed. There was no retry, alternate lane, migration or foreign-resource change. Shared baseline, live journey, shared-state preservation and owned cleanup remain **unobserved**; creating no fixture resources does not qualify runner cleanup. Only static receipt/hash/prefix/link checks and `git diff --check` followed refusal. Earlier evidence, source assertions, authorization/default-deny behavior and all original document bytes are preserved; the historical **173 focused cases** were not rerun. No current built/running-asset, runtime-version or inherited-environment claim is made.
 
@@ -3287,9 +3287,9 @@ Current-source local qualification and deployed authority, complete inventory/wr
 
 The single ordered availability inspection ran **2026-10-31T06:04:10.176510+00:00 → 2026-10-31T06:04:10.407450+00:00**, exit **1**, **0.230897s**, at Timesheets `c4393bbcaad70ba12901c0d71c05fd7c9a9a4c36`. The canonical `LocalRuntimeAdmission` lock was acquired at **2026-10-31T06:04:10.176629+00:00** and released at **2026-10-31T06:04:10.407447+00:00**. Its sole runtime command, `dapr list --output json`, ran **2026-10-31T06:04:10.176633+00:00 → 2026-10-31T06:04:10.407131+00:00**, exit **0**, **0.230515s**, and returned a JSON array of **eight application objects**. The required successful empty inventory was absent.
 
-Inventory stdout was **3,451 bytes**, SHA-256 `ef21a533f1473c44e57bc181c7828a7522a88023ea9be1e94a5de5785a15a646`; stderr was **0 bytes**, SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`. The [new sanitized receipt](../evidence/3-6/20261031-current-source-live-proof-2/admission-inspection.json) retains aggregate metadata only; foreign rows/identities remain withheld in private temporary originals. This is the separate attempt 2 authorization, preserving both earlier refusal histories.
+Inventory stdout was **3,451 bytes**, SHA-256 `ef21a533f1473c44e57bc181c7828a7522a88023ea9be1e94a5de5785a15a646`; stderr was **0 bytes**, SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`. The [new sanitized receipt](../../../../implementation-artifacts/evidence/3-6/20261031-current-source-live-proof-2/admission-inspection.json) retains aggregate metadata only; foreign rows/identities remain withheld in private temporary originals. This is the separate attempt 2 authorization, preserving both earlier refusal histories.
 
-The conditional command `DOTNET_CLI_HOME=/tmp/dotnet-cli-home python3 scripts/run_isolated_magic_link_dapr.py --log-directory /tmp/timesheets-current-source-live-proof-20261031-attempt2-rmqgw3i6-runner` was **not invoked**. The [fresh evidence packet](../evidence/3-6/20261031-current-source-live-proof-2/README.md) retains original/sanitized provenance, source identity, the unchanged inspection harness and explicit unobserved gates. The [spec disposition](../spec-3-6-obtain-current-source-isolated-live-magic-link-proof.md#attempt-2-disposition--2026-10-31) records this attempt.
+The conditional command `DOTNET_CLI_HOME=/tmp/dotnet-cli-home python3 scripts/run_isolated_magic_link_dapr.py --log-directory /tmp/timesheets-current-source-live-proof-20261031-attempt2-rmqgw3i6-runner` was **not invoked**. The [fresh evidence packet](../../../../implementation-artifacts/evidence/3-6/20261031-current-source-live-proof-2/README.md) retains original/sanitized provenance, source identity, the unchanged inspection harness and explicit unobserved gates. The [spec disposition](../../../archive-v6/spec-3-6-obtain-current-source-isolated-live-magic-link-proof.md#attempt-2-disposition--2026-10-31) records this attempt.
 
 No Aspire inventory, solution restore/build, supported runner, shared-store observation, fixture resource or fixture domain write followed. There was no retry, alternate lane, migration or foreign-resource change. Shared baseline, live journey, shared-state preservation and owned cleanup remain **unobserved**; creating no fixture resources does not qualify runner cleanup. Only static receipt/hash/prefix/link checks and `git diff --check` followed terminal refusal. Source assertions, authorization/default-deny behavior, prior receipts and every pre-existing document byte are preserved. The historical **173 focused cases** were not rerun; no current built/running-asset, runtime-version or inherited-environment claim is made.
 
@@ -3300,9 +3300,9 @@ Current-source local qualification and deployed authority, complete inventory/wr
 
 The single ordered availability inspection ran **2026-10-31T06:36:18.721203+00:00 → 2026-10-31T06:36:18.824957+00:00**, exit **1**, **0.10373s**, at Timesheets `c4393bbcaad70ba12901c0d71c05fd7c9a9a4c36`. The canonical `LocalRuntimeAdmission` lock was acquired at **2026-10-31T06:36:18.721279+00:00** and released at **2026-10-31T06:36:18.824953+00:00**. Its sole runtime command, `dapr list --output json`, ran **2026-10-31T06:36:18.721281+00:00 → 2026-10-31T06:36:18.824622+00:00**, exit **0**, **0.103359s**, and returned a JSON array of **eight application objects**. The required successful empty inventory was absent.
 
-Inventory stdout was **3,451 bytes**, SHA-256 `ef21a533f1473c44e57bc181c7828a7522a88023ea9be1e94a5de5785a15a646`; stderr was **0 bytes**, SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`. Foreign rows/identities remain withheld in private temporary originals. The [new sanitized receipt](../evidence/3-6/20261031-current-source-live-proof-3/admission-inspection.json) retains aggregate metadata only. This is the separate attempt 3 authorization; every earlier receipt retains its dated meaning.
+Inventory stdout was **3,451 bytes**, SHA-256 `ef21a533f1473c44e57bc181c7828a7522a88023ea9be1e94a5de5785a15a646`; stderr was **0 bytes**, SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`. Foreign rows/identities remain withheld in private temporary originals. The [new sanitized receipt](../../../../implementation-artifacts/evidence/3-6/20261031-current-source-live-proof-3/admission-inspection.json) retains aggregate metadata only. This is the separate attempt 3 authorization; every earlier receipt retains its dated meaning.
 
-The conditional command `DOTNET_CLI_HOME=/tmp/dotnet-cli-home python3 scripts/run_isolated_magic_link_dapr.py --log-directory /tmp/timesheets-current-source-live-proof-20261031-attempt3-2d4f_pb8-runner` was **not invoked**. The [fresh evidence packet](../evidence/3-6/20261031-current-source-live-proof-3/README.md) retains original/sanitized provenance, source identity, the unchanged inspection harness, exact conditional uninvoked restore/build commands and every unobserved gate. The [spec disposition](../spec-3-6-obtain-current-source-isolated-live-magic-link-proof.md#attempt-3-disposition--2026-10-31) records this attempt.
+The conditional command `DOTNET_CLI_HOME=/tmp/dotnet-cli-home python3 scripts/run_isolated_magic_link_dapr.py --log-directory /tmp/timesheets-current-source-live-proof-20261031-attempt3-2d4f_pb8-runner` was **not invoked**. The [fresh evidence packet](../../../../implementation-artifacts/evidence/3-6/20261031-current-source-live-proof-3/README.md) retains original/sanitized provenance, source identity, the unchanged inspection harness, exact conditional uninvoked restore/build commands and every unobserved gate. The [spec disposition](../../../archive-v6/spec-3-6-obtain-current-source-isolated-live-magic-link-proof.md#attempt-3-disposition--2026-10-31) records this attempt.
 
 No Aspire inventory, solution restore/build, supported runner, shared-store observation, fixture resource or fixture domain write followed. There was no retry, alternate lane, migration or foreign-resource change. Shared baseline, live journey, shared-state preservation and owned cleanup remain **unobserved**; creating no fixture resources does not qualify runner cleanup. Only the required sanitized receipt/provenance, append-only document recording, static receipt/hash/prefix/link checks and `git diff --check` followed terminal refusal. Source assertions, authorization/default-deny behavior, prior receipts and every pre-existing document byte are preserved. The historical **173 focused cases** were not rerun; no current built/running-asset, runtime-version or inherited-environment claim is made.
 
@@ -3313,7 +3313,7 @@ Current-source local qualification and deployed authority, complete inventory/wr
 
 The single ordered availability inspection ran **2026-10-31T06:48:08.091813+00:00 → 2026-10-31T06:48:08.444458+00:00**, exit **1**, **0.35261s**, at Timesheets `7983a715b0d15935d9c32304c35203c796d9e6a4`. The canonical `LocalRuntimeAdmission` lock was acquired at **2026-10-31T06:48:08.091930+00:00** and released at **2026-10-31T06:48:08.444449+00:00**. Its sole runtime command, `dapr list --output json`, ran **2026-10-31T06:48:08.091936+00:00 → 2026-10-31T06:48:08.444059+00:00**, exit **0**, **0.352145s**, and returned a JSON array of **eight application objects**. The required successful empty inventory was absent.
 
-The [sanitized receipt](../evidence/3-6/20261031-current-source-live-proof-4/admission-inspection.json), [fresh evidence packet](../evidence/3-6/20261031-current-source-live-proof-4/README.md) and [spec disposition](../spec-3-6-obtain-current-source-isolated-live-magic-link-proof.md#attempt-4-disposition--2026-10-31) preserve exact executed/uninvoked commands, UTC timing, exit codes, original hashes and source provenance. No focused test result is added by this refusal.
+The [sanitized receipt](../../../../implementation-artifacts/evidence/3-6/20261031-current-source-live-proof-4/admission-inspection.json), [fresh evidence packet](../../../../implementation-artifacts/evidence/3-6/20261031-current-source-live-proof-4/README.md) and [spec disposition](../../../archive-v6/spec-3-6-obtain-current-source-isolated-live-magic-link-proof.md#attempt-4-disposition--2026-10-31) preserve exact executed/uninvoked commands, UTC timing, exit codes, original hashes and source provenance. No focused test result is added by this refusal.
 
 No Aspire inventory, solution restore/build, supported runner, shared-store observation, fixture resource or fixture domain write followed. There was no retry, fallback, alternate lane, migration or foreign-resource change. Shared baseline, live journey, shared-state preservation and owned cleanup remain **unobserved**; creating no fixture resources does not qualify runner cleanup. Only required sanitized recording, append-only document updates and prescribed static receipt/hash/prefix/link/source/status/packet checks plus `git diff --check` followed terminal refusal. Source assertions, authorization/default-deny behavior, all prior receipts and every pre-existing document byte are preserved. The historical **173 focused cases** were not rerun; no current built/running-asset, runtime-version or inherited-environment claim is made.
 
@@ -3324,7 +3324,7 @@ Current-source local qualification and deployed authority, complete inventory/wr
 
 The single ordered availability inspection ran **2026-10-31T16:08:19.149284+00:00 → 2026-10-31T16:08:19.589302+00:00**, exit **1**, **0.439979s**, at Timesheets `cfbf34c2bedefff30cef9dc5691ffa48085554da`. The canonical `LocalRuntimeAdmission` lock was acquired at **2026-10-31T16:08:19.149479+00:00** and released at **2026-10-31T16:08:19.589295+00:00**. Its sole runtime command, `dapr list --output json`, ran **2026-10-31T16:08:19.149488+00:00 → 2026-10-31T16:08:19.588918+00:00**, exit **0**, **0.439443s**, and returned a JSON array of **eight application objects**. The required successful empty inventory was absent.
 
-The [sanitized receipt](../evidence/3-6/20261031-current-source-live-proof-5/admission-inspection.json), [fresh evidence packet](../evidence/3-6/20261031-current-source-live-proof-5/README.md) and [spec disposition](../spec-3-6-obtain-current-source-isolated-live-magic-link-proof.md#attempt-5-disposition--2026-10-31) preserve exact executed/uninvoked commands, UTC timing, exits, original hashes and source provenance. No focused test result is added by this refusal.
+The [sanitized receipt](../../../../implementation-artifacts/evidence/3-6/20261031-current-source-live-proof-5/admission-inspection.json), [fresh evidence packet](../../../../implementation-artifacts/evidence/3-6/20261031-current-source-live-proof-5/README.md) and [spec disposition](../../../archive-v6/spec-3-6-obtain-current-source-isolated-live-magic-link-proof.md#attempt-5-disposition--2026-10-31) preserve exact executed/uninvoked commands, UTC timing, exits, original hashes and source provenance. No focused test result is added by this refusal.
 
 No Aspire inventory, solution restore/build, supported runner, shared-store observation, fixture resource or fixture domain write followed. There was no retry, fallback, alternate lane, migration or foreign-resource change. Shared baseline, live journey, shared-state preservation and owned cleanup remain **unobserved**; creating no fixture resources does not qualify runner cleanup. Only required sanitized recording, append-only document updates and prescribed static receipt/hash/prefix/link/source/status/packet checks plus `git diff --check` followed terminal refusal. Source assertions, authorization/default-deny behavior, all prior receipts and every pre-existing document byte are preserved. The historical **173 focused cases** were not rerun; no current built/running-asset, runtime-version or inherited-environment claim is made.
 
@@ -3335,7 +3335,7 @@ Current-source local qualification and deployed authority, complete inventory/wr
 
 The single ordered availability inspection ran **2026-10-31T17:32:23.842549+00:00 → 2026-10-31T17:32:23.955163+00:00**, exit **1**, **0.112582s**, at Timesheets `cfbf34c2bedefff30cef9dc5691ffa48085554da`. The canonical `LocalRuntimeAdmission` lock was acquired at **2026-10-31T17:32:23.842666+00:00** and released at **2026-10-31T17:32:23.955157+00:00**. Its sole runtime command, `dapr list --output json`, ran **2026-10-31T17:32:23.842669+00:00 → 2026-10-31T17:32:23.954784+00:00**, exit **0**, **0.112136s**, and returned a JSON array of **eight application objects**. The required successful empty inventory was absent.
 
-The [sanitized receipt](../evidence/3-6/20261031-current-source-live-proof-6/admission-inspection.json), [fresh evidence packet](../evidence/3-6/20261031-current-source-live-proof-6/README.md) and [spec disposition](../spec-3-6-obtain-current-source-isolated-live-magic-link-proof.md#attempt-6-disposition--2026-10-31) preserve exact executed/uninvoked commands, UTC timing, exits, original hashes and source provenance. No focused test result is added by this refusal.
+The [sanitized receipt](../../../../implementation-artifacts/evidence/3-6/20261031-current-source-live-proof-6/admission-inspection.json), [fresh evidence packet](../../../../implementation-artifacts/evidence/3-6/20261031-current-source-live-proof-6/README.md) and [spec disposition](../../../archive-v6/spec-3-6-obtain-current-source-isolated-live-magic-link-proof.md#attempt-6-disposition--2026-10-31) preserve exact executed/uninvoked commands, UTC timing, exits, original hashes and source provenance. No focused test result is added by this refusal.
 
 No Aspire inventory, solution restore/build, supported runner, shared-store observation, fixture resource or fixture domain write followed. There was no retry, fallback, alternate lane, migration or foreign-resource change. Shared baseline, live journey, shared-state preservation and owned cleanup remain **unobserved**; creating no fixture resources does not qualify runner cleanup. Only required sanitized recording, append-only document updates and prescribed static receipt/hash/prefix/link/source/status/packet checks plus `git diff --check` followed terminal refusal. Source assertions, authorization/default-deny behavior, all prior receipts and every pre-existing document byte are preserved. The historical **173 focused cases** were not rerun; no current built/running-asset, runtime-version or inherited-environment claim is made.
 
@@ -3346,7 +3346,7 @@ Current-source local qualification and deployed authority, complete inventory/wr
 
 The single ordered availability inspection ran **2026-11-01T12:48:14.313768+00:00 → 2026-11-01T12:48:24.894417+00:00**, exit **0**, **10.5806s**, at Timesheets `4181f242bc879a2c547a5a7390692f8c7dfde6b9`. The canonical `LocalRuntimeAdmission` lock was acquired at **2026-11-01T12:48:14.314019+00:00** and released at **2026-11-01T12:48:24.894412+00:00**. `dapr list --output json` and then `aspire ps --non-interactive --format Json` both exited **0** with successful empty JSON-array inventories. The exact prescribed Debug/source restore ran **2026-11-01T12:48:52.740783+00:00 → 2026-11-01T12:48:55.054727+00:00**, exit **1**, **2.31394s**. It stopped at **NU1506** in `Hexalith.Works.Contracts`: duplicate `PackageVersion` entries for `Microsoft.Build` **18.9.6**, `Microsoft.Build.Framework` **18.9.6** and `Microsoft.Build.Locator` **1.11.2**.
 
-The [fresh sanitized attempt 7 packet](../evidence/3-6/20261101-current-source-live-proof-7/README.md) retains exact executed/uninvoked commands, UTC timing, exits, original hashes and inspected source identity. The [restore receipt](../evidence/3-6/20261101-current-source-live-proof-7/restore.json) records the terminal NU1506 failure; no test result is added by this attempt.
+The [fresh sanitized attempt 7 packet](../../../../implementation-artifacts/evidence/3-6/20261101-current-source-live-proof-7/README.md) retains exact executed/uninvoked commands, UTC timing, exits, original hashes and inspected source identity. The [restore receipt](../../../../implementation-artifacts/evidence/3-6/20261101-current-source-live-proof-7/restore.json) records the terminal NU1506 failure; no test result is added by this attempt.
 
 No solution build, supported runner, shared-store observation, fixture resource or fixture domain write followed. There was no retry, fallback, alternate lane, migration, dependency edit or foreign-resource change. Shared baseline, live journey, shared-state preservation and owned cleanup remain **unobserved**; creating no fixture does not qualify runner cleanup. Only required sanitized recording, append-only document updates and prescribed static receipt/hash/prefix/link/source/status/packet checks plus `git diff --check` followed terminal restore failure. Source assertions, authorization/default-deny behavior, all prior receipts and every pre-existing document byte are preserved. The historical **173 focused cases** were not rerun. Restore stderr reports SDK **10.0.403**; this is a restore-tool observation only. No current built/running-asset, Dapr/Aspire runtime-version or inherited-environment claim is made.
 
@@ -3355,30 +3355,30 @@ Current-source local qualification and deployed authority, complete inventory/wr
 
 ## NU1506 repair verification after attempt 7 — 2026-11-01
 
-A separate [configuration repair and validation packet](../evidence/3-6/20261101-nu1506-repair/README.md) traces the duplicate PackageVersion items to the shared Builds catalog plus Works' post-import declarations. The uncommitted shared-catalog fix defers the three MSBuild pins to Works' normal wrapper in both modes, retains shared defaults for other consumers and explicit alternate catalogs, and preserves all intended versions and caller overrides. The supplied Works authored files, attempt 7 and every earlier receipt remain unchanged.
+A separate [configuration repair and validation packet](../../../../implementation-artifacts/evidence/3-6/20261101-nu1506-repair/README.md) traces the duplicate PackageVersion items to the shared Builds catalog plus Works' post-import declarations. The uncommitted shared-catalog fix defers the three MSBuild pins to Works' normal wrapper in both modes, retains shared defaults for other consumers and explicit alternate catalogs, and preserves all intended versions and caller overrides. The supplied Works authored files, attempt 7 and every earlier receipt remain unchanged.
 
 The exact root AGENTS.md commands, prefixed with `DOTNET_CLI_HOME=/tmp/dotnet-cli-home`, passed: Debug/source solution restore **2026-11-01T14:24:52.028648+00:00 → 2026-11-01T14:24:54.377175+00:00**, exit **0**, **2.348539s**; warning-as-error Debug/source solution build **2026-11-01T14:26:44.887971+00:00 → 2026-11-01T14:27:00.216923+00:00**, exit **0**, **15.328977s**, **0 warnings / 0 errors**. Focused evaluated-item checks cover both modes, exact pins, defining imports, caller overrides and source/package separation. The packet retains exact commands, UTC timing, exits, sanitized diagnostics, initial repair parser-failure diagnostics and preservation verification.
 
 This repairs the attempt 7 restore blocker; it is **not another live-proof attempt**. No runtime availability inspection, Aspire start, isolated runner, store operation, or AppHost/ServiceDefaults/topology change was performed. No runtime qualification or deployed acceptance is claimed. Story 3.6 remains **in-progress** and release remains **FAIL** while deployed authority/inventory/continuity/shared-rebuild acceptance remains unfinished. All repair changes remain **uncommitted**.
 
-[Repair spec](../spec-3-6-repair-nu1506-msbuild-package-versions.md) records the independent review and focused regression. Final verification also covers equivalent wrapper paths, arbitrary Works project names, a distinct caller root, and unchanged configuration-free Release/package defaults.
+[Repair spec](../../../archive-v6/spec-3-6-repair-nu1506-msbuild-package-versions.md) records the independent review and focused regression. Final verification also covers equivalent wrapper paths, arbitrary Works project names, a distinct caller root, and unchanged configuration-free Release/package defaults.
 
 
 ## Attempt 8 disposition — 2026-11-01
 
 The single ordered availability inspection ran **2026-11-01T16:53:40.663106+00:00 → 2026-11-01T16:53:41.191104+00:00**, exit **0**, **0.527964s**, at Timesheets `8b70017e13fa6f6d5af688b1cc40f7f41b24096a`. The canonical `LocalRuntimeAdmission` lock was acquired at **2026-11-01T16:53:40.663244+00:00** and released at **2026-11-01T16:53:41.191099+00:00**. Dapr and then Aspire inventories both returned successful empty JSON arrays. The exact prescribed Debug/source restore passed **2026-11-01T16:53:46.571845+00:00 → 2026-11-01T16:53:49.634923+00:00**, exit **0**, **3.063062s**. The exact build passed **2026-11-01T16:53:54.802221+00:00 → 2026-11-01T16:54:05.788290+00:00**, exit **0**, **10.987938s**, reporting **0 warnings and 0 errors**.
 
-The supported isolated runner was invoked **exactly once**, **2026-11-01T16:54:08.663093+00:00 → 2026-11-01T16:54:09.288911+00:00**, exit **1**, **0.625816s**. Its mandatory admission refused: **Required port 8080 is occupied; no AppHost started**. Its own inventories were successful empty arrays; its [admission receipt](../evidence/3-6/20261101-current-source-live-proof-8/runner/admission.json) records no resources, infrastructure or AppHost start. This is the terminal result; no retry, fallback lane, repair or additional runtime/build/test probe followed.
+The supported isolated runner was invoked **exactly once**, **2026-11-01T16:54:08.663093+00:00 → 2026-11-01T16:54:09.288911+00:00**, exit **1**, **0.625816s**. Its mandatory admission refused: **Required port 8080 is occupied; no AppHost started**. Its own inventories were successful empty arrays; its [admission receipt](../../../../implementation-artifacts/evidence/3-6/20261101-current-source-live-proof-8/runner/admission.json) records no resources, infrastructure or AppHost start. This is the terminal result; no retry, fallback lane, repair or additional runtime/build/test probe followed.
 
-- [x] Attempt 8's single ordered locked availability inspection, exact Debug/source restore and build completed successfully; the [fresh evidence packet](../evidence/3-6/20261101-current-source-live-proof-8/README.md) retains exact commands, UTC timing, durations, exits and original/sanitized stream hashes.
+- [x] Attempt 8's single ordered locked availability inspection, exact Debug/source restore and build completed successfully; the [fresh evidence packet](../../../../implementation-artifacts/evidence/3-6/20261101-current-source-live-proof-8/README.md) retains exact commands, UTC timing, durations, exits and original/sanitized stream hashes.
 - [x] The supported runner ran once and retained its mandatory admission refusal; all three prescribed outer commands ran. Later runner stages remain uninvoked after refusal.
-- [ ] Current-source live journey, shared-state preservation and owned cleanup remain unobserved and unqualified. The runner [finalizer receipt](../evidence/3-6/20261101-current-source-live-proof-8/runner/cleanup.json) reports complete with zero created resources; no-resource finalization does not qualify owned cleanup.
-- [x] [Source provenance](../evidence/3-6/20261101-current-source-live-proof-8/source-provenance.json) retains canonical Builds HEAD `f0feeb234cbc16f88c2886a6ffae7122e05dd64b`, byte-exact copies of all three existing Builds edits, their worktree/HEAD-relative patch hashes, and the repaired catalog SHA-256 `810cb04f400bc6601160c66a3bad2ac968d7cf8f17d027ea81b43b94d5ddcc6a`. Builds was not modified. All **11,922 Works authored-file** manifest entries remain byte-identical.
+- [ ] Current-source live journey, shared-state preservation and owned cleanup remain unobserved and unqualified. The runner [finalizer receipt](../../../../implementation-artifacts/evidence/3-6/20261101-current-source-live-proof-8/runner/cleanup.json) reports complete with zero created resources; no-resource finalization does not qualify owned cleanup.
+- [x] [Source provenance](../../../../implementation-artifacts/evidence/3-6/20261101-current-source-live-proof-8/source-provenance.json) retains canonical Builds HEAD `f0feeb234cbc16f88c2886a6ffae7122e05dd64b`, byte-exact copies of all three existing Builds edits, their worktree/HEAD-relative patch hashes, and the repaired catalog SHA-256 `810cb04f400bc6601160c66a3bad2ac968d7cf8f17d027ea81b43b94d5ddcc6a`. Builds was not modified. All **11,922 Works authored-file** manifest entries remain byte-identical.
 - [x] This disposition and links were appended to all four required documents; every original and invocation document byte prefix, frozen intent, baseline identifier, prior receipt and user change remains preserved.
 
-No shared-store observation, fixture resource, AppHost start, live journey, domain write, restart or rebuild occurred. Shared baseline, live journey, shared-state preservation and owned cleanup remain **unobserved**; creating no fixture does not qualify cleanup. [Qualification](../evidence/3-6/20261101-current-source-live-proof-8/qualification.json) explicitly records the observed gates and all **22 unobserved gates**. Runner version commands observed Aspire CLI **13.6.4**, Dapr CLI **1.18.2** with reported runtime **1.18.7**, and Docker server **29.8.2**; these observations do not identify running fixture assets. Inherited environment identity remains unobserved. The historical **173 focused cases** were not rerun.
+No shared-store observation, fixture resource, AppHost start, live journey, domain write, restart or rebuild occurred. Shared baseline, live journey, shared-state preservation and owned cleanup remain **unobserved**; creating no fixture does not qualify cleanup. [Qualification](../../../../implementation-artifacts/evidence/3-6/20261101-current-source-live-proof-8/qualification.json) explicitly records the observed gates and all **22 unobserved gates**. Runner version commands observed Aspire CLI **13.6.4**, Dapr CLI **1.18.2** with reported runtime **1.18.7**, and Docker server **29.8.2**; these observations do not identify running fixture assets. Inherited environment identity remains unobserved. The historical **173 focused cases** were not rerun.
 
-Only required sanitized recording, append-only updates and prescribed static receipt/hash/prefix/link/source/status/packet checks plus `git diff --check` followed terminal refusal. [Static verification](../evidence/3-6/20261101-current-source-live-proof-8/verification.json) covers receipt/output hashes and aggregate shape, original-to-sanitized provenance, unchanged source and all earlier evidence, both prefix sets, frozen intent, local Markdown links, source/status identities and the packet SHA-256 manifest. Assertions and server authorization/default-deny behavior are unchanged. Historical checkbox states remain intact.
+Only required sanitized recording, append-only updates and prescribed static receipt/hash/prefix/link/source/status/packet checks plus `git diff --check` followed terminal refusal. [Static verification](../../../../implementation-artifacts/evidence/3-6/20261101-current-source-live-proof-8/verification.json) covers receipt/output hashes and aggregate shape, original-to-sanitized provenance, unchanged source and all earlier evidence, both prefix sets, frozen intent, local Markdown links, source/status identities and the packet SHA-256 manifest. Assertions and server authorization/default-deny behavior are unchanged. Historical checkbox states remain intact.
 
 Current-source local qualification and deployed authority, complete inventory/writer-delivery continuity and shared-rebuild acceptance remain unfinished. Story 3.6 and this live-proof spec remain **in-progress**; release remains **FAIL**. All changes remain **uncommitted**.
 
@@ -3387,33 +3387,33 @@ Current-source local qualification and deployed authority, complete inventory/wr
 
 The single ordered availability inspection ran **2026-11-01T18:08:19.365326+00:00 → 2026-11-01T18:08:19.819649+00:00**, exit **0**, **0.454289s**, at Timesheets `f39e2a8944ed648fdccea2fff70698815bb988ba`. The canonical `LocalRuntimeAdmission` lock was acquired at **2026-11-01T18:08:19.365575+00:00** and released at **2026-11-01T18:08:19.819642+00:00**. Dapr and then Aspire inventories both returned successful empty JSON arrays. The exact prescribed Debug/source restore passed **2026-11-01T18:08:23.005690+00:00 → 2026-11-01T18:08:27.436676+00:00**, exit **0**, **4.430972s**. The exact build passed **2026-11-01T18:08:30.371852+00:00 → 2026-11-01T18:09:07.717193+00:00**, exit **0**, **37.345896s**, reporting **0 warnings and 0 errors**.
 
-The supported isolated runner was invoked **exactly once**, **2026-11-01T18:09:14.678146+00:00 → 2026-11-01T18:09:35.395963+00:00**, exit **1**, **20.718872s**. Its argv differs from attempt 8 in two places: the user-selected `--public-port 18080` and the required fresh per-attempt `--log-directory`. Its mandatory admission passed: empty Dapr/Aspire inventories, no out-of-inventory Dapr sidecar, and ports 18080, 8081, 8082 and 3501 bindable on the IPv4 wildcard and, where the host supports IPv6, the IPv6 wildcard ([admission receipt](../evidence/3-6/20261101-current-source-live-proof-9/runner/admission.json)). Its first read-only shared-service baseline observation then failed after **20.020463s** with **`TimeoutError`**, phase **`redis_database`**, database **0**: **Shared-service observation failed during redis_database; preservation is unproved** ([failure receipt](../evidence/3-6/20261101-current-source-live-proof-9/runner/shared-observation-failure.json)). This is the terminal result; no retry, fallback lane, repair or additional runtime/build/test probe followed.
+The supported isolated runner was invoked **exactly once**, **2026-11-01T18:09:14.678146+00:00 → 2026-11-01T18:09:35.395963+00:00**, exit **1**, **20.718872s**. Its argv differs from attempt 8 in two places: the user-selected `--public-port 18080` and the required fresh per-attempt `--log-directory`. Its mandatory admission passed: empty Dapr/Aspire inventories, no out-of-inventory Dapr sidecar, and ports 18080, 8081, 8082 and 3501 bindable on the IPv4 wildcard and, where the host supports IPv6, the IPv6 wildcard ([admission receipt](../../../../implementation-artifacts/evidence/3-6/20261101-current-source-live-proof-9/runner/admission.json)). Its first read-only shared-service baseline observation then failed after **20.020463s** with **`TimeoutError`**, phase **`redis_database`**, database **0**: **Shared-service observation failed during redis_database; preservation is unproved** ([failure receipt](../../../../implementation-artifacts/evidence/3-6/20261101-current-source-live-proof-9/runner/shared-observation-failure.json)). This is the terminal result; no retry, fallback lane, repair or additional runtime/build/test probe followed.
 
-The runner sets phase `redis_database` only after its connection and `INFO server` identity read succeed; the phase covers `SELECT 0` and one atomic Lua `KEYS`/`DUMP`/`PTTL`/`TIME` script over every DB0 key. The 2026-10-28 [preservation investigation](shared-state-preservation-investigation.md) recorded DB0 at about 829k keys and two earlier `TimeoutError`s from this reader (its first audit and the guarded attempt). Attempt 9 did not measure DB0, and no writer or cause is attributed. The atomic read-only script blocks other shared-Redis clients while it runs, and Redis keeps running a script after its client disconnects, so any delay may have lasted beyond 20.02 seconds. This possible impact on foreign clients was not observed. Forward prerequisite: another attempt with the unchanged reader needs an idle or smaller shared DB0, or a separately authorized bounded-observation change; this run authorizes neither.
+The runner sets phase `redis_database` only after its connection and `INFO server` identity read succeed; the phase covers `SELECT 0` and one atomic Lua `KEYS`/`DUMP`/`PTTL`/`TIME` script over every DB0 key. The 2026-10-28 [preservation investigation](../../../../implementation-artifacts/tests/shared-state-preservation-investigation.md) recorded DB0 at about 829k keys and two earlier `TimeoutError`s from this reader (its first audit and the guarded attempt). Attempt 9 did not measure DB0, and no writer or cause is attributed. The atomic read-only script blocks other shared-Redis clients while it runs, and Redis keeps running a script after its client disconnects, so any delay may have lasted beyond 20.02 seconds. This possible impact on foreign clients was not observed. Forward prerequisite: another attempt with the unchanged reader needs an idle or smaller shared DB0, or a separately authorized bounded-observation change; this run authorizes neither.
 
-- [x] Attempt 9's single ordered locked availability inspection, exact Debug/source restore and build completed successfully; the [fresh evidence packet](../evidence/3-6/20261101-current-source-live-proof-9/README.md) retains exact commands, UTC timing, durations, exits, original/sanitized stream hashes and the public-port selection rationale.
+- [x] Attempt 9's single ordered locked availability inspection, exact Debug/source restore and build completed successfully; the [fresh evidence packet](../../../../implementation-artifacts/evidence/3-6/20261101-current-source-live-proof-9/README.md) retains exact commands, UTC timing, durations, exits, original/sanitized stream hashes and the public-port selection rationale.
 - [x] The supported runner ran once with `--public-port 18080` and a fresh log directory; its mandatory admission passed and its first shared baseline observation failed. All three prescribed outer commands ran; later runner stages remain uninvoked.
-- [ ] Current-source shared baseline failed; live journey, shared-state preservation and owned cleanup remain unobserved and unqualified. The runner [finalizer receipt](../evidence/3-6/20261101-current-source-live-proof-9/runner/cleanup.json) reports complete with zero created resources; no-resource finalization does not qualify owned cleanup.
-- [x] [Source provenance](../evidence/3-6/20261101-current-source-live-proof-9/source-provenance.json) records root HEAD `f39e2a8944ed648fdccea2fff70698815bb988ba` and all 13 clean root-declared submodule HEADs with matching gitlinks. Builds HEAD `a346bfeae5f441ed4a6293a211a2efdc468774b8` contains the committed NU1506 repair; its catalog SHA-256 is `e0aea6a906982bcbc04057840ed0f615cf43b48903e2e3fb4bcb7137face39c5`, differing from attempt 8's uncommitted copy because of later Builds commits. Every root-declared submodule authored-file manifest, including **11,922 Works** and **3,205 Builds** entries, remains byte-identical before/after.
+- [ ] Current-source shared baseline failed; live journey, shared-state preservation and owned cleanup remain unobserved and unqualified. The runner [finalizer receipt](../../../../implementation-artifacts/evidence/3-6/20261101-current-source-live-proof-9/runner/cleanup.json) reports complete with zero created resources; no-resource finalization does not qualify owned cleanup.
+- [x] [Source provenance](../../../../implementation-artifacts/evidence/3-6/20261101-current-source-live-proof-9/source-provenance.json) records root HEAD `f39e2a8944ed648fdccea2fff70698815bb988ba` and all 13 clean root-declared submodule HEADs with matching gitlinks. Builds HEAD `a346bfeae5f441ed4a6293a211a2efdc468774b8` contains the committed NU1506 repair; its catalog SHA-256 is `e0aea6a906982bcbc04057840ed0f615cf43b48903e2e3fb4bcb7137face39c5`, differing from attempt 8's uncommitted copy because of later Builds commits. Every root-declared submodule authored-file manifest, including **11,922 Works** and **3,205 Builds** entries, remains byte-identical before/after.
 - [x] This disposition and links were appended to all four required documents; every original and invocation document byte prefix, frozen intent, baseline identifier, prior receipt and user change remains preserved.
 
-No fixture infrastructure, AppHost start, live journey, domain write, restart or rebuild occurred, and no shared-state preservation comparison exists. [Qualification](../evidence/3-6/20261101-current-source-live-proof-9/qualification.json) records the observed outcome of all **23 gates** from attempt 8's list: runner required-port admission passed, shared-state baseline failed and **21 gates** remain unobserved. It records `foreign_client_availability_impact` as possible and unobserved; `foreign_resource_changes` remains false for state changes only. Runner version commands observed Aspire CLI **13.6.4**, Dapr CLI **1.18.2** with reported runtime **1.18.7**, and Docker server **29.8.2**; these do not identify running fixture assets. Inherited environment identity remains unobserved. The historical **173 focused cases** were not rerun, and the conditional LaunchReadinessTests run was not invoked because the runner failed. The foreign listener on 8080 was not stopped or changed.
+No fixture infrastructure, AppHost start, live journey, domain write, restart or rebuild occurred, and no shared-state preservation comparison exists. [Qualification](../../../../implementation-artifacts/evidence/3-6/20261101-current-source-live-proof-9/qualification.json) records the observed outcome of all **23 gates** from attempt 8's list: runner required-port admission passed, shared-state baseline failed and **21 gates** remain unobserved. It records `foreign_client_availability_impact` as possible and unobserved; `foreign_resource_changes` remains false for state changes only. Runner version commands observed Aspire CLI **13.6.4**, Dapr CLI **1.18.2** with reported runtime **1.18.7**, and Docker server **29.8.2**; these do not identify running fixture assets. Inherited environment identity remains unobserved. The historical **173 focused cases** were not rerun, and the conditional LaunchReadinessTests run was not invoked because the runner failed. The foreign listener on 8080 was not stopped or changed.
 
-Only required sanitized recording, append-only updates and prescribed static receipt/hash/prefix/link/source/status/packet checks plus `git diff --check` followed the terminal failure. [Static verification](../evidence/3-6/20261101-current-source-live-proof-9/verification.json) covers receipt/output hashes and aggregate shape, original-to-sanitized provenance, unchanged source and all earlier evidence, both prefix sets, frozen intent, local Markdown links, that Git ignores no packet file or link target, source/status identities, submodule manifest equality and the packet SHA-256 manifest. Assertions and server authorization/default-deny behavior are unchanged. Historical checkbox states remain intact.
+Only required sanitized recording, append-only updates and prescribed static receipt/hash/prefix/link/source/status/packet checks plus `git diff --check` followed the terminal failure. [Static verification](../../../../implementation-artifacts/evidence/3-6/20261101-current-source-live-proof-9/verification.json) covers receipt/output hashes and aggregate shape, original-to-sanitized provenance, unchanged source and all earlier evidence, both prefix sets, frozen intent, local Markdown links, that Git ignores no packet file or link target, source/status identities, submodule manifest equality and the packet SHA-256 manifest. Assertions and server authorization/default-deny behavior are unchanged. Historical checkbox states remain intact.
 
 Current-source local qualification and deployed authority, complete inventory/writer-delivery continuity and shared-rebuild acceptance remain unfinished. Story 3.6 and the live-proof spec remain **in-progress**; release remains **FAIL**. All changes remain **uncommitted**.
 
 
 ## Private route-catalog resume — terminal idle refusal, 2026-11-02
 
-The [resume packet](../evidence/3-6/20261102t164818z-resume-route-catalog/README.md) records the canonical-lock and supported runner preflight at **2026-11-02T16:48:33.081481+00:00 → 16:48:33.187502+00:00**, exit **1**, on Timesheets `2c25a83ef71d066c5ea124922ed251aad2dd8ddc`. The lock was acquired; `dapr list --output json` exited **0** with **eight applications**, so idle admission was refused. Aspire inventory and port checks were not reached. The spec's stop condition ended this attempt before restore/build, the full route-catalog runner, Python regressions or the six built xUnit executables. Historical counts and skips are not refreshed.
+The [resume packet](../../../../implementation-artifacts/evidence/3-6/20261102t164818z-resume-route-catalog/README.md) records the canonical-lock and supported runner preflight at **2026-11-02T16:48:33.081481+00:00 → 16:48:33.187502+00:00**, exit **1**, on Timesheets `2c25a83ef71d066c5ea124922ed251aad2dd8ddc`. The lock was acquired; `dapr list --output json` exited **0** with **eight applications**, so idle admission was refused. Aspire inventory and port checks were not reached. The spec's stop condition ended this attempt before restore/build, the full route-catalog runner, Python regressions or the six built xUnit executables. Historical counts and skips are not refreshed.
 
 No fixture resource, private profile or domain write was created, shared Redis was neither read nor locked, and no foreign resource was changed. The no-resource finalizer completed; owned-runtime cleanup remains unobserved. No retry or fallback followed. Actual receiver/workload observations, persisted effects, single-use/retry/denial behavior, restart/rebuild and source consistency across a live lifecycle remain unobserved. Deployed authority, complete inventory/writer-delivery continuity and shared-rebuild acceptance remain open. Story 3.6 and the resume spec stay **in-progress**; launch stays **FAIL**.
 
 
 ## Authorized private route-catalog attempt and environment repair — 2026-11-02
 
-The [fresh authorized packet](../evidence/3-6/20261102t184333z-authorized-route-catalog/README.md) records empty safe inventories/available required ports under the canonical lock; no AppHost stop was needed. Exact Debug/source restore and warnings-as-errors build passed in **4.357s / 27.460s**, with **zero build warnings/errors**. The single `--route-catalog --public-port 18080` runner ran **18:44:34.740722 → 18:46:14.436133 UTC**, **99.699s**, exit **2**: AppHost `Program.cs:78` rejected the missing Development environment selection before catalog startup or fixture writes. A configuration-only compiled reproduction refused the unset environment (exit -6) and accepted explicit Development (exit 0). The spec plan was updated before the narrow runner repair, which pins Development only for catalog mode and preserves ordinary environment selection and all AppHost/custody guards. No second live attempt followed.
+The [fresh authorized packet](../../../../implementation-artifacts/evidence/3-6/20261102t184333z-authorized-route-catalog/README.md) records empty safe inventories/available required ports under the canonical lock; no AppHost stop was needed. Exact Debug/source restore and warnings-as-errors build passed in **4.357s / 27.460s**, with **zero build warnings/errors**. The single `--route-catalog --public-port 18080` runner ran **18:44:34.740722 → 18:46:14.436133 UTC**, **99.699s**, exit **2**: AppHost `Program.cs:78` rejected the missing Development environment selection before catalog startup or fixture writes. A configuration-only compiled reproduction refused the unset environment (exit -6) and accepted explicit Development (exit 0). The spec plan was updated before the narrow runner repair, which pins Development only for catalog mode and preserves ordinary environment selection and all AppHost/custody guards. No second live attempt followed.
 
 Fixture regressions pass **217/217**. Six built executables ran individually with live/performance opt-ins unset: Architecture **117 passed / 1 failed / 118 total**, Contracts **108 passed**, Server **746 passed**, Works **76 passed**, Projections **786 passed / 1 failed / 787 total**, Integration **850 passed / 1 cancellation failure / 5 declared skips / 856 total**. Architecture's unchanged substring scan rejects the unchanged AppHost `LogicalSecretName` validation line as logging. Projections canceled the streamed `DelayedCombinedInventoryPersistsV7WithinGatewayAttemptBudget` case inside its unchanged budget. Integration exceeded the selected 1,200s wait limit and received verified-child SIGINT at native elapsed **1,225.950s**; xUnit time was **1,225.609s**, exit **58**, with `KeyedHttpRetryReconcilesOpaqueCommittedOriginalEffects(adjust: False)` canceled. These broad failures remain recorded. The one isolated latency-method rerun passes **2/2** in **6.166s** with the same budget, without establishing a cause or erasing the broad failure; focused catalog HTTP fallback passes **15/15** in **10.661s**. No full suite was repeated.
 
@@ -3422,35 +3422,35 @@ All three owned containers were removed and fixture processes exited; the origin
 
 ## Development-pinned retry and selected-owner build repair — 2026-11-02
 
-The [fresh failed retry](../evidence/3-6/20261102t200221z-development-catalog-retry/README.md) passed canonical admission after an authorized ordinary Projects AppHost stop, then ran **20:02:39.400707 → 20:03:41.729563 UTC**, **62.332s**, exit **2**. Development selection reached SDK owner preparation, which rejected the runner's unconditional `--no-build` at `DevelopmentRouteCatalogOwnerPreparationExtensions.PrepareAsync:55` / AppHost `Program.cs:232`. The plan was updated before the catalog-only launch repair: catalog starts allow the required ordinary build, ordinary/security modes keep `--no-build`, and the pre-start snapshot/post-journey source comparison stays strict. The injected regression failed before the repair and passed afterward; fixture regressions pass **218/218**. No AppHost, SDK or dependency edit occurred; prior broad/focused .NET results and their failures are carried forward unchanged.
+The [fresh failed retry](../../../../implementation-artifacts/evidence/3-6/20261102t200221z-development-catalog-retry/README.md) passed canonical admission after an authorized ordinary Projects AppHost stop, then ran **20:02:39.400707 → 20:03:41.729563 UTC**, **62.332s**, exit **2**. Development selection reached SDK owner preparation, which rejected the runner's unconditional `--no-build` at `DevelopmentRouteCatalogOwnerPreparationExtensions.PrepareAsync:55` / AppHost `Program.cs:232`. The plan was updated before the catalog-only launch repair: catalog starts allow the required ordinary build, ordinary/security modes keep `--no-build`, and the pre-start snapshot/post-journey source comparison stays strict. The injected regression failed before the repair and passed afterward; fixture regressions pass **218/218**. No AppHost, SDK or dependency edit occurred; prior broad/focused .NET results and their failures are carried forward unchanged.
 
 All three owned containers were removed and fixture processes exited. The original cleanup receipt remains **incomplete**, retaining protected owner inputs without complete SDK custody. No shared Redis read/lock or fixture domain write occurred. Actual receiver/workload, persisted request effects, single-use/retry/denial, restart/rebuild, live source consistency and complete cleanup remain unqualified. The user retry decision permits a fresh attempt after this verified repair. Story 3.6 and the resume spec stay **in-progress**, deployed authority/inventory/writer-delivery/shared-rebuild acceptance remains unfinished, and launch stays **FAIL**. Earlier evidence is preserved.
 
 
 ## Build-capable retry and supported owner declaration repair — 2026-11-02
 
-The [fresh retry](../evidence/3-6/20261102t200913z-build-capable-catalog-retry/README.md) invoked ordinary `aspire start` without `--no-build`, built successfully, then still failed SDK selected-owner preparation (**20:09:23.614647 → 20:10:37.053691 UTC**, **73.441s**, exit **2**). Pinned generated metadata always reports `SuppressBuild=true`; compiled API probes isolate metadata/effective suppression/override count as **true/false/0** for the typed declaration and **false/false/0** for the supported project-path declaration, preserving the exact path/name, resource list and endpoints. After the plan update, only catalog mode in the existing AppHost selects that public path overload; ordinary mode, project references, guards and strict pre-start/post-journey source comparison remain unchanged. Matching Debug/source restore/build pass with zero warnings/errors, actual-declaration regression passes, and relevant Architecture checks pass **47/47**. A canonical-contention-blocked Python run (**219 cases, 104 assertion failures / 17 errors**) is preserved; after admission became available, the unchanged recheck passes **219/219**. Prior broad executable results and failures are carried forward without another broad run.
+The [fresh retry](../../../../implementation-artifacts/evidence/3-6/20261102t200913z-build-capable-catalog-retry/README.md) invoked ordinary `aspire start` without `--no-build`, built successfully, then still failed SDK selected-owner preparation (**20:09:23.614647 → 20:10:37.053691 UTC**, **73.441s**, exit **2**). Pinned generated metadata always reports `SuppressBuild=true`; compiled API probes isolate metadata/effective suppression/override count as **true/false/0** for the typed declaration and **false/false/0** for the supported project-path declaration, preserving the exact path/name, resource list and endpoints. After the plan update, only catalog mode in the existing AppHost selects that public path overload; ordinary mode, project references, guards and strict pre-start/post-journey source comparison remain unchanged. Matching Debug/source restore/build pass with zero warnings/errors, actual-declaration regression passes, and relevant Architecture checks pass **47/47**. A canonical-contention-blocked Python run (**219 cases, 104 assertion failures / 17 errors**) is preserved; after admission became available, the unchanged recheck passes **219/219**. Prior broad executable results and failures are carried forward without another broad run.
 
 All three owned containers were removed and fixture processes exited; original cleanup remains **incomplete** because protected owner inputs are retained without complete committed SDK custody. Authorized ordinary stops of replacement Folders/Projects hosts preserved persistent resources; later empty inventories confirmed teardown without manual process kills. No shared Redis read/lock, fixture domain write, dependency edit or Git mutation occurred. Actual catalog/receiver/workload, persisted request effects, single-use/retry/denial, restart/rebuild, live source consistency and complete cleanup remain unqualified pending a fresh supported run. Story 3.6/spec remain **in-progress**, deployed authority/inventory/writer-delivery/shared-rebuild gates remain open, launch remains **FAIL**, and earlier evidence is preserved.
 
 
 ## Path-owner retry and bounded native readiness repair — 2026-11-02
 
-The [fresh path-owner retry](../evidence/3-6/20261102t203117z-path-owner-catalog-retry/README.md) passed SDK owner preparation and Aspire startup (exit **0**) with both resources up, then refused before catalog observation: **Actual catalog host processes are unavailable**. The runner ran **20:31:25.725843 → 20:33:11.441701 UTC**, **105.721s**, exit **1**. Owned launch evidence shows `dotnet run --project` starting about **1.7s** before the immediate scan/cleanup; matching SDK metadata selects the actual native Timesheets executable with `UseAppHost=true`, not a managed DLL host. After the plan update, one bounded native/sidecar wait shares the existing **60s** committed-file deadline, preserving exact native identity, fixture/ACL binding, duplicate/unsafe refusal and strict source checks. Deterministic delayed-child/timeout regression passes; fixture regressions pass **220/220**. Prior matching .NET build/relevant checks and broad failures are carried forward without a new broad run.
+The [fresh path-owner retry](../../../../implementation-artifacts/evidence/3-6/20261102t203117z-path-owner-catalog-retry/README.md) passed SDK owner preparation and Aspire startup (exit **0**) with both resources up, then refused before catalog observation: **Actual catalog host processes are unavailable**. The runner ran **20:31:25.725843 → 20:33:11.441701 UTC**, **105.721s**, exit **1**. Owned launch evidence shows `dotnet run --project` starting about **1.7s** before the immediate scan/cleanup; matching SDK metadata selects the actual native Timesheets executable with `UseAppHost=true`, not a managed DLL host. After the plan update, one bounded native/sidecar wait shares the existing **60s** committed-file deadline, preserving exact native identity, fixture/ACL binding, duplicate/unsafe refusal and strict source checks. Deterministic delayed-child/timeout regression passes; fixture regressions pass **220/220**. Prior matching .NET build/relevant checks and broad failures are carried forward without a new broad run.
 
 Exact Aspire stop and all three owned container removals succeeded; fixture-bound processes exited. Original cleanup remains **incomplete**, retaining protected inputs without complete committed SDK custody. No shared Redis read/lock, fixture domain write, dependency edit or Git mutation occurred. Actual catalog/receiver/workload, persisted request effects, single-use/retry/denial, restart/rebuild, live source consistency and complete cleanup remain unqualified until a fresh supported run succeeds. Story 3.6/spec stay **in-progress**, deployed authority/inventory/writer-delivery/shared-rebuild gates remain unfinished, launch stays **FAIL**, and earlier packets are preserved.
 
 
 ## Native-ready retry and gateway SDK commitment diagnosis — 2026-11-02
 
-The [native-ready retry](../evidence/3-6/20261102t204214z-native-ready-catalog-retry/README.md) observed actual hosts/sidecars but expired at the unchanged 60s SDK commitment deadline (**20:42:22.580723 → 20:44:53.807201 UTC**, **151.233s**, exit **1**). Both host observations and Timesheets ready exist; gateway ready and both committed readbacks are absent. Source traces SDK ready to authority prepare/validation/attestation, independently of fixture-dependent HTTP `/ready`; no bootstrap reorder is justified. The original resource failure was unavailable after cleanup, so the plan adds bounded verified-owned CLI diagnostics at catalog failure, retaining only constant allowlisted categories/exception/frame names and withholding all raw message/body/token/private input data. Ownership/redaction and timeout/original-error/cleanup regressions pass; fixture regressions pass **222/222**. Deadlines, authority, source checks and dependencies are unchanged.
+The [native-ready retry](../../../../implementation-artifacts/evidence/3-6/20261102t204214z-native-ready-catalog-retry/README.md) observed actual hosts/sidecars but expired at the unchanged 60s SDK commitment deadline (**20:42:22.580723 → 20:44:53.807201 UTC**, **151.233s**, exit **1**). Both host observations and Timesheets ready exist; gateway ready and both committed readbacks are absent. Source traces SDK ready to authority prepare/validation/attestation, independently of fixture-dependent HTTP `/ready`; no bootstrap reorder is justified. The original resource failure was unavailable after cleanup, so the plan adds bounded verified-owned CLI diagnostics at catalog failure, retaining only constant allowlisted categories/exception/frame names and withholding all raw message/body/token/private input data. Ownership/redaction and timeout/original-error/cleanup regressions pass; fixture regressions pass **222/222**. Deadlines, authority, source checks and dependencies are unchanged.
 
 Exact Aspire stop and three owned container removals succeeded; fixture-bound processes exited. Original cleanup remains **incomplete**, retaining protected inputs and incomplete SDK custody. No shared Redis read/lock, fixture domain write, dependency edit or Git mutation occurred. A fresh diagnostic attempt is authorized to establish the exact gateway branch. Actual committed catalog/workload, persisted request effects, single-use/retry/denial, restart/rebuild, live source consistency and complete cleanup remain unqualified; prior broad failures are preserved. Story 3.6/spec stay **in-progress**, deployed authority/inventory/writer-delivery/shared-rebuild gates remain unfinished, and launch stays **FAIL**.
 
 
 ## Gateway diagnostic retry and finite-receiver scope boundary — 2026-11-02
 
-The [diagnostic retry](../evidence/3-6/20261102t205929z-gateway-diagnostic-catalog-retry/README.md) passed startup/native observation, then expired at unchanged SDK commitment (**20:59:45.475857 → 21:01:53.831809 UTC**, **128.361s**, exit **1**). Verified-owned constant-only logs identify gateway `loaded_topology`; pure actual-observation replay reproduces `undeclared-acl-operation` for the existing status wildcard. Its authenticated patterned GET endpoint is excluded by finite-v1; Timesheets topology validates. The supported SDK technical composite is a separate enrollment/binding-v2 contract, and the current fixture explicitly requires finite-only membership. The [concrete gateway-only proposal](../proposal-3-6-gateway-technical-receiver.md) awaits a new scope decision; no technical flag, activation assertion, ACL grant, authority, deadline, bootstrap or dependency change was applied.
+The [diagnostic retry](../../../../implementation-artifacts/evidence/3-6/20261102t205929z-gateway-diagnostic-catalog-retry/README.md) passed startup/native observation, then expired at unchanged SDK commitment (**20:59:45.475857 → 21:01:53.831809 UTC**, **128.361s**, exit **1**). Verified-owned constant-only logs identify gateway `loaded_topology`; pure actual-observation replay reproduces `undeclared-acl-operation` for the existing status wildcard. Its authenticated patterned GET endpoint is excluded by finite-v1; Timesheets topology validates. The supported SDK technical composite is a separate enrollment/binding-v2 contract, and the current fixture explicitly requires finite-only membership. The [concrete gateway-only proposal](../../../../implementation-artifacts/proposal-3-6-gateway-technical-receiver.md) awaits a new scope decision; no technical flag, activation assertion, ACL grant, authority, deadline, bootstrap or dependency change was applied.
 
 Diagnostic interruption now propagates through exit-130/cleanup; its regression and full Python suite pass **223/223**. A later catalog-only node-reuse pin sanitizes aliases, and the existing Timesheets resource explicitly forwards it to the DCP child. Final pure command-environment plus compiled actual-declaration/environment checks pass **2/2**, preserving ordinary mode and the exact graph/endpoints. Matching Debug/source restore/build pass (**2.030s / 5.877s**, zero warnings/errors), and relevant Architecture checks pass **47/47**. Original import/mocking/contention and intermediate placement failures are retained honestly; no full Python suite followed this last repair. Earlier broad executable failures are carried forward.
 
@@ -3459,7 +3459,7 @@ Ordinary Aspire stop left seven exactly bound reusable MSBuild workers. Reverifi
 
 ## Approved technical gateway commitment and exact backend normalization — 2026-11-02
 
-The [approved isolated retry](../evidence/3-6/20261102t220233z-technical-gateway-catalog-retry/README.md) ran **22:18:42.243024 → 22:19:54.285102 UTC**, **72.045s**, exit **1**. Its actual schema-3 catalog committed all eight owner routes with one gateway technical receiver, **33 independently observed SDK actions**, finite Timesheets and both serving binding-v2 readbacks. The fixture-only verifier calls the pinned SDK digest/topology validators and binds complete action/code/schema/policy/caller/path/verb witnesses plus verifier/SDK hashes. Fixture bootstrap then refused before writer activation or domain writes because the renderer emits integer DB `13` while the guard expected string `"13"`; every other exact private-backend predicate matches.
+The [approved isolated retry](../../../../implementation-artifacts/evidence/3-6/20261102t220233z-technical-gateway-catalog-retry/README.md) ran **22:18:42.243024 → 22:19:54.285102 UTC**, **72.045s**, exit **1**. Its actual schema-3 catalog committed all eight owner routes with one gateway technical receiver, **33 independently observed SDK actions**, finite Timesheets and both serving binding-v2 readbacks. The fixture-only verifier calls the pinned SDK digest/topology validators and binds complete action/code/schema/policy/caller/path/verb witnesses plus verifier/SDK hashes. Fixture bootstrap then refused before writer activation or domain writes because the renderer emits integer DB `13` while the guard expected string `"13"`; every other exact private-backend predicate matches.
 
 The plan now accepts only those two exact DB-13 scalar forms, retaining endpoint/password/key-prefix/component/scopes checks and duplicate/unknown/TLS rejection. Custody comparison also expands only the SDK's two missing fixed constructor defaults, enforcing exact permitted keys and all identity/ring/hash/mode/root checks. Original receipts and protected inputs remain intact. Matching restore/build pass with zero warnings/errors; relevant Architecture checks pass **47/47**. Initial **227-case / 2 setup-failure** results and the later canonical-contention **229-case / 106 assertion-failure / 17-error** result are retained. Corrected rechecks pass **227/227** and finally **229/229** (**52.846s**); focused representation checks pass **4/4**. Prior broad .NET failures remain unchanged.
 
@@ -3468,22 +3468,22 @@ All three owned containers and components were removed and no fixture-bound proc
 
 ## Exact backend retry: bootstrap/source/cleanup pass, metadata journey denied — 2026-11-02
 
-The [fresh retry](../evidence/3-6/20261102t223413z-exact-backend-catalog-retry/README.md) ran **22:34:25.929508 → 22:35:52.898879 UTC**, **86.973s**, exit **1**. Exact catalog/v2 readbacks pass before and after; writer bootstrap activates with **HTTP 200 / one attempt**, strict source identities match, and full owned cleanup succeeds. The live xUnit journey fails **1/1** at its first projection-metadata POST (**403**), before persisted effects or restart. Downstream gateway replacement remains unobserved. The exact signed metadata operation matches the SDK policy; initial finite eligibility is proven, but the request-time refusal branch is not inferred from status alone.
+The [fresh retry](../../../../implementation-artifacts/evidence/3-6/20261102t223413z-exact-backend-catalog-retry/README.md) ran **22:34:25.929508 → 22:35:52.898879 UTC**, **86.973s**, exit **1**. Exact catalog/v2 readbacks pass before and after; writer bootstrap activates with **HTTP 200 / one attempt**, strict source identities match, and full owned cleanup succeeds. The live xUnit journey fails **1/1** at its first projection-metadata POST (**403**), before persisted effects or restart. Downstream gateway replacement remains unobserved. The exact signed metadata operation matches the SDK policy; initial finite eligibility is proven, but the request-time refusal branch is not inferred from status alone.
 
 The plan adds only bounded pre-cleanup finite/auth diagnostics and selected actual metadata facts, preserving caller/credential/authority/ACL gates and the original error/cleanup behavior. Focused checks pass **5/5**, full Python **231/231** (**53.270s**); a mistyped selector result is retained. Prior build/47 relevant Architecture checks and broad failures carry forward. Three exact containers/components and this profile were removed; all recorded fixture processes exited, and earlier protected profiles remain untouched. One fresh diagnostic attempt may follow these verified checks. No shared Redis, foreign/persistent data or dependency mutation occurred. Persisted journey and restart/rebuild remain unqualified; Story 3.6/spec stay **in-progress**, deployed gates unfinished, launch **FAIL**.
 
 
 ## Metadata diagnostic: owned peer-identity scope stop — 2026-11-03
 
-The [bounded attempt](../evidence/3-6/20261102t225833z-metadata-diagnostic-catalog-retry/README.md) ran **2026-11-02 22:58:43.415192–23:00:13.819328 UTC**, **90.408s**, exit **1**. Exact schema-3/eight-route catalog, 33-action gateway composite, both SDK-verified v2 readbacks, writer bootstrap (**HTTP 200 / one attempt**) and strict source consistency pass. Full exact owned cleanup passes: three containers, components and this profile removed; all recorded processes exited. Earlier protected failed profiles and receipts remain unchanged.
+The [bounded attempt](../../../../implementation-artifacts/evidence/3-6/20261102t225833z-metadata-diagnostic-catalog-retry/README.md) ran **2026-11-02 22:58:43.415192–23:00:13.819328 UTC**, **90.408s**, exit **1**. Exact schema-3/eight-route catalog, 33-action gateway composite, both SDK-verified v2 readbacks, writer bootstrap (**HTTP 200 / one attempt**) and strict source consistency pass. Full exact owned cleanup passes: three containers, components and this profile removed; all recorded processes exited. Earlier protected failed profiles and receipts remain unchanged.
 
-Live xUnit fails **1/1** at the first metadata POST, **403 / ERR_DIRECT_INVOKE**. Pinned CLI/runtime and recorded selected-config evidence establish missing authenticated Dapr peer transport under global default-deny; slash normalization and the admitted finite metadata endpoint do not grant peer identity. Resource-wide workload logs are not attributed to this request. The [owning-module handoff](../handoff-3-6-isolated-dapr-peer-identity.md) identifies the SDK's separate owned Sentry/mTLS witness and the trust/enrollment scope required beyond this graph. No further live attempt or topology/credential/ACL change follows. Supported signed-service/catalog-context production is separate unqualified follow-on work, not the proven first denial.
+Live xUnit fails **1/1** at the first metadata POST, **403 / ERR_DIRECT_INVOKE**. Pinned CLI/runtime and recorded selected-config evidence establish missing authenticated Dapr peer transport under global default-deny; slash normalization and the admitted finite metadata endpoint do not grant peer identity. Resource-wide workload logs are not attributed to this request. The [owning-module handoff](../../../../implementation-artifacts/handoff-3-6-isolated-dapr-peer-identity.md) identifies the SDK's separate owned Sentry/mTLS witness and the trust/enrollment scope required beyond this graph. No further live attempt or topology/credential/ACL change follows. Supported signed-service/catalog-context production is separate unqualified follow-on work, not the proven first denial.
 
 Verified diagnostics remain **5/5 focused**, **231/231 Python**; prior matching restore/build and **47/47** relevant Architecture checks carry forward. Original broad Architecture, Projections and Integration failures remain recorded; no new broad suite was run. Persisted allowed/denied/retried/single-use effects and restart/rebuild remain unqualified. Story/spec stay **in-progress**, deployed gates unfinished, launch **FAIL**.
 
 ## Approved owned transport qualification — 2026-11-03
 
-The [owner packet](../evidence/3-6/20261103-owned-transport/README.md) binds the exact commands, source IDs, failures, matrix and cleanup under the user's new approved scope. EventStore's focused public transport cases pass **4/4** (21.257s), including real persisted actors/native restart/reminders and actual Aspire-rendered CLI launch. Final Python regressions pass **234/234** (59.060s); the prescribed Debug/source restore/build pass with zero warnings/errors.
+The [owner packet](../../../../implementation-artifacts/evidence/3-6/20261103-owned-transport/README.md) binds the exact commands, source IDs, failures, matrix and cleanup under the user's new approved scope. EventStore's focused public transport cases pass **4/4** (21.257s), including real persisted actors/native restart/reminders and actual Aspire-rendered CLI launch. Final Python regressions pass **234/234** (59.060s); the prescribed Debug/source restore/build pass with zero warnings/errors.
 
 | Individual default executable | Observed result | Gate disposition |
 | --- | --- | --- |
@@ -3494,8 +3494,8 @@ The [owner packet](../evidence/3-6/20261103-owned-transport/README.md) binds the
 | Integration | 780 total, 4 failures, 5 skips, exit 58 | Three baseline syntax-check failures; long 10,000-candidate case canceled; incomplete |
 | Projections | 760 total, 1 failure, exit 58 | Long 10,000-owner case canceled; incomplete |
 
-The [consumer retry](../evidence/3-6/20261103-owned-peer-consumer/run-tvhk9h3o/README.md) independently verifies actual mTLS/control identity, unchanged catalog/readbacks, writer bootstrap, source equality and complete owned cleanup. Its live journey fails 1/1 at first metadata: **503/empty HTTP response**, versus the historical **403/ERR_DIRECT_INVOKE** transport envelope. Receiver-boundary attribution follows pinned Dapr forwarding semantics; the exact application predicate is unisolated. SDK producer/signed-service/catalog-context qualification, persisted effects, retry/single-use, gateway replacement, restart/rebuild and deployed acceptance remain open. Failed/canceled original runs remain retained; none is promoted to a pass. Story/spec remain **in-progress** and launch remains **FAIL**.
+The [consumer retry](../../../../implementation-artifacts/evidence/3-6/20261103-owned-peer-consumer/run-tvhk9h3o/README.md) independently verifies actual mTLS/control identity, unchanged catalog/readbacks, writer bootstrap, source equality and complete owned cleanup. Its live journey fails 1/1 at first metadata: **503/empty HTTP response**, versus the historical **403/ERR_DIRECT_INVOKE** transport envelope. Receiver-boundary attribution follows pinned Dapr forwarding semantics; the exact application predicate is unisolated. SDK producer/signed-service/catalog-context qualification, persisted effects, retry/single-use, gateway replacement, restart/rebuild and deployed acceptance remain open. Failed/canceled original runs remain retained; none is promoted to a pass. Story/spec remain **in-progress** and launch remains **FAIL**.
 
 ## Independent review fixes and final parent check — 2026-11-03
 
-The [review-fix packet](../evidence/3-6/20261103-owned-transport-review-fixes/README.md) passes the owner build, six native transport cases, six CI tooling checks and one metadata/privacy check. [Parent verification](../evidence/3-6/20261103-owned-transport-final-verification/README.md) independently checks the packet manifests/XML and passes 234/234 Python tests in 65.600s. Final supported consumer verification is admission-refused before root restore/build or runtime creation; the no-resource finalizer is not owned-runtime cleanup qualification. Earlier consumer metadata-503/source/cleanup proof remains dated. No broad suite was rerun; original Integration/Projections limits remain incomplete. Story stays in-progress, transport spec in-review, launch FAIL.
+The [review-fix packet](../../../../implementation-artifacts/evidence/3-6/20261103-owned-transport-review-fixes/README.md) passes the owner build, six native transport cases, six CI tooling checks and one metadata/privacy check. [Parent verification](../../../../implementation-artifacts/evidence/3-6/20261103-owned-transport-final-verification/README.md) independently checks the packet manifests/XML and passes 234/234 Python tests in 65.600s. Final supported consumer verification is admission-refused before root restore/build or runtime creation; the no-resource finalizer is not owned-runtime cleanup qualification. Earlier consumer metadata-503/source/cleanup proof remains dated. No broad suite was rerun; original Integration/Projections limits remain incomplete. Story stays in-progress, transport spec in-review, launch FAIL.

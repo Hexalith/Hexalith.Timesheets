@@ -63,7 +63,7 @@ Test command (VSTest socket is blocked in the sandbox — run the built xUnit v3
 
 - `tests/Hexalith.Timesheets.IntegrationTests/ReportExportDashboardReadJourneyE2ETests.cs` (new)
 - `tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/PerformanceEvidenceTests.cs` (+2 fitness facts)
-- `_bmad-output/implementation-artifacts/tests/4-10-test-summary.md` (this summary)
+- `_bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tests/4-10-test-summary.md` (this summary)
 
 ## Next steps
 

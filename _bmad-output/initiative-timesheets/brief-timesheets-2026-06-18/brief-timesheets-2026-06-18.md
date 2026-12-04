@@ -3,6 +3,7 @@ title: "Hexalith.Timesheets - Product Brief"
 status: draft
 created: 2026-06-18
 updated: 2026-06-18
+type: "brief"
 ---
 
 # Product Brief: Hexalith.Timesheets

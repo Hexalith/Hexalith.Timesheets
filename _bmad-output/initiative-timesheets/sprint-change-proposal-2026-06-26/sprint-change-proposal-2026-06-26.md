@@ -21,7 +21,7 @@ dotnet list Hexalith.Timesheets.slnx package --outdated
 => every Timesheets project reports no direct updates.
 ```
 
-There is no root `package.json`, `package-lock.json`, `pnpm-lock.yaml`, or `yarn.lock`, so npm package updates are not applicable to the Timesheets root today.
+There is no root `../../../package.json`, `../../../package-lock.json`, `pnpm-lock.yaml`, or `yarn.lock`, so npm package updates are not applicable to the Timesheets root today.
 
 The same audit found transitive drift in restored packages, including `Google.Protobuf` `3.35.0 -> 3.35.1`, `Polly.*` `8.4.2 -> 8.7.0`, and test-stack transitives such as `Microsoft.Testing.Platform` `1.9.1 -> 2.2.3`, `DiffEngine` `11.3.0 -> 19.2.0`, `EmptyFiles` `4.4.0 -> 8.18.1`, and `Newtonsoft.Json` `13.0.3 -> 13.0.4`.
 
@@ -131,7 +131,7 @@ Alternatives considered:
 
 ### Epics
 
-Artifact: `_bmad-output/planning-artifacts/epics.md`
+Artifact: `_bmad-output/initiative-timesheets/archive-v6/epics.md`
 
 Section: Epic 5
 
@@ -166,7 +166,7 @@ The request is package/readiness maintenance after Epic 5 completion. A focused 
 
 ### Sprint Status
 
-Artifact: `_bmad-output/implementation-artifacts/sprint-status.yaml`
+Artifact: `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 
 Section: `development_status`
 

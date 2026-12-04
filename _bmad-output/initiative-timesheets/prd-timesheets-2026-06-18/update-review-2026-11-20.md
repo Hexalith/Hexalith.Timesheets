@@ -6,7 +6,7 @@ The November 20 update gives finance, integration, and release owners observable
 
 ## Decision-readiness — strong
 
-Section 16 states the **FAIL** release decision, names the outstanding production work, and identifies which owners still owe tenant policy, legal-hold, and product acceptance evidence. Section 13 identifies the Project workflow to exercise and the actions the second tenant must be denied. These decisions agree with the [change proposal](../../sprint-change-proposal-2026-11-20.md) and [launch register](../../../../docs/launch-readiness.md).
+Section 16 states the **FAIL** release decision, names the outstanding production work, and identifies which owners still owe tenant policy, legal-hold, and product acceptance evidence. Section 13 identifies the Project workflow to exercise and the actions the second tenant must be denied. These decisions agree with the [change proposal](../sprint-change-proposal-2026-11-20/sprint-change-proposal-2026-11-20.md) and [launch register](../../../docs/launch-readiness.md).
 
 ## Substance over theater — strong
 
@@ -22,8 +22,8 @@ FR-19 identifies the full filter scope, a single ledger version, and a durable r
 
 ### Findings
 
-- **Medium, resolved** — FR-19 now requires preview and generation to evaluate “the same trusted tenant export policy and each row’s disclosure policy.” This covers results containing rows with different permissions. [Story 6.1](../../epics.md#story-61-enforce-export-comment-policy-on-every-representation)
-- **Medium, resolved** — SM-5 now requires “passing evidence for every acceptance criterion in Stories 6.1–6.3.” The listed examples illustrate that threshold. [Finance implementation handoff](../../sprint-change-proposal-2026-11-20.md#5-implementation-handoff)
+- **Medium, resolved** — FR-19 now requires preview and generation to evaluate “the same trusted tenant export policy and each row’s disclosure policy.” This covers results containing rows with different permissions. [Story 6.1](../archive-v6/epics.md#story-61-enforce-export-comment-policy-on-every-representation)
+- **Medium, resolved** — SM-5 now requires “passing evidence for every acceptance criterion in Stories 6.1–6.3.” The listed examples illustrate that threshold. [Finance implementation handoff](../sprint-change-proposal-2026-11-20/sprint-change-proposal-2026-11-20.md#5-implementation-handoff)
 
 ## Scope honesty — strong
 
@@ -31,7 +31,7 @@ Section 16 retains October’s local magic-link evidence and locates the unfinis
 
 ### Findings
 
-- **Medium, resolved** — FR-6 now requires that “additive corrections supersede the affected values and keep the original approval evidence visible.” Decision 3 in §14 retains the deferral for offset entries. [Correction decision](prd.md#14-open-questions)
+- **Medium, resolved** — FR-6 now requires that “additive corrections supersede the affected values and keep the original approval evidence visible.” Decision 3 in §14 retains the deferral for offset entries. [Correction decision](prd-timesheets-2026-06-18.md#14-open-questions)
 
 ## Downstream usability — strong
 

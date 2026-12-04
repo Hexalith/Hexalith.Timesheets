@@ -6,10 +6,10 @@ status: draft
 created: 2026-06-18
 updated: 2026-11-21
 sources:
-  - ../../prds/prd-timesheets-2026-06-18/prd.md
-  - ../../prds/prd-timesheets-2026-06-18/addendum.md
-  - ../../briefs/brief-timesheets-2026-06-18/brief.md
-  - ../../briefs/brief-timesheets-2026-06-18/addendum.md
+  - ../prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md
+  - ../prd-timesheets-2026-06-18/addendum.md
+  - ../brief-timesheets-2026-06-18/brief-timesheets-2026-06-18.md
+  - ../brief-timesheets-2026-06-18/addendum.md
 ---
 
 # Hexalith.Timesheets - Experience Spine
@@ -20,7 +20,7 @@ This spine owns how the product works. `DESIGN.md` owns how it looks. The spines
 
 This document is a rendering contract for a consuming FrontComposer host. Hexalith.Timesheets publishes contracts and FrontComposer-compatible metadata and does not ship or add a Timesheets UI project. The consuming host owns rendered Fluent UI V5 components, browser interactions, responsive behavior, keyboard/focus tests, and WCAG 2.2 AA evidence. These specifications do not prove rendered components exist here. Timesheets tests verify contracts, metadata, and server behavior only.
 
-Comments are sensitive unstructured evidence. Internal display requires policy and authorization; external comment disclosure requires explicit policy/redaction and is excluded by default, as are diagnostics and CSV export. Missing policy fails trust-bearing actions closed. Q6 governance and Q7 CSV v1 are resolved by the approved course correction; structured API/webhook export and richer classification are post-v1. Legal-hold sign-off remains a separate launch gate. FR14 deployed acceptance remains unfinished; see [launch readiness](../../../../docs/launch-readiness.md) for dated local proof and release **FAIL**.
+Comments are sensitive unstructured evidence. Internal display requires policy and authorization; external comment disclosure requires explicit policy/redaction and is excluded by default, as are diagnostics and CSV export. Missing policy fails trust-bearing actions closed. Q6 governance and Q7 CSV v1 are resolved by the approved course correction; structured API/webhook export and richer classification are post-v1. Legal-hold sign-off remains a separate launch gate. FR14 deployed acceptance remains unfinished; see [launch readiness](../../../docs/launch-readiness.md) for dated local proof and release **FAIL**.
 
 ## Foundation
 

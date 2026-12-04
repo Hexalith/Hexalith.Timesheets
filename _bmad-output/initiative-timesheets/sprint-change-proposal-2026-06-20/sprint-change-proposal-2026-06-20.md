@@ -306,14 +306,14 @@ Success criteria:
 
 Modified:
 
-- `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md`
-- `_bmad-output/planning-artifacts/architecture.md`
-- `_bmad-output/planning-artifacts/epics.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md`
+- `_bmad-output/initiative-timesheets/architecture/architecture.md`
+- `_bmad-output/initiative-timesheets/archive-v6/epics.md`
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 
 Created:
 
-- `_bmad-output/planning-artifacts/sprint-change-proposal-2026-06-20.md`
+- `_bmad-output/initiative-timesheets/sprint-change-proposal-2026-06-20/sprint-change-proposal-2026-06-20.md`
 
 ## 8. Next Step
 

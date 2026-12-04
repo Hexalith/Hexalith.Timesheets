@@ -22,9 +22,9 @@ Timesheets repository is the umbrella pin: keep its root-declared
 `Hexalith.Works` path, gitlink, or probe, and never initialize nested submodules.
 
 The accepted decision and completion evidence are in
-[`spec-5-3-consume-umbrella-owned-hexalith-works-checkout.md`](../implementation-artifacts/spec-5-3-consume-umbrella-owned-hexalith-works-checkout.md).
+[`spec-5-3-consume-umbrella-owned-hexalith-works-checkout.md`](../tickets/epic-release-readiness-verification/tickets/story-consume-the-umbrella-owned-hexalith-works-checkout-plan.md).
 Story 5.3 is `done` in that spec and `sprint-status.yaml`; current ownership is
-also recorded in `architecture.md` under **Workspace Dependency Ownership**.
+also recorded in `../architecture/architecture.md` under **Workspace Dependency Ownership**.
 This correction changes no product scope or launch-acceptance verdict.
 
 Sections 1–7 below preserve the original 2026-07-20 proposal, observations,
@@ -346,7 +346,7 @@ The condition already preserves an explicitly supplied `HexalithWorksRoot`.
   the Timesheets-root Works probe.
 - Keep Works adapter unit/composition tests unchanged; they validate behavior through
   the resolved contracts reference.
-- Update `docs/boundary-decision-record.md` and `README.md` with the umbrella checkout
+- Update `docs/boundary-decision-record.md` and `../../../README.md` with the umbrella checkout
   ownership and explicit override rule.
 - Update architecture, epics, and sprint status as proposed above.
 
@@ -449,8 +449,8 @@ scope, domain contracts, and runtime architecture remain unchanged.
 ## 7. Approval and Handoff Log
 
 - **Approval:** Jerome approved the proposal on 2026-07-20.
-- **Planning changes applied:** `epics.md` now contains the workspace ownership
-  requirement and Story 5.3; `architecture.md` contains the Works checkout and
+- **Planning changes applied:** `../archive-v6/epics.md` now contains the workspace ownership
+  requirement and Story 5.3; `../architecture/architecture.md` contains the Works checkout and
   `HexalithWorksRoot` invariants; `sprint-status.yaml` lists Story 5.3 as
   `backlog`.
 - **Product scope:** unchanged; PRD and UX artifacts require no edits.

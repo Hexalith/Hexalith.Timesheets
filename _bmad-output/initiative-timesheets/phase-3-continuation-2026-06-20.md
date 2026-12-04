@@ -6,12 +6,12 @@ date: 2026-06-20
 owner: John
 status: continuation-ready
 sourceArtifacts:
-  - _bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md
-  - _bmad-output/planning-artifacts/epics.md
-  - _bmad-output/implementation-artifacts/1-9-project-ai-assisted-time-capture-metrics.md
-  - _bmad-output/implementation-artifacts/4-4-surface-ai-effort-reporting.md
-  - _bmad-output/implementation-artifacts/epic-1-retro-2026-06-19.md
-  - _bmad-output/implementation-artifacts/epic-4-retro-2026-06-19.md
+  - _bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md
+  - _bmad-output/initiative-timesheets/archive-v6/epics.md
+  - _bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-project-ai-assisted-time-capture-metrics-plan.md
+  - _bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tickets/story-surface-ai-effort-reporting-plan.md
+  - _bmad-output/initiative-timesheets/archive-v6/epic-1-retro-2026-06-19.md
+  - _bmad-output/initiative-timesheets/archive-v6/epic-4-retro-2026-06-19.md
 ---
 
 # Phase 3 Continuation: AI-agent Evidence

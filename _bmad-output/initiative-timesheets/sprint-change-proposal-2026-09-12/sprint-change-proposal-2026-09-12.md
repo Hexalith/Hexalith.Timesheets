@@ -11,11 +11,11 @@ scope: moderate
 
 **Later package-baseline decisions (reconciled 2026-10-21):** this approved proposal
 retains its September findings and targets as historical evidence. For version
-ground truth, the later accepted [Story 5.2 reconciliation](../implementation-artifacts/5-2-reconcile-package-currency-and-platform-dependency-versions.md)
-and [Package-Currency Verdict](../../docs/launch-readiness.md#package-currency-verdict)
+ground truth, the later accepted [Story 5.2 reconciliation](../archive-v6/5-2-reconcile-package-currency-and-platform-dependency-versions.md)
+and [Package-Currency Verdict](../../../docs/launch-readiness.md#package-currency-verdict)
 supersede its SDK `10.0.401`, AppHost SDK `13.5.3`, and npm-not-applicable claims:
 the accepted baseline is SDK `10.0.402`, AppHost SDK `13.6.1`, and applicable root
-npm tooling. [Story 5.2 acceptance](../implementation-artifacts/evidence/5-2/20261020-final-acceptance/story-acceptance.json)
+npm tooling. [Story 5.2 acceptance](../../implementation-artifacts/evidence/5-2/20261020-final-acceptance/story-acceptance.json)
 closes that reconciliation with package currency still **CONCERNS**. The approved
 scope decisions below remain in force; this note grants no release or runtime
 acceptance. New verification reads the executable configuration and imported
@@ -30,7 +30,7 @@ The post-sprint implementation-readiness review found four contradictions betwee
 1. `sprint-status.yaml` marks Epic 3 and Story 3.6 done, but the running host cannot resolve a valid magic link because `MagicLinkTokenHashCapabilityIndexProjection` is a pure fold/read model with no projection-host registration or event-delivery path that populates its `IReadModelStore` entry.
 2. Epic and story acceptance criteria claim rendered dashboard/UI component behavior and WCAG evidence, while the repository contains no Timesheets UI project and repository guidance expressly forbids adding one. The implementation proves contracts, metadata, server composition, and in-process behavior—not rendered component behavior.
 3. PRD questions Q6–Q8 remain textually open even though the completed implementation already embodies bounded v1 choices for Activity Type governance, CSV export, and sensitive-comment defaults.
-4. The synchronized agent entry points name SDK `10.0.302`, while `global.json`, architecture, build evidence, and launch-readiness evidence use `10.0.400`. The approved correction now supersedes both values with SDK `10.0.401` and the latest stable, .NET 10-compatible direct packages.
+4. The synchronized agent entry points name SDK `10.0.302`, while `../../../global.json`, architecture, build evidence, and launch-readiness evidence use `10.0.400`. The approved correction now supersedes both values with SDK `10.0.401` and the latest stable, .NET 10-compatible direct packages.
 
 These are not equivalent issues. The magic-link gap is unfinished behavior against an unchanged v1 functional requirement. The UI issue is a repository ownership/scope mismatch. Q6–Q8 are documentation decisions. The SDK/package direction is a bounded release-baseline correction owned by the existing package-currency story, followed by documentation synchronization.
 
@@ -38,17 +38,17 @@ These are not equivalent issues. The magic-link gap is unfinished behavior again
 
 | Concern | Repository evidence | Finding |
 |---|---|---|
-| Sprint closure | `_bmad-output/implementation-artifacts/sprint-status.yaml` | Every epic and story is marked `done`; the file has a pre-existing user edit that must be merged, not replaced. |
-| Magic-link v1 requirement | PRD FR14 and MVP §7.1; `epics.md` Epic 3 and Story 3.6 AC1 | Valid, single-use, scoped links are still an in-scope v1 behavior, and Story 3.6 explicitly requires live-host describe/confirm/adjust to resolve token state. |
+| Sprint closure | `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml` | Every epic and story is marked `done`; the file has a pre-existing user edit that must be merged, not replaced. |
+| Magic-link v1 requirement | PRD FR14 and MVP §7.1; `../archive-v6/epics.md` Epic 3 and Story 3.6 AC1 | Valid, single-use, scoped links are still an in-scope v1 behavior, and Story 3.6 explicitly requires live-host describe/confirm/adjust to resolve token state. |
 | Magic-link runtime | `src/Hexalith.Timesheets.Server/MagicLinks/EventStoreMagicLinkConfirmationCapabilityStateLoader.cs`; `MagicLinkTokenHashCapabilityIndexProjection.cs`; `src/Hexalith.Timesheets/Program.cs` | The loader reads the fixed read-model key, but no Timesheets projection handler or host registration writes it. A missing entry returns the opaque unavailable state, so valid tokens fail closed. |
-| Magic-link story record | `_bmad-output/implementation-artifacts/3-6-implement-eventstore-backed-magic-link-state-loading.md` | The completion record claims live-host functionality while its scope note and review observations acknowledge that projection-host wiring is absent. |
+| Magic-link story record | `_bmad-output/initiative-timesheets/archive-v6/3-6-implement-eventstore-backed-magic-link-state-loading.md` | The completion record claims live-host functionality while its scope note and review observations acknowledge that projection-host wiring is absent. |
 | Launch classification | `docs/launch-readiness.md` | Valid-link end-to-end resolution is labeled `waived`, even though FR14 and the Story 3.6 live-host acceptance criterion remain unchanged. |
-| UI implementation boundary | `AGENTS.md`; `README.md`; current `src/` and `tests/` project lists | No `Hexalith.Timesheets.UI` or UI test project exists. Future UI must be composed through FrontComposer and Fluent UI V5; a Timesheets UI project must not be added. |
-| UI acceptance overclaim | `epics.md` NFR13/UX-DR coverage and Story 4.7; `_bmad-output/implementation-artifacts/4-7-surface-timesheets-dashboard-overview.md` | Story 4.7 AC7 claims component, focus, keyboard, and WCAG verification, while completion evidence is metadata, contract, server, and in-process integration testing. |
+| UI implementation boundary | `../../../AGENTS.md`; `../../../README.md`; current `src/` and `tests/` project lists | No `Hexalith.Timesheets.UI` or UI test project exists. Future UI must be composed through FrontComposer and Fluent UI V5; a Timesheets UI project must not be added. |
+| UI acceptance overclaim | `../archive-v6/epics.md` NFR13/UX-DR coverage and Story 4.7; `_bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tickets/story-surface-timesheets-dashboard-overview-plan.md` | Story 4.7 AC7 claims component, focus, keyboard, and WCAG verification, while completion evidence is metadata, contract, server, and in-process integration testing. |
 | Q6 | PRD §14 Q6; Stories 1.5/1.6; `ProjectActivityTypeCommandService`; `ConfigureProjectActivityTypeCatalogRestriction` | Project changes are gated by tenant/project server-side authorization; restriction is explicit and opt-in; the default is tenant plus project types. |
 | Q7 | PRD §14 Q7; Stories 4.5/4.6; `ApprovedTimeExportFormat`; `ApprovedTimeExportCsvWriter`; export golden file | CSV v1 is the only supported and verified export. No structured API/webhook export is implemented. |
 | Q8 | PRD §14 Q8; Story 1.4; `TimeEntryCommentPolicy.SensitiveDefault`; `TimesheetsEvidencePolicyOptions`; policy guidance | Comments are sensitive unstructured evidence; diagnostics and export are excluded by default, external disclosure requires redaction/policy, and missing policy fails trust-bearing actions closed. |
-| SDK | installed SDK inventory; `global.json`; `architecture.md`; `docs/launch-readiness.md`; `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md` | SDK `10.0.401` is installed and is now the approved target. `global.json` still says `10.0.400`, while the three normalized instruction files say `10.0.302`. |
+| SDK | installed SDK inventory; `../../../global.json`; `../architecture/architecture.md`; `docs/launch-readiness.md`; `../../../AGENTS.md`, `../../../CLAUDE.md`, `.github/copilot-instructions.md` | SDK `10.0.401` is installed and is now the approved target. `../../../global.json` still says `10.0.400`, while the three normalized instruction files say `10.0.302`. |
 | Direct package currency | root project files; imported `references/Hexalith.Builds/Props/Directory.Packages.props`; NuGet v3 package registrations queried 2026-09-12 | All direct package versions requested through the shared catalog match the latest stable releases found today. The Timesheets-owned `Aspire.AppHost.Sdk` pin is the exception: `13.4.6` must move to latest stable `13.5.3`. Existing no-restore assets resolve several older versions and must be regenerated before verification. |
 
 ## 2. Impact Analysis
@@ -61,7 +61,7 @@ These are not equivalent issues. The magic-link gap is unfinished behavior again
 | Epic 2 — Submission, Approval, Period Review & Corrections | No direct impact. | Keep done. |
 | Epic 3 — External Contributor Confirmation | FR14 is not live for valid links because Story 3.6 AC1 is incomplete. Invalid-link no-disclosure from Stories 3.5/3.7 remains valid. | Reopen Epic 3 and Story 3.6 for the residual projection-host wiring and valid-link HTTP proof. |
 | Epic 4 — Approved Time Ledger, Reporting & Finance Export | CSV v1, dashboard contracts, metadata, query composition, and service tests remain valid. Rendered UI/WCAG was not proven. | Keep done. Correct Story 4.7 and the UX coverage language to state the evidence boundary. |
-| Epic 5 — Release Readiness Verification | Story 5.1 did not reconcile `epics.md`, historical story claims, Q6–Q8, or agent guidance. Its classification model also conflates an unfinished FR with a waiver. The newly approved SDK/package target also reactivates Story 5.2's package-currency acceptance boundary. | Reopen Epic 5 and Stories 5.1/5.2. Story 5.2 establishes the SDK/package baseline; Story 5.1 performs the final artifact and gate reconciliation after Stories 3.6 and 5.2. |
+| Epic 5 — Release Readiness Verification | Story 5.1 did not reconcile `../archive-v6/epics.md`, historical story claims, Q6–Q8, or agent guidance. Its classification model also conflates an unfinished FR with a waiver. The newly approved SDK/package target also reactivates Story 5.2's package-currency acceptance boundary. | Reopen Epic 5 and Stories 5.1/5.2. Story 5.2 establishes the SDK/package baseline; Story 5.1 performs the final artifact and gate reconciliation after Stories 3.6 and 5.2. |
 
 No new epic is needed. No completed domain, projection, export, dashboard-service, or no-disclosure work is rolled back.
 
@@ -99,7 +99,7 @@ None. The missing work falls directly inside existing Story 3.6 AC1, Story 5.1 A
 | UX DESIGN/EXPERIENCE | Documents read as implemented component specifications without identifying the consuming-host owner or current evidence status. | Mark them as downstream FrontComposer design contracts and separate desired behavior from evidence produced here. |
 | Launch readiness | Vocabulary has no `unfinished` state; valid-link failure is grouped with accepted waivers; UI revisit says to scaffold a forbidden UI project. | Add `unfinished`, move magic-link resolution into it, correct the UI owner/revisit condition, and change the interim release verdict. |
 | Sprint status | All work is `done`. | Reopen only 3.6, 5.1, and 5.2 and their epics, preserving the user's current edits. |
-| Toolchain/package configuration | `global.json` is `10.0.400`; the AppHost SDK is `13.4.6`; existing restored assets contain older resolutions; the imported catalog requests the current direct-package releases. | Set `global.json` to `10.0.401`, set `Aspire.AppHost.Sdk` to `13.5.3`, regenerate restore assets, re-audit direct/transitive/vulnerable/deprecated packages, and update the AppHost fitness expectation. Do not edit a shared submodule merely to duplicate versions it already supplies. |
+| Toolchain/package configuration | `../../../global.json` is `10.0.400`; the AppHost SDK is `13.4.6`; existing restored assets contain older resolutions; the imported catalog requests the current direct-package releases. | Set `../../../global.json` to `10.0.401`, set `Aspire.AppHost.Sdk` to `13.5.3`, regenerate restore assets, re-audit direct/transitive/vulnerable/deprecated packages, and update the AppHost fitness expectation. Do not edit a shared submodule merely to duplicate versions it already supplies. |
 | Repository guidance | Three synchronized entry points name a superseded SDK. | Change `10.0.302` to `10.0.401` in all three normalized files together. |
 | Deferred-work ledger | The SDK/context drift is recorded as deferred. | Mark the SDK portion resolved when the synchronized guidance change is applied; retain unrelated deferred findings. |
 
@@ -162,7 +162,7 @@ Expected timeline impact: one focused implementation/review cycle. No completed 
 
 ### 4.1 Sprint tracking
 
-Artifact: `_bmad-output/implementation-artifacts/sprint-status.yaml`
+Artifact: `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 
 OLD:
 
@@ -190,7 +190,7 @@ Rationale: These statuses reflect remaining work already owned by the three stor
 
 ### 4.2 Story 3.6 — live projection population
 
-Artifacts: `epics.md` Story 3.6 and the Story 3.6 implementation record.
+Artifacts: `../archive-v6/epics.md` Story 3.6 and the Story 3.6 implementation record.
 
 Story record status: `Status: done` → `Status: ready-for-dev`.
 
@@ -234,7 +234,7 @@ Rationale: The current implementation already enforces this policy boundary; the
 
 ### 4.3 Story 4.7 and epic-wide UI evidence boundary
 
-Artifact: `epics.md`
+Artifact: `../archive-v6/epics.md`
 
 Add one evidence rule before the story breakdown:
 
@@ -275,7 +275,7 @@ Rationale: Completed work remains accepted while the unsupported component-level
 
 ### 4.4 Story 5.1 — classification and synchronization
 
-Artifacts: `epics.md` Story 5.1 and the Story 5.1 implementation record.
+Artifacts: `../archive-v6/epics.md` Story 5.1 and the Story 5.1 implementation record.
 
 Story record status: `Status: done` → `Status: ready-for-dev`.
 
@@ -293,7 +293,7 @@ marks each item as implemented, unfinished, waived, or post-v1; an unfinished v1
 
 AC2 NEW scope additions:
 
-- Include `epics.md`, affected story implementation records, UX artifacts, `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, and `sprint-status.yaml` in the reconciliation set.
+- Include `../archive-v6/epics.md`, affected story implementation records, UX artifacts, `../../../AGENTS.md`, `../../../CLAUDE.md`, `.github/copilot-instructions.md`, and `sprint-status.yaml` in the reconciliation set.
 - Resolve Q6–Q8 against implemented behavior.
 - State that no Timesheets UI project exists or may be added, and that component/WCAG verification belongs to a consuming FrontComposer host.
 - Synchronize SDK/package claims to the baseline established by Story 5.2: SDK `10.0.401`, AppHost SDK `13.5.3`, and the verified direct-package versions.
@@ -303,7 +303,7 @@ Rationale: This is the existing release-documentation story’s unfinished accep
 
 ### 4.5 Story 5.2 — SDK and direct-package currency
 
-Artifacts: `global.json`, `src/Hexalith.Timesheets.AppHost/Hexalith.Timesheets.AppHost.csproj`, `Directory.Packages.props` if an implementation-day direct update is required, `tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/ScaffoldGovernanceTests.cs`, `docs/launch-readiness.md`, `architecture.md`, and the Story 5.2 implementation record.
+Artifacts: `../../../global.json`, `src/Hexalith.Timesheets.AppHost/Hexalith.Timesheets.AppHost.csproj`, `Directory.Packages.props` if an implementation-day direct update is required, `tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/ScaffoldGovernanceTests.cs`, `docs/launch-readiness.md`, `../architecture/architecture.md`, and the Story 5.2 implementation record.
 
 Story record status: `Status: done` → `Status: ready-for-dev`.
 
@@ -340,7 +340,7 @@ Rationale: Story 5.2 already owns package currency, SDK/package alignment, fitne
 
 ### 4.6 PRD decisions and UI ownership
 
-Artifact: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md`
+Artifact: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md`
 
 FR22 OLD:
 
@@ -394,7 +394,7 @@ Also update the PRD assumptions index, rollout/launch-readiness text, document `
 
 ### 4.7 Architecture
 
-Artifact: `_bmad-output/planning-artifacts/architecture.md`
+Artifact: `_bmad-output/initiative-timesheets/architecture/architecture.md`
 
 OLD structure/ownership direction:
 
@@ -498,7 +498,7 @@ Update `LaunchReadinessTests` during Story 5.1 so the document cannot omit `unfi
 
 ### 4.10 Repository guidance and deferred-work record
 
-Artifacts: `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, and `_bmad-output/implementation-artifacts/deferred-work.md`.
+Artifacts: `../../../AGENTS.md`, `../../../CLAUDE.md`, `.github/copilot-instructions.md`, and `_bmad-output/initiative-timesheets/deferred-work.md`.
 
 OLD synchronized line:
 
@@ -526,7 +526,7 @@ Rationale: after Story 5.2 changes the executable source of truth to `10.0.401`,
 
 1. **Product Owner / PM**
    - Approve the proposal, including the Q6–Q8 decisions and UI consumer-host boundary.
-   - Apply the `epics.md`, PRD, UX decision-log, and sprint-status changes without overwriting the user's existing `sprint-status.yaml` edits.
+   - Apply the `../archive-v6/epics.md`, PRD, UX decision-log, and sprint-status changes without overwriting the user's existing `sprint-status.yaml` edits.
    - Reopen Stories 3.6, 5.1, and 5.2; add no new story.
 
 2. **Release maintainer for Story 5.2**
@@ -556,7 +556,7 @@ Rationale: after Story 5.2 changes the executable source of truth to `10.0.401`,
 - PRD Q6–Q8 are marked resolved with decisions matching current implementation; post-v1 portions are explicit.
 - No artifact claims a Timesheets-owned rendered UI or component-level WCAG evidence, and no artifact instructs creation of a Timesheets UI project.
 - Architecture and UX identify FrontComposer/the consuming host as the owner of rendered components and accessibility proof.
-- `global.json` and all three normalized agent entry points name SDK `10.0.401`; the Timesheets AppHost uses `Aspire.AppHost.Sdk/13.5.3`.
+- `../../../global.json` and all three normalized agent entry points name SDK `10.0.401`; the Timesheets AppHost uses `Aspire.AppHost.Sdk/13.5.3`.
 - A clean SDK `10.0.401` restore/build/test run resolves the approved direct-package versions, and direct/transitive/vulnerable/deprecated package audit results are recorded without hiding unavailable tooling.
 - `docs/launch-readiness.md` distinguishes `unfinished` from accepted `waived` and `post-v1` items. The release cannot return to `CONCERNS` until the unfinished valid-link requirement closes.
 - The pre-existing user edit in `sprint-status.yaml` is preserved and merged rather than overwritten.

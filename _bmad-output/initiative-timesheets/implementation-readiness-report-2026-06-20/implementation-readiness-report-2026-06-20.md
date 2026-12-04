@@ -12,17 +12,17 @@ assessor: Codex using bmad-check-implementation-readiness
 documentsIncluded:
   prd: []
   architecture:
-    - _bmad-output/planning-artifacts/architecture.md
+    - _bmad-output/initiative-timesheets/architecture/architecture.md
   epics:
-    - _bmad-output/planning-artifacts/epics.md
+    - _bmad-output/initiative-timesheets/archive-v6/epics.md
   ux: []
 documentsDiscoveredDuringLaterSteps:
   prd:
-    - _bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md
+    - _bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md
   ux:
-    - _bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md
-    - _bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md
-    - _bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/.decision-log.md
+    - _bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md
+    - _bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md
+    - _bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/.decision-log.md
 documentWarnings:
   - PRD document not found under required discovery patterns.
   - UX design document not found under required discovery patterns.
@@ -47,7 +47,7 @@ documentWarnings:
 ### Architecture Files Found
 
 **Whole Documents:**
-- `_bmad-output/planning-artifacts/architecture.md` (72,341 bytes, modified 2026-06-20 09:34)
+- `_bmad-output/initiative-timesheets/architecture/architecture.md` (72,341 bytes, modified 2026-06-20 09:34)
 
 **Sharded Documents:**
 - None
@@ -55,7 +55,7 @@ documentWarnings:
 ### Epics & Stories Files Found
 
 **Whole Documents:**
-- `_bmad-output/planning-artifacts/epics.md` (99,513 bytes, modified 2026-06-20 09:34)
+- `_bmad-output/initiative-timesheets/archive-v6/epics.md` (99,513 bytes, modified 2026-06-20 09:34)
 
 **Sharded Documents:**
 - None
@@ -142,7 +142,7 @@ No PRD FRs were extracted in step 2 because no PRD file was in the confirmed doc
 
 No missing PRD FR coverage can be identified because the extracted PRD FR list is empty.
 
-Critical traceability issue: the epics file itself declares `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md` as an input document and includes a 23-FR requirements inventory. That PRD path was not part of the confirmed step-1 document inventory, so the current readiness run cannot prove whether the embedded epics inventory faithfully matches the PRD.
+Critical traceability issue: the epics file itself declares `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md` as an input document and includes a 23-FR requirements inventory. That PRD path was not part of the confirmed step-1 document inventory, so the current readiness run cannot prove whether the embedded epics inventory faithfully matches the PRD.
 
 ### Coverage Statistics
 
@@ -159,9 +159,9 @@ UX documentation exists, but it was not found by the required root-level discove
 
 Found during broader UX search:
 
-- `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md`
-- `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md`
-- `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/.decision-log.md`
+- `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md`
+- `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md`
+- `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/.decision-log.md`
 
 The UX docs define a responsive internal `FrontComposerShell` experience, a minimal external Magic-Link Confirmation surface, FrontComposer-first/Fluent UI V5 component usage, dense operational grids, explicit projection freshness states, no-disclosure invalid-link behavior, and accessibility expectations.
 
@@ -202,14 +202,14 @@ Potential architecture/implementation watch items:
 ### Warnings
 
 - Correct the document discovery inventory before treating this readiness assessment as final.
-- Re-run or repair PRD extraction and FR coverage using `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md`; otherwise the report will understate PRD coverage despite the epics file claiming FR1-FR23 coverage.
+- Re-run or repair PRD extraction and FR coverage using `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md`; otherwise the report will understate PRD coverage despite the epics file claiming FR1-FR23 coverage.
 - Carry Activity Type governance, export format/preview semantics, comment sensitivity, and icon-source policy into implementation readiness decisions.
 
 ## Epic Quality Review
 
 ### Review Scope
 
-Reviewed `_bmad-output/planning-artifacts/epics.md` for:
+Reviewed `_bmad-output/initiative-timesheets/archive-v6/epics.md` for:
 
 - 5 epics
 - 35 stories
@@ -377,10 +377,10 @@ The planning artifacts are strong in scope coverage and acceptance-criteria deta
 ### Critical Issues Requiring Immediate Action
 
 1. Correct the document inventory to include the nested PRD and UX source documents:
-   - `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md`
-   - `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md`
-   - `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md`
-   - `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/.decision-log.md`
+   - `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md`
+   - `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md`
+   - `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md`
+   - `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/.decision-log.md`
 2. Re-run or repair PRD extraction and FR coverage validation using the actual PRD. The current report extracted 0 PRD FRs even though the PRD contains FR-1 through FR-23.
 3. Restructure Epic 5. It is a technical launch-hardening bucket and currently contains work that earlier epics need to be complete.
 4. Move or split the Works adapter work. Stories 1.7 and 4.3 cannot fully deliver Work-reference capture/reporting until Story 5.3 exists.

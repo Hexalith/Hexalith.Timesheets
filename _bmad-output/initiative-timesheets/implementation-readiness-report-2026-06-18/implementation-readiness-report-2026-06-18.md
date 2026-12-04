@@ -1,11 +1,11 @@
 ---
 stepsCompleted: ['step-01-document-discovery', 'step-02-prd-analysis', 'step-03-epic-coverage-validation', 'step-04-ux-alignment', 'step-05-epic-quality-review', 'step-06-final-assessment']
 documentsIncluded:
-  prd: '_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md (+ addendum.md)'
-  architecture: '_bmad-output/planning-artifacts/architecture.md'
-  epics: '_bmad-output/planning-artifacts/epics.md'
-  ux: '_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md + DESIGN.md'
-  brief: '_bmad-output/planning-artifacts/briefs/brief-timesheets-2026-06-18/brief.md (+ addendum.md) — supporting context'
+  prd: '_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md (+ addendum.md)'
+  architecture: '_bmad-output/initiative-timesheets/architecture/architecture.md'
+  epics: '_bmad-output/initiative-timesheets/archive-v6/epics.md'
+  ux: '_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md + DESIGN.md'
+  brief: '_bmad-output/initiative-timesheets/brief-timesheets-2026-06-18/brief-timesheets-2026-06-18.md (+ addendum.md) — supporting context'
 ---
 
 # Implementation Readiness Assessment Report
@@ -19,39 +19,39 @@ documentsIncluded:
 
 ### PRD Documents
 **Format:** Folder-grouped single document (not sharded by sections)
-- `prds/prd-timesheets-2026-06-18/prd.md` (37,012 bytes, 2026-06-18 10:29)
-- `prds/prd-timesheets-2026-06-18/addendum.md` (3,860 bytes, 2026-06-18 10:28)
-- `prds/prd-timesheets-2026-06-18/.decision-log.md` (decision trail)
+- `../prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md` (37,012 bytes, 2026-06-18 10:29)
+- `../prd-timesheets-2026-06-18/addendum.md` (3,860 bytes, 2026-06-18 10:28)
+- `../prd-timesheets-2026-06-18/.decision-log.md` (decision trail)
 
 ### Architecture Documents
 **Format:** Whole document
-- `architecture.md` (67,474 bytes, 2026-06-18 18:59)
+- `../architecture/architecture.md` (67,474 bytes, 2026-06-18 18:59)
 - No sharded version.
 
 ### Epics & Stories Documents
 **Format:** Whole document
-- `epics.md` (84,263 bytes, 2026-06-18 23:34) — *currently modified in working tree*
+- `../archive-v6/epics.md` (84,263 bytes, 2026-06-18 23:34) — *currently modified in working tree*
 - No sharded version.
 
 ### UX Design Documents
 **Format:** Folder-grouped, two documents
-- `ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md` (19,802 bytes, 2026-06-18 13:39)
-- `ux-designs/ux-timesheets-2026-06-18/DESIGN.md` (10,400 bytes, 2026-06-18 13:39)
-- `ux-designs/ux-timesheets-2026-06-18/.decision-log.md` (decision trail)
+- `../ux-timesheets-2026-06-18/EXPERIENCE.md` (19,802 bytes, 2026-06-18 13:39)
+- `../ux-timesheets-2026-06-18/DESIGN.md` (10,400 bytes, 2026-06-18 13:39)
+- `../ux-timesheets-2026-06-18/.decision-log.md` (decision trail)
 
 ### Supporting Context (not a required assessment input)
-- `briefs/brief-timesheets-2026-06-18/brief.md` (9,513 bytes) + `addendum.md` (4,318 bytes)
+- `../brief-timesheets-2026-06-18/brief-timesheets-2026-06-18.md` (9,513 bytes) + `addendum.md` (4,318 bytes)
 
 ### Issues Found
 - ✅ No whole/sharded duplicate conflicts for any document type.
 - ✅ All four required document types are present (PRD, Architecture, Epics/Stories, UX).
-- ℹ️ `epics.md` has uncommitted modifications in the working tree — the latest on-disk version will be used for assessment.
+- ℹ️ `../archive-v6/epics.md` has uncommitted modifications in the working tree — the latest on-disk version will be used for assessment.
 
 ---
 
 ## Step 2 — PRD Analysis
 
-Source: `prds/prd-timesheets-2026-06-18/prd.md` (+ `addendum.md`). PRD status: **draft**.
+Source: `../prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md` (+ `addendum.md`). PRD status: **draft**.
 
 ### Functional Requirements (23 total)
 
@@ -127,7 +127,7 @@ Source: `prds/prd-timesheets-2026-06-18/prd.md` (+ `addendum.md`). PRD status: *
 
 ## Step 3 — Epic Coverage Validation
 
-Source: `epics.md` — 4 epics, 29 stories. _(Corrected 2026-06-19: originally stated 25; the per-epic breakdown 9+8+5+7 sums to 29, matching `epics.md` and `sprint-status.yaml`.)_ The epics document restates the PRD's 23 FRs verbatim in its Requirements Inventory and provides an explicit FR Coverage Map. I traced each FR to the **actual stories** that list it under `**Requirements:**` (not just the high-level map).
+Source: `../archive-v6/epics.md` — 4 epics, 29 stories. _(Corrected 2026-06-19: originally stated 25; the per-epic breakdown 9+8+5+7 sums to 29, matching `../archive-v6/epics.md` and `sprint-status.yaml`.)_ The epics document restates the PRD's 23 FRs verbatim in its Requirements Inventory and provides an explicit FR Coverage Map. I traced each FR to the **actual stories** that list it under `**Requirements:**` (not just the high-level map).
 
 ### FR Coverage Matrix (traced to stories)
 
@@ -195,7 +195,7 @@ Source: `epics.md` — 4 epics, 29 stories. _(Corrected 2026-06-19: originally s
 - Architecture self-reports "Requirements Coverage Validation ✅" for all 23 FRs and NFRs, and "READY FOR IMPLEMENTATION."
 
 ### Alignment Issues / Warnings
-- ✅ **(CORRECTED 2026-06-19 — see `sprint-change-proposal-2026-06-19.md`) `Hexalith.Works` and `Hexalith.Projects` ARE both root-level submodules of this umbrella.** `.gitmodules` and `git submodule status` show both checked out at `heads/main`, each with a full `src/` tree and `.slnx`. The complete root set is AI.Tools, Builds, Commons, Conversations, EventStore, FrontComposer, Parties, PolymorphicSerializations, Projects, Tenants, Works — the original note wrongly listed Folders/Memories (not in this umbrella) and omitted Projects/Works/Commons/PolymorphicSerializations. **Narrowed residual:** a source scan shows `Hexalith.Projects` exposes a mature consumer query (`GetProjectAsync`/`ListProjectsAsync`) so FR-2 Project validation is supportable, while `Hexalith.Works` exposes the needed data model (`WorkItemEffort`→FR-17, `ExecutorBinding`→FR-15/FR-20) but **no consumer-facing read/validate query** — so FR-2 *Work*-reference validation needs a Works `GetWorkItem` query or a Timesheets adapter bridge. Gate Story 1.7 (Work path) and Story 4.3 accordingly; Epic 1 foundation is unaffected.
+- ✅ **(CORRECTED 2026-06-19 — see `../sprint-change-proposal-2026-06-19/sprint-change-proposal-2026-06-19.md`) `Hexalith.Works` and `Hexalith.Projects` ARE both root-level submodules of this umbrella.** `.gitmodules` and `git submodule status` show both checked out at `heads/main`, each with a full `src/` tree and `.slnx`. The complete root set is AI.Tools, Builds, Commons, Conversations, EventStore, FrontComposer, Parties, PolymorphicSerializations, Projects, Tenants, Works — the original note wrongly listed Folders/Memories (not in this umbrella) and omitted Projects/Works/Commons/PolymorphicSerializations. **Narrowed residual:** a source scan shows `Hexalith.Projects` exposes a mature consumer query (`GetProjectAsync`/`ListProjectsAsync`) so FR-2 Project validation is supportable, while `Hexalith.Works` exposes the needed data model (`WorkItemEffort`→FR-17, `ExecutorBinding`→FR-15/FR-20) but **no consumer-facing read/validate query** — so FR-2 *Work*-reference validation needs a Works `GetWorkItem` query or a Timesheets adapter bridge. Gate Story 1.7 (Work path) and Story 4.3 accordingly; Epic 1 foundation is unaffected.
 - ⚠️ **(Minor, intra-architecture) Dedicated `Hexalith.Timesheets.UI` project is ambiguous.** The architecture project tree includes a `UI` project + `UI.Tests`, but "Deferred Decisions" lists dedicated UI package creation as deferred, and scaffold Story 1.1 omits a UI project. Clarify whether UI is scaffolded in Story 1.1 or added with the first UI story. Carried to the epic-quality step.
 - ✅ No UX requirement was found unsupported by the architecture; no architecture UI assumption contradicts the UX spine.
 
@@ -303,8 +303,8 @@ The planning set (PRD, Architecture, Epics/Stories, UX) is unusually complete an
 1. **Proceed to sprint planning / Story 1.1** — scaffold the module shell now; the foundation is fully specified and unblocked.
 2. **Confirm Projects/Works dependency readiness** (item 1) and annotate Epics 3–4 + Story 1.9 accordingly.
 3. **Finalize the three open policy values** (items 2–4) before their launch gates; they are already owned by Stories 1.4 / 2.7 / 3.2 / 4.6.
-4. **Add the NFR/UX-DR traceability tables** to `epics.md` (item 5) and resolve the UI-project scaffold question (item 6).
-5. Commit the modified `epics.md` once the above edits land (it currently has uncommitted working-tree changes).
+4. **Add the NFR/UX-DR traceability tables** to `../archive-v6/epics.md` (item 5) and resolve the UI-project scaffold question (item 6).
+5. Commit the modified `../archive-v6/epics.md` once the above edits land (it currently has uncommitted working-tree changes).
 
 ### Final Note
 This assessment reviewed all four required artifacts across 5 validation dimensions and identified **0 critical, 0 major, and 6 minor/non-blocking items** (1 dependency confirmation, 3 launch-policy decisions already owned by stories, 2 traceability/clarity improvements). The artifacts are implementation-ready: you can begin Phase 4 with Epic 1 while resolving the dependency and policy items in parallel. These findings can be used to polish the artifacts, or you may proceed as-is.
@@ -313,4 +313,3 @@ This assessment reviewed all four required artifacts across 5 validation dimensi
 **Assessment date:** 2026-06-18
 **Assessor:** Implementation Readiness review (Product Manager role) — `/bmad-check-implementation-readiness`
 **Artifacts assessed:** prd.md (+addendum), architecture.md, epics.md, EXPERIENCE.md, DESIGN.md
-

@@ -1,7 +1,7 @@
 ---
 title: "Hexalith.Timesheets — Sprint Change Proposal"
 date: 2026-06-19
-trigger: "_bmad-output/planning-artifacts/implementation-readiness-report-2026-06-18.md"
+trigger: "_bmad-output/initiative-timesheets/implementation-readiness-report-2026-06-18/implementation-readiness-report-2026-06-18.md"
 mode: batch
 scope_classification: "Minor → Moderate (planning-artifact edits + 3 policy ratifications; no code, no epic restructure)"
 status: approved-and-applied
@@ -18,8 +18,8 @@ applied_edits:
 author: "Correct Course workflow (Developer role) — /bmad-correct-course"
 artifacts_assessed:
   - prds/prd-timesheets-2026-06-18/prd.md (+ addendum.md)
-  - architecture.md
-  - epics.md
+  - ../architecture/architecture.md
+  - ../archive-v6/epics.md
   - ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md + DESIGN.md
   - implementation-artifacts/sprint-status.yaml
   - .gitmodules / git submodule status
@@ -29,7 +29,7 @@ artifacts_assessed:
 # Sprint Change Proposal — Hexalith.Timesheets
 
 **Date:** 2026-06-19
-**Trigger:** Implementation Readiness Assessment Report (`implementation-readiness-report-2026-06-18.md`)
+**Trigger:** Implementation Readiness Assessment Report (`../implementation-readiness-report-2026-06-18/implementation-readiness-report-2026-06-18.md`)
 **Mode:** Batch
 **Navigation result:** Direct Adjustment (artifact corrections + policy ratifications). No epic/story add, remove, or renumber. No code change.
 
@@ -43,7 +43,7 @@ The implementation-readiness review concluded **"✅ READY FOR IMPLEMENTATION"**
 
 1. **The report's highest-attention finding rests on a wrong submodule inventory.** It claims `Hexalith.Works` and a domain-level `Hexalith.Projects` are *not* root submodules of this umbrella and that their "presence/maturity is unconfirmed." The umbrella's `.gitmodules` and `git submodule status` show **both are real, initialized, checked-out root submodules at `heads/main`**, each with a full `src/` tree and `.slnx`. The report's sibling list (`…Folders…Memories…`) names two modules that are **not** in this umbrella and omits `Projects`, `Works`, `Commons`, and `PolymorphicSerializations` — it was evidently read from a different umbrella's context, not this one.
 
-2. **The report's story count is internally inconsistent.** It states "4 epics, 25 stories" while its own per-epic breakdown (9 + 8 + 5 + 7) sums to **29**, which matches `epics.md` and `sprint-status.yaml`. The correct count is **29 stories**.
+2. **The report's story count is internally inconsistent.** It states "4 epics, 25 stories" while its own per-epic breakdown (9 + 8 + 5 + 7) sums to **29**, which matches `../archive-v6/epics.md` and `sprint-status.yaml`. The correct count is **29 stories**.
 
 3. **A precise (and much smaller) residual replaces the false dependency alarm.** A source-level scan of the two siblings shows the real picture:
    - **`Hexalith.Projects`** exposes a mature, consumer-facing contract surface (`GetProjectAsync`, `ListProjectsAsync`, generated Client SDK + OpenAPI, `ProjectLifecycle`). **FR-2 Project-reference validation is readily supportable.**
@@ -57,11 +57,11 @@ The implementation-readiness review concluded **"✅ READY FOR IMPLEMENTATION"**
 |---|---|
 | Projects + Works are root submodules | `.gitmodules` (paths `Hexalith.Projects`, `Hexalith.Works`); `git submodule status` → both at `heads/main`; on-disk `src/` + `.slnx` |
 | Report's sibling list is wrong | Report line 198 / 291 list `Folders`, `Memories` (absent here) and omit `Projects`, `Works`, `Commons`, `PolymorphicSerializations` |
-| Story count is 29, not 25 | `epics.md` (1.1–1.9, 2.1–2.8, 3.1–3.5, 4.1–4.7); `sprint-status.yaml` (29 entries) |
+| Story count is 29, not 25 | `../archive-v6/epics.md` (1.1–1.9, 2.1–2.8, 3.1–3.5, 4.1–4.7); `sprint-status.yaml` (29 entries) |
 | Projects FR-2 supportable | `Hexalith.Projects.Client/Generated/HexalithProjectsClient.g.cs` → `GetProjectAsync`; `…Contracts/openapi/hexalith.projects.v1.yaml` |
 | Works FR-17 / FR-15 / FR-20 data present | `…Works.Contracts/ValueObjects/WorkItemEffort.cs`, `ExecutorBinding.cs`, `Channel.cs` |
 | Works FR-2 query gap | No `Hexalith.Works.Client`; `WhatsNextQueryHandler` is an internal EventStore query handler (queue, not addressable by Work ID); `IExpectationResolver` has no remote implementation |
-| UI ambiguity | `architecture.md` project tree includes `…UI`/`UI.Tests` (lines 834/868) vs "Deferred Decisions" (324) vs "Nice-to-Have Gaps" (1072) vs scaffold cmd (184–197) and epics Story 1.1 (no UI project) |
+| UI ambiguity | `../architecture/architecture.md` project tree includes `…UI`/`UI.Tests` (lines 834/868) vs "Deferred Decisions" (324) vs "Nice-to-Have Gaps" (1072) vs scaffold cmd (184–197) and epics Story 1.1 (no UI project) |
 | Open policy values | PRD §9 retention `[NOTE FOR PM]` (369), §10 time-zone `[NOTE FOR PM]` (379), §14 Q4 magic-link (424) |
 
 ---
@@ -117,7 +117,7 @@ Grouped by artifact. `OLD → NEW` shown where a precise replacement applies; ad
 ### 4A. Readiness report — correct two factual errors
 
 **Edit R1 — submodule inventory & dependency framing**
-*File:* `implementation-readiness-report-2026-06-18.md` (Step 4 ⚠️ bullet, ~line 198; Summary item 1, ~line 291)
+*File:* `../implementation-readiness-report-2026-06-18/implementation-readiness-report-2026-06-18.md` (Step 4 ⚠️ bullet, ~line 198; Summary item 1, ~line 291)
 
 > **OLD (Step 4):** "⚠️ … `Hexalith.Works` and a domain-level `Hexalith.Projects` are heavily referenced but their presence/maturity in this ecosystem is unconfirmed. The umbrella's root submodules are AI.Tools, Builds, Commons, Conversations, EventStore, Folders, FrontComposer, Memories, Parties, Tenants — no `Hexalith.Works`, and the 'Hexalith.Projects' project-context is actually the umbrella root context…"
 >
@@ -130,23 +130,23 @@ Grouped by artifact. `OLD → NEW` shown where a precise replacement applies; ad
 **Edit R2 — story count**
 *File:* same report (Step 3, ~line 130; Coverage Statistics, ~line 168)
 
-> **OLD:** "Source: `epics.md` — 4 epics, 25 stories." / "**Stories:** 25 across 4 epics (Epic 1: 9 · Epic 2: 8 · Epic 3: 5 · Epic 4: 7…)"
+> **OLD:** "Source: `../archive-v6/epics.md` — 4 epics, 25 stories." / "**Stories:** 25 across 4 epics (Epic 1: 9 · Epic 2: 8 · Epic 3: 5 · Epic 4: 7…)"
 >
-> **NEW:** "Source: `epics.md` — 4 epics, **29** stories." / "**Stories:** **29** across 4 epics (Epic 1: 9 · Epic 2: 8 · Epic 3: 5 · Epic 4: 7…)"
+> **NEW:** "Source: `../archive-v6/epics.md` — 4 epics, **29** stories." / "**Stories:** **29** across 4 epics (Epic 1: 9 · Epic 2: 8 · Epic 3: 5 · Epic 4: 7…)"
 
 *Rationale:* the report is a launch-gate artifact; its headline finding and counts must be accurate.
 
 ### 4B. Architecture — resolve UI-project ambiguity + record the Works-query reality
 
 **Edit A1 — UI-project scaffold decision (#6)**
-*File:* `architecture.md` (Deferred Decisions ~324; Nice-to-Have Gaps ~1072)
+*File:* `../architecture/architecture.md` (Deferred Decisions ~324; Nice-to-Have Gaps ~1072)
 
 Make one explicit decision and remove the contradiction. **Recommended:** *the `Hexalith.Timesheets.UI` / `UI.Tests` projects are **created with the first UI-bearing story, not in scaffold Story 1.1.*** The documented project tree (lines 758–869) stays as the **target** structure; Story 1.1 deliberately omits UI.
 
 > **NEW (replace the deferred/nice-to-have UI lines with a single decision):** "**UI project timing (decided 2026-06-19):** `Hexalith.Timesheets.UI` and `Hexalith.Timesheets.UI.Tests` are part of the **target** project tree but are **scaffolded with the first UI-bearing story, not in Story 1.1**. Story 1.1 creates host/Contracts/Client/Server/Projections/Testing/ServiceDefaults/AppHost only. When added, UI must follow the documented `UI/` structure and Fluent UI V5-only rule."
 
 **Edit A2 — Works reference-validation note (#1 residual)**
-*File:* `architecture.md` (API & Communication / Integration Points, ~line 893–962)
+*File:* `../architecture/architecture.md` (API & Communication / Integration Points, ~line 893–962)
 
 > **INSERT note:** "**Reference-validation adapter maturity (2026-06-19):** `Hexalith.Projects` exposes a consumer query (`GetProjectAsync`) suitable for FR-2 Project validation. `Hexalith.Works` currently exposes **no consumer-facing read/validate query** (only an internal `WhatsNext` queue handler and an unimplemented `IExpectationResolver`). The Works reference-validation adapter must therefore either (a) consume a new Works-owned `GetWorkItem` query, or (b) read the Works EventStore projection through a Timesheets adapter. Decision required before Story 1.7 (Work path) and Story 4.3. `WorkItemEffort` (FR-17) and `ExecutorBinding` (FR-15/FR-20) are already stable Works Contracts."
 
@@ -194,8 +194,8 @@ These are the only items needing **your decision**. Recommended defaults below (
 
 ### Success criteria
 1. Readiness report shows the corrected submodule set and story count (29); finding #1 reframed as the Works-query residual.
-2. `architecture.md` has a single, non-contradictory UI-project decision and the Works reference-validation note.
-3. `epics.md` carries the NFR→story and UX-DR→story tables (Appendix A/B) and the dependency/launch-gate notes.
+2. `../architecture/architecture.md` has a single, non-contradictory UI-project decision and the Works reference-validation note.
+3. `../archive-v6/epics.md` carries the NFR→story and UX-DR→story tables (Appendix A/B) and the dependency/launch-gate notes.
 4. PRD §14 Q1/Q4/Q5 resolved (or explicitly deferred with rationale); owning stories annotated.
 5. Epic 1 foundation stories (1.1–1.6, 1.8) start with no open dependency.
 
@@ -205,7 +205,7 @@ These are the only items needing **your decision**. Recommended defaults below (
 
 ---
 
-## Appendix A — NFR → Story coverage map (proposed `epics.md` insert)
+## Appendix A — NFR → Story coverage map (proposed `../archive-v6/epics.md` insert)
 
 All 15 NFRs trace to ≥1 story (by acceptance-criteria substance). "Primary" = the story that most directly establishes it.
 
@@ -227,7 +227,7 @@ All 15 NFRs trace to ≥1 story (by acceptance-criteria substance). "Primary" = 
 | NFR14 | Additive, serialization-tolerant evolution | 1.3 | 1.9, 4.6 |
 | NFR15 | Time-zone / period policy (launch gate) | 2.7 | 4.6 |
 
-## Appendix B — UX-DR → Story coverage map (proposed `epics.md` insert)
+## Appendix B — UX-DR → Story coverage map (proposed `../archive-v6/epics.md` insert)
 
 All 37 UX-DRs trace to ≥1 story.
 

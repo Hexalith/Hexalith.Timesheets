@@ -4,8 +4,8 @@ date: 2026-06-20
 workflow: bmad-correct-course
 status: approved-and-applied
 mode: batch
-trigger: "_bmad-output/planning-artifacts/implementation-readiness-report-2026-06-20.md"
-sourceProposalPreserved: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-06-20.md"
+trigger: "_bmad-output/initiative-timesheets/implementation-readiness-report-2026-06-20/implementation-readiness-report-2026-06-20.md"
+sourceProposalPreserved: "_bmad-output/initiative-timesheets/sprint-change-proposal-2026-06-20/sprint-change-proposal-2026-06-20.md"
 scope_classification: "Major planning correction; no MVP reduction; code rollback not recommended"
 outputLanguage: English
 approved: 2026-06-20
@@ -37,7 +37,7 @@ not final verification work. They are prerequisite implementation work required
 for earlier feature epics to honestly satisfy their own user-facing claims.
 
 The existing file
-`_bmad-output/planning-artifacts/sprint-change-proposal-2026-06-20.md` is
+`_bmad-output/initiative-timesheets/sprint-change-proposal-2026-06-20/sprint-change-proposal-2026-06-20.md` is
 marked `approved-and-applied` and records the previous correction that created
 Epic 5. This proposal preserves that audit trail and creates a follow-up repair
 instead of overwriting the applied record.
@@ -46,9 +46,9 @@ instead of overwriting the applied record.
 
 | Finding | Evidence |
 | --- | --- |
-| Discovery missed source documents | Readiness report frontmatter has `documentsIncluded.prd: []` and `documentsIncluded.ux: []`, then later discovers `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md` and UX files under `ux-designs/ux-timesheets-2026-06-18/`. |
-| PRD traceability can be repaired | The PRD contains FR-1 through FR-23; `epics.md` contains a 23-FR inventory and coverage map. The failed extraction is a discovery-path problem, not absent requirements. |
-| Epic 5 is a hardening bucket | `epics.md` defines Epic 5 as "Launch Readiness & Integration Hardening" and covers FR2, FR14, FR17, FR18, FR19, FR21, FR22, FR23, which are already owned by Epics 1, 3, and 4. |
+| Discovery missed source documents | Readiness report frontmatter has `documentsIncluded.prd: []` and `documentsIncluded.ux: []`, then later discovers `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md` and UX files under `../ux-timesheets-2026-06-18/`. |
+| PRD traceability can be repaired | The PRD contains FR-1 through FR-23; `../archive-v6/epics.md` contains a 23-FR inventory and coverage map. The failed extraction is a discovery-path problem, not absent requirements. |
+| Epic 5 is a hardening bucket | `../archive-v6/epics.md` defines Epic 5 as "Launch Readiness & Integration Hardening" and covers FR2, FR14, FR17, FR18, FR19, FR21, FR22, FR23, which are already owned by Epics 1, 3, and 4. |
 | Magic-link live behavior depends on later work | Architecture states the registered `IMagicLinkConfirmationCapabilityStateLoader` is still `UnavailableMagicLinkConfirmationCapabilityStateLoader`; Epic 5 Story 5.1 is the first concrete loader work, but Epic 3 Story 3.3 already claims live confirmation. |
 | Work reference/reporting depends on later work | Story 1.7 and Story 4.3 depend on the Works consumer-query/adapter decision; Epic 5 Story 5.3 is the first concrete adapter implementation story. |
 | Export preview is undecided after export story | Story 4.5 requires preview before export; Epic 5 Story 5.4 still decides whether preview is a dedicated public query contract or ledger-query/readiness behavior. |
@@ -135,7 +135,7 @@ follow-up stories listed below.
 
 ### 4A. Readiness Discovery and Traceability
 
-Artifact: `_bmad-output/planning-artifacts/implementation-readiness-report-2026-06-20.md`
+Artifact: `_bmad-output/initiative-timesheets/implementation-readiness-report-2026-06-20/implementation-readiness-report-2026-06-20.md`
 
 Change type: repair or rerun, not hand-edit only.
 
@@ -155,11 +155,11 @@ NEW:
 ```yaml
 documentsIncluded:
   prd:
-    - _bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md
+    - _bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md
   ux:
-    - _bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md
-    - _bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md
-    - _bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/.decision-log.md
+    - _bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md
+    - _bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md
+    - _bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/.decision-log.md
 documentWarnings: []
 ```
 
@@ -174,7 +174,7 @@ inventory excludes the canonical PRD and UX documents.
 
 ### 4B. PRD Rollout Language
 
-Artifact: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md`
+Artifact: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md`
 
 Section: `13. Rollout and Launch Readiness`
 
@@ -199,7 +199,7 @@ technical bucket that completes earlier feature promises late.
 
 ### 4C. Epic 5 Reframe
 
-Artifact: `_bmad-output/planning-artifacts/epics.md`
+Artifact: `_bmad-output/initiative-timesheets/archive-v6/epics.md`
 
 Section: `Epic List`
 
@@ -228,7 +228,7 @@ not claim FR coverage or contain the first implementation of feature behavior.
 
 ### 4D. Rehome Epic 5 Feature-Completion Stories
 
-Artifact: `_bmad-output/planning-artifacts/epics.md`
+Artifact: `_bmad-output/initiative-timesheets/archive-v6/epics.md`
 
 Current Epic 5 stories should be rehomed as follows.
 
@@ -247,7 +247,7 @@ remaining launch-scope behavior.
 
 ### 4E. Story 1.1 Trim
 
-Artifact: `_bmad-output/planning-artifacts/epics.md`
+Artifact: `_bmad-output/initiative-timesheets/archive-v6/epics.md`
 
 Story: `1.1 Set Up Initial Timesheets Project from Hexalith Module Scaffold`
 
@@ -274,7 +274,7 @@ pretending to prove future feature paths.
 
 ### 4F. Story 1.2 Current-Path Scope
 
-Artifact: `_bmad-output/planning-artifacts/epics.md`
+Artifact: `_bmad-output/initiative-timesheets/archive-v6/epics.md`
 
 Story: `1.2 Enforce Tenant and Resource Authorization Gates`
 
@@ -300,7 +300,7 @@ executable paths. Future paths must carry their own tests when introduced.
 
 ### 4G. Works Reference Split
 
-Artifact: `_bmad-output/planning-artifacts/epics.md`
+Artifact: `_bmad-output/initiative-timesheets/archive-v6/epics.md`
 
 Stories: `1.7`, `4.3`, current `5.3`
 
@@ -342,7 +342,7 @@ Splitting them keeps Epic 1 capture and Epic 4 reporting independent.
 
 ### 4H. Magic-Link Loader and HTTP Boundary Proof
 
-Artifact: `_bmad-output/planning-artifacts/epics.md`
+Artifact: `_bmad-output/initiative-timesheets/archive-v6/epics.md`
 
 Stories: `3.3`, `3.4`, `3.5`, current `5.1`, current `5.2`
 
@@ -384,7 +384,7 @@ external confirmation.
 
 ### 4I. Export Preview Decision Before Export
 
-Artifact: `_bmad-output/planning-artifacts/epics.md`
+Artifact: `_bmad-output/initiative-timesheets/archive-v6/epics.md`
 
 Stories: `4.5`, current `5.4`
 
@@ -417,7 +417,7 @@ export surface can be treated as launch-ready.
 
 ### 4J. Performance Evidence Ownership
 
-Artifact: `_bmad-output/planning-artifacts/epics.md`
+Artifact: `_bmad-output/initiative-timesheets/archive-v6/epics.md`
 
 Current story: `5.5 Activate Realistic Performance Evidence`
 
@@ -465,7 +465,7 @@ the story is explicit about whether the policy itself is launch-ready.
 
 ### 4L. Sprint Status Reorganization
 
-Artifact: `_bmad-output/implementation-artifacts/sprint-status.yaml`
+Artifact: `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 
 OLD:
 
@@ -537,7 +537,7 @@ work instead of hiding all prerequisites under a final technical bucket.
 | 6.1 Checklist completion | [x] | Applicable sections addressed and approved. |
 | 6.2 Proposal accuracy | [x] | Applied state matches the approved proposal. |
 | 6.3 User approval | [x] | Approved by Jerome on 2026-06-20 with `yes`. |
-| 6.4 Sprint status update | [x] | Applied in `_bmad-output/implementation-artifacts/sprint-status.yaml`. |
+| 6.4 Sprint status update | [x] | Applied in `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`. |
 | 6.5 Handoff plan | [x] | Defined below. |
 
 ## 6. Implementation Handoff
