@@ -1,0 +1,95 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Submit Draft Time Entries for Approval"
+description = "Submit draft Time Entries for approval."
+verify = "Exercise selected-entry and whole-period submission, authorization, idempotency, and policy-specific failure without unintended writes."
+covers = ["R2"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-1-submit-draft-time-entries-for-approval"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Enforce Timesheet Approval Authority Policy"
+description = "Enforce Timesheet Approval Authority Policy."
+verify = "Verify tenant and scope approval precedence, conflicts and unavailable evidence, with self-approval denied unless explicitly allowed."
+covers = ["R3", "R5", "R7"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-2-enforce-timesheet-approval-authority-policy"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Approve or Reject Submitted Time Entries"
+description = "Approve or reject submitted Time Entries with policy-governed reasons."
+verify = "Approve and reject an authorized submitted entry, testing required rejection reasons, refusal paths, and ledger eligibility."
+covers = ["R3", "R7"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-3-approve-or-reject-submitted-time-entries"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Correct Rejected Entries for Resubmission"
+description = "Correct rejected entries after review."
+verify = "Correct and resubmit a rejected entry without losing the previous rejection reason or review history."
+covers = ["R1", "R2", "R6"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-4-correct-rejected-entries-for-resubmission"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Enforce Approved Entry Locking"
+description = "Enforce Approved Entry Locking."
+verify = "Try direct edits of approved entries and verify refusal without mutating their approval evidence."
+covers = ["R4", "R6"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-5-enforce-approved-entry-locking"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Add Approved Entry Corrections"
+description = "Add Approved Entry Corrections."
+verify = "Append a correction and verify original and effective values, linked approval evidence, and filtering of superseded entries."
+covers = ["R1", "R4", "R6"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-6-add-approved-entry-corrections"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Submit Timesheet Periods"
+description = "Submit a weekly or monthly Timesheet Period containing my entries."
+verify = "Submit valid weekly and monthly periods with exact members, then verify invalid and mixed-entry handling and timezone boundaries."
+covers = ["R2", "R5", "R6"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-7-submit-timesheet-periods"
+
+[[entry]]
+id = 8
+type = "story"
+title = "Approve or Reject Timesheet Periods"
+description = "Approve or reject a submitted Timesheet Period while preserving entry-level decisions."
+verify = "Approve and reject a selected period and verify the period and entry decisions, membership, reasons, and refusal paths remain distinct."
+covers = ["R3", "R5", "R6", "R7"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-8-approve-or-reject-timesheet-periods"

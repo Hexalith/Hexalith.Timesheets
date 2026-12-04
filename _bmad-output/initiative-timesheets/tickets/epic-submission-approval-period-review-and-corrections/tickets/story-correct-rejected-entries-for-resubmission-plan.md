@@ -1,10 +1,15 @@
 ---
-baseline_commit: 328ff6c
+ticket: 4
+status: "done"
+type: "feature"
+title: "Correct Rejected Entries for Resubmission"
+v6_key: "2-4-correct-rejected-entries-for-resubmission"
+baseline_revision: "328ff6c8557c7a07cc18a61b6dee953f54f69c48"
 ---
 
 # Story 2.4: Correct Rejected Entries for Resubmission
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -67,12 +72,12 @@ so that specific problems can be resolved without losing the original rejection 
 
 ### Source Documents Loaded
 
-- Loaded `{epics_content}` from `_bmad-output/planning-artifacts/epics.md`, especially Epic 2 and Story 2.4.
-- Loaded `{prd_content}` from `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md` and `addendum.md`, especially FR3, FR4, FR8, Data Governance, success metrics SM-2/SM-3/SM-7, and the candidate event catalog.
-- Loaded `{architecture_content}` from `_bmad-output/planning-artifacts/architecture.md`, especially EventStore-first persistence, correction semantics, aggregate boundaries, projection model, validation patterns, API naming, and project structure.
-- Loaded `{ux_content}` from `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially Correction Flow, rejected-entry state, Time Entry Detail, FrontComposerGeneratedForm, StatusBadge, MessageBar, and keyboard/focus rules.
+- Loaded `{epics_content}` from `_bmad-output/initiative-timesheets/archive-v6/epics.md`, especially Epic 2 and Story 2.4.
+- Loaded `{prd_content}` from `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md` and `addendum.md`, especially FR3, FR4, FR8, Data Governance, success metrics SM-2/SM-3/SM-7, and the candidate event catalog.
+- Loaded `{architecture_content}` from `_bmad-output/initiative-timesheets/architecture/architecture.md`, especially EventStore-first persistence, correction semantics, aggregate boundaries, projection model, validation patterns, API naming, and project structure.
+- Loaded `{ux_content}` from `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially Correction Flow, rejected-entry state, Time Entry Detail, FrontComposerGeneratedForm, StatusBadge, MessageBar, and keyboard/focus rules.
 - Loaded persistent project facts from `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Projects`, `Hexalith.Conversations`, and `Hexalith.FrontComposer` project-context files. No `Hexalith.Works/_bmad-output/project-context.md` file was present.
-- Loaded previous story intelligence from `_bmad-output/implementation-artifacts/2-3-approve-or-reject-submitted-time-entries.md`.
+- Loaded previous story intelligence from `_bmad-output/initiative-timesheets/tickets/epic-submission-approval-period-review-and-corrections/tickets/story-approve-or-reject-submitted-time-entries-plan.md`.
 - Read current Timesheets contracts, value objects, aggregate, command services, approval authority resolver, projection, metadata, package, README, and test files listed in References.
 - Reviewed recent git history through `8e43aaa feat: Implement time entry approval and rejection commands, events, and service` and the Story 2.3 review outcome.
 
@@ -100,15 +105,15 @@ so that specific problems can be resolved without losing the original rejection 
 
 ### Architecture Constraints
 
-- Domain state changes persist only through Hexalith.EventStore. Do not add SQL, Redis, Dapr state, local JSON, broker-backed CRUD, or direct projection mutation for correction/resubmission state. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- `TimeEntry` is the baseline aggregate boundary for lifecycle, submission, approval/rejection state, lock state, correction lineage, target, contributor, billable flag, Activity Type, comments, and AI effort evidence. Do not create a parallel correction aggregate for Story 2.4. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- Correction model is additive with superseding lineage by default; offset-entry correction is deferred. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- Commands/events live in `Contracts`; aggregate decisions, command services, policies, validation orchestration, and authority resolution live in `Server`; read-model handlers live in `Projections`; tests live under focused `tests/Hexalith.Timesheets.*` projects. [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- Public command/query contracts hide EventStore envelope mechanics and must not accept server-controlled tenant/user/correlation/authorization context. [Source: `_bmad-output/planning-artifacts/architecture.md#API--Communication-Patterns`]
-- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. Correction must preserve this ordering. [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- Reference validation against Projects, Works, Parties, and Tenants happens before trust-bearing writes. Correction is trust-bearing and fails closed on missing authority. [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- Projections are rebuildable, idempotent, duplicate-tolerant, and non-authoritative for writes; read models expose stale/degraded/rebuilding states. [Source: `_bmad-output/planning-artifacts/architecture.md#Communication-Patterns`]
-- Internal UI uses FrontComposer first and Blazor Fluent UI V5 where explicit composition is needed. This story should add/adjust contracts metadata and read models, not a custom UI shell. [Source: `_bmad-output/planning-artifacts/architecture.md#Frontend-Architecture`]
+- Domain state changes persist only through Hexalith.EventStore. Do not add SQL, Redis, Dapr state, local JSON, broker-backed CRUD, or direct projection mutation for correction/resubmission state. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- `TimeEntry` is the baseline aggregate boundary for lifecycle, submission, approval/rejection state, lock state, correction lineage, target, contributor, billable flag, Activity Type, comments, and AI effort evidence. Do not create a parallel correction aggregate for Story 2.4. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- Correction model is additive with superseding lineage by default; offset-entry correction is deferred. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- Commands/events live in `Contracts`; aggregate decisions, command services, policies, validation orchestration, and authority resolution live in `Server`; read-model handlers live in `Projections`; tests live under focused `tests/Hexalith.Timesheets.*` projects. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- Public command/query contracts hide EventStore envelope mechanics and must not accept server-controlled tenant/user/correlation/authorization context. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API--Communication-Patterns`]
+- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. Correction must preserve this ordering. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- Reference validation against Projects, Works, Parties, and Tenants happens before trust-bearing writes. Correction is trust-bearing and fails closed on missing authority. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- Projections are rebuildable, idempotent, duplicate-tolerant, and non-authoritative for writes; read models expose stale/degraded/rebuilding states. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Communication-Patterns`]
+- Internal UI uses FrontComposer first and Blazor Fluent UI V5 where explicit composition is needed. This story should add/adjust contracts metadata and read models, not a custom UI shell. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Frontend-Architecture`]
 
 ### Correction And Resubmission Semantics
 
@@ -194,24 +199,24 @@ so that specific problems can be resolved without losing the original rejection 
 
 ## References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-2-4-Correct-Rejected-Entries-For-Resubmission`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#Epic-2-Submission-Approval-Period-Review--Corrections`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-3-Preserve-Entry-History-And-Correction-Lineage`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-4-Submit-Time-Entries-For-Approval`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-8-Reconcile-Entry-Level-And-Period-Level-Approval`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/addendum.md#Candidate-Event-Catalog-For-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Authentication--Security`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Communication-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Frontend-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#Interaction-Primitives`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Components`]
-- [Source: `_bmad-output/implementation-artifacts/2-3-approve-or-reject-submitted-time-entries.md#Previous-Story-Intelligence`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-2-4-Correct-Rejected-Entries-For-Resubmission`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Epic-2-Submission-Approval-Period-Review--Corrections`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-3-Preserve-Entry-History-And-Correction-Lineage`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-4-Submit-Time-Entries-For-Approval`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-8-Reconcile-Entry-Level-And-Period-Level-Approval`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/addendum.md#Candidate-Event-Catalog-For-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Authentication--Security`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Communication-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Frontend-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#Interaction-Primitives`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Components`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-submission-approval-period-review-and-corrections/tickets/story-approve-or-reject-submitted-time-entries-plan.md#Previous-Story-Intelligence`]
 - [Source: `Directory.Packages.props`]
-- [Source: `README.md#Build-and-Test`]
+- [Source: `../../../../../README.md#Build-and-Test`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Commands/TimeEntries/RecordTimeEntry.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Commands/TimeEntries/SubmitTimeEntriesForApproval.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Commands/TimeEntries/ApproveTimeEntry.cs`]
@@ -276,9 +281,9 @@ Codex GPT-5
 
 ### File List
 
-- _bmad-output/implementation-artifacts/2-4-correct-rejected-entries-for-resubmission.md
-- _bmad-output/implementation-artifacts/sprint-status.yaml
-- _bmad-output/implementation-artifacts/tests/test-summary.md
+- _bmad-output/initiative-timesheets/tickets/epic-submission-approval-period-review-and-corrections/tickets/story-correct-rejected-entries-for-resubmission-plan.md
+- _bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml
+- _bmad-output/initiative-timesheets/tests/test-summary.md
 - src/Hexalith.Timesheets.Contracts/Commands/TimeEntries/CorrectRejectedTimeEntry.cs
 - src/Hexalith.Timesheets.Contracts/Events/TimeEntries/TimeEntryCorrected.cs
 - src/Hexalith.Timesheets.Contracts/Models/TimeEntryCorrectionEvidence.cs
@@ -327,7 +332,7 @@ Codex GPT-5
 
 - **[MEDIUM] Out-of-scope sibling submodule bump** — `Hexalith.FrontComposer` gitlink was modified (`f4910d7` → `c057a00`) in the working tree, not listed in the File List, and the story anti-patterns explicitly forbid modifying sibling submodule files. **Fixed:** restored the submodule to the recorded commit `f4910d7` (non-recursive `git submodule update`, no nested init per repo policy). Changeset now matches the File List.
 - **[LOW] Missing story-mandated negative test** — Testing Standards require explicit `raw Rejected -> Submitted` coverage; the aggregate blocked it correctly but only the projection-level and generic non-Draft cases were asserted. **Fixed:** added `Submit_rejects_rejected_state_without_intervening_correction` to `TimeEntryAggregateTests` (asserts `invalid-transition` and that state stays Rejected/None).
-- **[LOW] File List completeness** — generated `tests/test-summary.md` was modified but undocumented. **Fixed:** added to File List.
+- **[LOW] File List completeness** — generated `_bmad-output/initiative-timesheets/tests/test-summary.md` was modified but undocumented. **Fixed:** added to File List.
 - **[MEDIUM] Correction-policy boundary not made explicit or tested** — the story requires the chosen correction-policy boundary to be "explicit and tested", but `TimeEntryCorrectionCommandService` carried no doc on the boundary and every service test mocked the resolver, so the real resolver's correction decision was unasserted. **Fixed:** added an XML-doc on the service documenting that correction is authority-provider-resolved via `CorrectionAuthorization` (not contributor-self-owned; no self-approval shortcut), and added `Correction_authority_is_provider_resolved_and_fails_closed_for_self_correction_without_a_granting_provider` to `TimeEntryAuthorizationTests` using the real `TimesheetsApprovalAuthorityResolver` (self-correction still fails closed to `UnavailableSiblingAuthority` with no granting provider).
 
 ### Notes / Non-blocking observations
@@ -342,3 +347,49 @@ Codex GPT-5
 | 2026-06-19 | 1.0 | Story 2.4 context created for rejected-entry correction and resubmission. | Codex GPT-5 |
 | 2026-06-19 | 1.1 | Implemented rejected-entry correction contracts, aggregate transition, service gates, projection lineage, metadata/OpenAPI, and focused tests. | Codex GPT-5 |
 | 2026-06-19 | 1.2 | Senior Developer Review (AI): reverted out-of-scope FrontComposer submodule bump, added mandated raw Rejected→Submitted aggregate test, completed File List. Status → done. | Jérôme Piquot |
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Correct and resubmit a rejected entry without losing the previous rejection reason or review history.
+- Epic requirements — R1, R2, R6
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR3, FR4, FR8
+
+As a contributor,
+I want to correct rejected entries after review,
+So that specific problems can be resolved without losing the original rejection evidence.
+
+**Acceptance Criteria:**
+
+**Given** a submitted Time Entry is Rejected
+**When** the contributor opens the correction flow
+**Then** the prior values and rejection reason are visible where authorized
+**And** the correction is saved as an additive EventStore-backed event, not a direct edit.
+
+**Given** a rejected entry correction is submitted
+**When** the correction changes date, duration, target reference, Activity Type, comment, Billable Flag, Contributor, or AI metrics
+**Then** original and corrected values are linked in lineage
+**And** the entry can be resubmitted according to policy without deleting the rejection reason.
+
+**Given** a correction would cross tenant boundaries, use an inactive/disallowed Activity Type, or reference unverifiable Project/Work/Party data for a trust-bearing change
+**When** the command is handled
+**Then** it fails closed
+**And** no partial correction is persisted.
+
+**Given** correction events replay into read models
+**When** projections rebuild
+**Then** rejected, corrected, and resubmitted states remain deterministic and idempotent
+**And** projection freshness is visible wherever correction state is displayed.
+
+**Given** the correction UI is displayed
+**When** users inspect the rejected entry and correction form
+**Then** FrontComposer/Fluent UI V5 components show rejection reason, correction lineage, field validation, consequence-aware copy, labels, focus order, and keyboard-accessible actions
+**And** no copy implies approved evidence can be directly edited.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: 328ff6c
+~~~

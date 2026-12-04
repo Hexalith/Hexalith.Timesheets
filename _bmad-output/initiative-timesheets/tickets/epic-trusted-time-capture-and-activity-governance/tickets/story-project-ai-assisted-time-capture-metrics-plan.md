@@ -1,10 +1,15 @@
 ---
-baseline_commit: 7f8d474
+ticket: 9
+status: "done"
+type: "feature"
+title: "Project AI-Assisted Time Capture Metrics"
+v6_key: "1-9-project-ai-assisted-time-capture-metrics"
+baseline_revision: "7f8d47483d1869809f3fe7a54c601dafc9215916"
 ---
 
 # Story 1.9: Project AI-Assisted Time Capture Metrics
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -59,12 +64,12 @@ so that automation effort is visible without converting tokens or runtime into h
 
 ### Source Documents Loaded
 
-- Loaded `{epics_content}` from `_bmad-output/planning-artifacts/epics.md`, especially Epic 1 and Story 1.9.
-- Loaded `{prd_content}` from `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md`, especially UJ-4, FR-12, FR-15, FR-20, FR-21, FR-22, FR-23, NFR observability/privacy, and the assumptions index.
-- Loaded `{architecture_content}` from `_bmad-output/planning-artifacts/architecture.md`, especially data architecture, API/query patterns, UI architecture, Dapr/Aspire guidance, implementation sequence, naming/format patterns, validation patterns, project structure, and enforcement guidance.
-- Loaded `{ux_content}` from `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially UJ-4, AI metric display, component rules, status badges, explicit unavailable text, and no token-to-hours conversion.
+- Loaded `{epics_content}` from `_bmad-output/initiative-timesheets/archive-v6/epics.md`, especially Epic 1 and Story 1.9.
+- Loaded `{prd_content}` from `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md`, especially UJ-4, FR-12, FR-15, FR-20, FR-21, FR-22, FR-23, NFR observability/privacy, and the assumptions index.
+- Loaded `{architecture_content}` from `_bmad-output/initiative-timesheets/architecture/architecture.md`, especially data architecture, API/query patterns, UI architecture, Dapr/Aspire guidance, implementation sequence, naming/format patterns, validation patterns, project structure, and enforcement guidance.
+- Loaded `{ux_content}` from `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially UJ-4, AI metric display, component rules, status badges, explicit unavailable text, and no token-to-hours conversion.
 - Loaded persistent project facts from `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Projects`, `Hexalith.Conversations`, and `Hexalith.FrontComposer` project-context files. No `Hexalith.Works/_bmad-output/project-context.md` file was present.
-- Loaded previous story intelligence from `_bmad-output/implementation-artifacts/1-8-display-time-entry-evidence-from-read-models.md`.
+- Loaded previous story intelligence from `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-display-time-entry-evidence-from-read-models-plan.md`.
 - Read current Timesheets contracts, server, projection, metadata, OpenAPI, and test files listed in References.
 - Reviewed recent git history through commit `7f8d474 feat(story-1.8): Display Time Entry Evidence from Read Models`.
 
@@ -91,13 +96,13 @@ so that automation effort is visible without converting tokens or runtime into h
 
 ### Architecture Constraints
 
-- Timesheets durable domain state changes persist only through Hexalith.EventStore. Do not introduce SQL, Redis, Dapr state-store authority, local JSON, broker-backed CRUD, or direct projection mutation for AI metrics. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- Public command/query contracts hide EventStore envelope mechanics, aggregate internals, projection rebuild mechanics, tenant/user/correlation authority, JWT claims, roles, tokens, and raw infrastructure types. [Source: `_bmad-output/planning-artifacts/architecture.md#API--Communication-Patterns`]
-- Events are additive and immutable. Prefer optional fields or new additive value objects over renaming/removing previously emitted event fields. [Source: `_bmad-output/planning-artifacts/architecture.md#Communication-Patterns`]
-- AI effort metrics must carry explicit units and source metadata; unavailable metrics are null/absent, never `0`. [Source: `_bmad-output/planning-artifacts/architecture.md#Format-Patterns`]
-- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. AI-agent capture uses the same gates as other contributors. [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- Projection handlers must tolerate at-least-once delivery, duplicate messages, replay, and rebuild. Projection reads expose freshness/degradation and remain non-authoritative for writes. [Source: `_bmad-output/planning-artifacts/architecture.md#Communication-Patterns`]
-- Internal UI uses FrontComposer first and Blazor Fluent UI V5 only where generated surfaces need explicit composition. V4 components are not allowed; V4 icons are an icons-only fallback. [Source: `_bmad-output/planning-artifacts/architecture.md#Frontend-Architecture`]
+- Timesheets durable domain state changes persist only through Hexalith.EventStore. Do not introduce SQL, Redis, Dapr state-store authority, local JSON, broker-backed CRUD, or direct projection mutation for AI metrics. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- Public command/query contracts hide EventStore envelope mechanics, aggregate internals, projection rebuild mechanics, tenant/user/correlation authority, JWT claims, roles, tokens, and raw infrastructure types. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API--Communication-Patterns`]
+- Events are additive and immutable. Prefer optional fields or new additive value objects over renaming/removing previously emitted event fields. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Communication-Patterns`]
+- AI effort metrics must carry explicit units and source metadata; unavailable metrics are null/absent, never `0`. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Format-Patterns`]
+- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. AI-agent capture uses the same gates as other contributors. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- Projection handlers must tolerate at-least-once delivery, duplicate messages, replay, and rebuild. Projection reads expose freshness/degradation and remain non-authoritative for writes. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Communication-Patterns`]
+- Internal UI uses FrontComposer first and Blazor Fluent UI V5 only where generated surfaces need explicit composition. V4 components are not allowed; V4 icons are an icons-only fallback. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Frontend-Architecture`]
 
 ### AI Metric Semantics
 
@@ -182,17 +187,17 @@ so that automation effort is visible without converting tokens or runtime into h
 
 ## References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-1-9-Project-AI-Assisted-Time-Capture-Metrics`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#UX-Design-Requirements`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#5-4-Actor-Neutral-Contributors-External-Parties-And-AI-Agents`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#10-Cross-Cutting-NFRs`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Format-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Frontend-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#UJ-4-Ada-The-AI-Agent-Records-Execution-Evidence`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Components`]
-- [Source: `_bmad-output/implementation-artifacts/1-8-display-time-entry-evidence-from-read-models.md#Previous-Story-Intelligence`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-1-9-Project-AI-Assisted-Time-Capture-Metrics`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#UX-Design-Requirements`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#5-4-Actor-Neutral-Contributors-External-Parties-And-AI-Agents`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#10-Cross-Cutting-NFRs`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Format-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Frontend-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#UJ-4-Ada-The-AI-Agent-Records-Execution-Evidence`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Components`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-display-time-entry-evidence-from-read-models-plan.md#Previous-Story-Intelligence`]
 - [Source: `Directory.Packages.props`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Models/AiEffortMetrics.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/ValueObjects/TimesheetsEnums.cs`]
@@ -243,8 +248,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/1-9-project-ai-assisted-time-capture-metrics.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-project-ai-assisted-time-capture-metrics-plan.md`
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 - `src/Hexalith.Timesheets.Contracts/Models/AiEffortMetricSourceMetadata.cs`
 - `src/Hexalith.Timesheets.Contracts/Models/AiEffortMetrics.cs`
 - `src/Hexalith.Timesheets.Contracts/TimesheetsMetadataCatalog.cs`
@@ -286,3 +291,54 @@ GPT-5 Codex
 - **[LOW][Accepted as-is] `AiEffortMetricSourceMetadata` factory asymmetry** — only `Provider(...)` and `Unavailable` helpers exist while validation/OpenAPI also support `Tool`/`WorkExecution` categories. Callers can use the primary constructor; no defect.
 
 No CRITICAL findings: no task marked `[x]` was unimplemented, no AC was missing, and no File List entry claimed a change without a matching git diff.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Record AI effort and check that units remain distinct and missing provider metrics are unavailable, never zero.
+- Epic requirements — R6, R7
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR12, FR15
+
+As an AI agent operator,
+I want AI-agent Time Entries to capture wall-clock, runtime, billable effort, and token metrics separately,
+So that automation effort is visible without converting tokens or runtime into human hours.
+
+**Acceptance Criteria:**
+
+**Given** an AI-agent contributor is represented by a valid Party ID
+**When** an AI Time Entry is recorded
+**Then** the entry can include wall-clock execution time, model/tool runtime, billable effort, and provider-reported input/output/total token counts
+**And** each metric carries explicit units and source metadata.
+
+**Given** provider token metrics are unavailable
+**When** the AI Time Entry is recorded or displayed
+**Then** token fields are represented as unavailable or not reported
+**And** the system never stores or displays missing provider metrics as zero.
+
+**Given** AI effort metrics are included on a Time Entry
+**When** the domain event is persisted
+**Then** the event remains additive and serialization-tolerant
+**And** AI metrics do not change the authoritative human/external duration semantics.
+
+**Given** an AI-agent command attempts to bypass tenant, Party, Project, Work, Activity Type, approval, or audit rules
+**When** the command is handled
+**Then** the command fails closed
+**And** AI-agent capture follows the same reference-validation and tenant-isolation rules as human/external capture.
+
+**Given** AI metrics are shown in Time Entry Detail or AI effort surfaces
+**When** users inspect the entry
+**Then** AI wall-clock, model/tool runtime, billable effort, and token metrics are visually separated from human/external duration
+**And** unavailable metrics are shown with explicit text, not silence or color-only signals.
+
+**Given** telemetry is emitted for AI capture
+**When** metrics are accepted or rejected
+**Then** logs do not include token values, prompts, responses, command bodies, comments, secrets, or personal data
+**And** only correlation-safe operational metadata is recorded.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: 7f8d474
+~~~

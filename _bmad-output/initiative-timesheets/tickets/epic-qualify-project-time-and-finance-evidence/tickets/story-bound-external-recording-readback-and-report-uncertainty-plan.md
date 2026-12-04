@@ -1,14 +1,13 @@
 ---
-title: 'Bound external recording readback and report uncertainty'
-type: 'feature'
-created: '2026-11-28'
-status: 'done'
-baseline_commit: '973653e61c7394f200e6890a556f6170cc884ed0'
-route: 'dispatch'
-review_loop_iteration: 0
-context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-6-context.md'
+ticket: 5
+status: "done"
+type: "feature"
+title: "Bound external recording readback and report uncertainty"
+v6_key: "6-5-bound-external-recording-readback-and-report-uncertainty"
+baseline_revision: "973653e61c7394f200e6890a556f6170cc884ed0"
 ---
+
+# Story 6.5 — Bound external recording readback and report uncertainty
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
 
@@ -75,21 +74,21 @@ context:
 
 Independent review of `973653e..a63200d` on 2026-11-28.
 
-- [x] [Review][Decision] **High** Missing-status recovery could report `committed` after publication failed. The approved fix requires `Completed` before verifying the owner batch and refuses an explicit `PublishFailed` acknowledgement. EventStore restores missing status from the retained successful terminal result on exact replay. [Recording status gate](../../src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryRecordSubmissionService.cs#L124) · [EventStore status repair](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Server/Actors/AggregateActor.CommandRecovery.cs#L143)
-- [x] [Review][Decision] **Medium** Changing the v1 keyed fingerprint can make a pre-upgrade replay conflict. The recorded pre-launch decision below retains `intent-v1` because there are no callers supplying an explicit key for this command. The declaration keeps `intent-v1` but omits `SubmittedAtUtc` from the canonical payload. EventStore compares the new digest with the persisted digest and can reject even an identical replay using a live pre-upgrade key. Decide how to preserve existing admissions while giving new ones a timestamp-independent fingerprint. [Intent adapter](../../src/Hexalith.Timesheets.Server/Runtime/TimesheetsRouteCatalogDeclarations.cs#L45) · [Admission digest comparison](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Server/Actors/IdempotencyAdmissionActor.cs#L284)
+- [x] [Review][Decision] **High** Missing-status recovery could report `committed` after publication failed. The approved fix requires `Completed` before verifying the owner batch and refuses an explicit `PublishFailed` acknowledgement. EventStore restores missing status from the retained successful terminal result on exact replay. [Recording status gate](../../../../../src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryRecordSubmissionService.cs#L124) · [EventStore status repair](../../../../../references/Hexalith.EventStore/src/Hexalith.EventStore.Server/Actors/AggregateActor.CommandRecovery.cs#L143)
+- [x] [Review][Decision] **Medium** Changing the v1 keyed fingerprint can make a pre-upgrade replay conflict. The recorded pre-launch decision below retains `intent-v1` because there are no callers supplying an explicit key for this command. The declaration keeps `intent-v1` but omits `SubmittedAtUtc` from the canonical payload. EventStore compares the new digest with the persisted digest and can reject even an identical replay using a live pre-upgrade key. Decide how to preserve existing admissions while giving new ones a timestamp-independent fingerprint. [Intent adapter](../../../../../src/Hexalith.Timesheets.Server/Runtime/TimesheetsRouteCatalogDeclarations.cs#L45) · [Admission digest comparison](../../../../../references/Hexalith.EventStore/src/Hexalith.EventStore.Server/Actors/IdempotencyAdmissionActor.cs#L284)
 
-- [x] [Review][Patch] **High** Refuse a recording with a missing service date before gateway work. A composed HTTP probe returned `202` and persisted `0001-01-01` when the date was omitted. The evidence projection rejects the recorded event. Explicit JSON `null` returns an unlogged `400` and misses the required-field refusal path. [HTTP binding](../../src/Hexalith.Timesheets/Endpoints/ExternalContributionEndpoints.cs#L37) · [Recording gate](../../src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryRecordSubmissionService.cs#L74) · [Projection validation](../../src/Hexalith.Timesheets.Projections/TimeEntries/TimeEntryEvidenceProjectionHandler.cs#L777)
-- [x] [Review][Patch] **Medium** A transient `Processing` observation previously disabled the owner-readback fallback. Under the approved publication rule, polling can still accept a later restored `Completed` status and verify the batch. Status that stays absent leaves the outcome indeterminate. [Status polling](../../src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkDurableSubmissionService.cs#L714) · [Recovery cases](../../tests/Hexalith.Timesheets.Server.Tests/TimeEntryRecordSubmissionServiceTests.cs#L776)
-- [x] [Review][Patch] **Medium** Refuse a full readback page that reports completion before the stream head. The validator permits `IsTruncated = false` when the page ends below `LatestSequence`. A focused probe confirmed that the Completed path accepts that contradictory page. [Page validation](../../src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryRecordSubmissionService.cs#L250)
-- [x] [Review][Patch] **Medium** Cover a stalled first owner-stream read during missing-status recovery. Existing deadline tests use a Completed receipt. An alternate read that used the entire operation deadline would pass those tests and prevent a second attempt. [Recovery read](../../src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryRecordSubmissionService.cs#L169) · [Existing transient read tests](../../tests/Hexalith.Timesheets.Server.Tests/TimeEntryRecordSubmissionServiceTests.cs#L493)
-- [x] [Review][Patch] **Low** Check malformed page metadata on the missing-status path. The Completed-path corruption tests would pass if the alternate path skipped its independent page validation. [Recovery validation](../../src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryRecordSubmissionService.cs#L171) · [Existing recovery fixture](../../tests/Hexalith.Timesheets.Server.Tests/TimeEntryRecordSubmissionServiceTests.cs#L850)
-- [x] [Review][Patch] **Low** Assert cancellation propagation on the server in the composed HTTP test. The client task and the completion filter can both signal after caller abort even if the endpoint swallows the cancellation exception. [Composed cancellation test](../../tests/Hexalith.Timesheets.IntegrationTests/ExternalContributionRecordingPersistenceTests.cs#L153) · [Completion filter](../../tests/Hexalith.Timesheets.IntegrationTests/RecordingRequestCompletionFilter.cs#L11)
-- [x] [Review][Patch] **Low** Cover the recording route's authenticated malformed-body `400`. The null and blank source tests exercise policy refusal. An authenticated request with an incompatible JSON shape should exercise the explicit `JsonException` branch and leave gateway and actor state untouched. [HTTP binding](../../src/Hexalith.Timesheets/Endpoints/ExternalContributionEndpoints.cs#L43) · [Existing input test](../../tests/Hexalith.Timesheets.IntegrationTests/ExternalContributionRecordingPersistenceTests.cs#L169)
+- [x] [Review][Patch] **High** Refuse a recording with a missing service date before gateway work. A composed HTTP probe returned `202` and persisted `0001-01-01` when the date was omitted. The evidence projection rejects the recorded event. Explicit JSON `null` returns an unlogged `400` and misses the required-field refusal path. [HTTP binding](../../../../../src/Hexalith.Timesheets/Endpoints/ExternalContributionEndpoints.cs#L37) · [Recording gate](../../../../../src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryRecordSubmissionService.cs#L74) · [Projection validation](../../../../../src/Hexalith.Timesheets.Projections/TimeEntries/TimeEntryEvidenceProjectionHandler.cs#L777)
+- [x] [Review][Patch] **Medium** A transient `Processing` observation previously disabled the owner-readback fallback. Under the approved publication rule, polling can still accept a later restored `Completed` status and verify the batch. Status that stays absent leaves the outcome indeterminate. [Status polling](../../../../../src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkDurableSubmissionService.cs#L714) · [Recovery cases](../../../../../tests/Hexalith.Timesheets.Server.Tests/TimeEntryRecordSubmissionServiceTests.cs#L776)
+- [x] [Review][Patch] **Medium** Refuse a full readback page that reports completion before the stream head. The validator permits `IsTruncated = false` when the page ends below `LatestSequence`. A focused probe confirmed that the Completed path accepts that contradictory page. [Page validation](../../../../../src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryRecordSubmissionService.cs#L250)
+- [x] [Review][Patch] **Medium** Cover a stalled first owner-stream read during missing-status recovery. Existing deadline tests use a Completed receipt. An alternate read that used the entire operation deadline would pass those tests and prevent a second attempt. [Recovery read](../../../../../src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryRecordSubmissionService.cs#L169) · [Existing transient read tests](../../../../../tests/Hexalith.Timesheets.Server.Tests/TimeEntryRecordSubmissionServiceTests.cs#L493)
+- [x] [Review][Patch] **Low** Check malformed page metadata on the missing-status path. The Completed-path corruption tests would pass if the alternate path skipped its independent page validation. [Recovery validation](../../../../../src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryRecordSubmissionService.cs#L171) · [Existing recovery fixture](../../../../../tests/Hexalith.Timesheets.Server.Tests/TimeEntryRecordSubmissionServiceTests.cs#L850)
+- [x] [Review][Patch] **Low** Assert cancellation propagation on the server in the composed HTTP test. The client task and the completion filter can both signal after caller abort even if the endpoint swallows the cancellation exception. [Composed cancellation test](../../../../../tests/Hexalith.Timesheets.IntegrationTests/ExternalContributionRecordingPersistenceTests.cs#L153) · [Completion filter](../../../../../tests/Hexalith.Timesheets.IntegrationTests/RecordingRequestCompletionFilter.cs#L11)
+- [x] [Review][Patch] **Low** Cover the recording route's authenticated malformed-body `400`. The null and blank source tests exercise policy refusal. An authenticated request with an incompatible JSON shape should exercise the explicit `JsonException` branch and leave gateway and actor state untouched. [HTTP binding](../../../../../src/Hexalith.Timesheets/Endpoints/ExternalContributionEndpoints.cs#L43) · [Existing input test](../../../../../tests/Hexalith.Timesheets.IntegrationTests/ExternalContributionRecordingPersistenceTests.cs#L169)
 
-- [x] [Review][Defer] **Medium** Establish the supported restart retry window. Recovery requires a submit acknowledgement when status is missing. EventStore's existing owner idempotency expires after a configurable period of 24 hours by default. The composed test advances the request clock without qualifying actor expiry. [Owner expiry](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Server/Actors/AggregateActor.cs#L927)
-- [x] [Review][Defer] **Medium** Qualify the installed gateway and transport telemetry. The composed client synthesizes the status placeholder and filters it as absent. It captures the outcome logger, while the installed client sends the tenant and command message ID in the status URI. This extends the existing installed-transport deferral. [Composed gateway](../../tests/Hexalith.Timesheets.IntegrationTests/ExternalContributionConfirmationPersistenceTests.cs#L1181) · [SDK status request](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Client/Gateway/EventStoreGatewayClient.cs#L150)
-- [x] [Review][Defer] **Medium** Verify subject binding on historical Completed receipts. The existing receipt path checks command lineage and lacks the recovery path's stored `UserId` comparison. Add a uniform check after qualifying historical event envelope identities. [Completed receipt check](../../src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryRecordSubmissionService.cs#L307)
-- [x] [Review][Defer] **Low** Bound individual status probes within the operation budget. A stalled preflight or confirmation status lookup can consume the operation deadline even when further probes would succeed. The shared helper previously used the remaining operation budget for status reads. [Status lookup](../../src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkDurableSubmissionService.cs#L668)
+- [x] [Review][Defer] **Medium** Establish the supported restart retry window. Recovery requires a submit acknowledgement when status is missing. EventStore's existing owner idempotency expires after a configurable period of 24 hours by default. The composed test advances the request clock without qualifying actor expiry. [Owner expiry](../../../../../references/Hexalith.EventStore/src/Hexalith.EventStore.Server/Actors/AggregateActor.cs#L927)
+- [x] [Review][Defer] **Medium** Qualify the installed gateway and transport telemetry. The composed client synthesizes the status placeholder and filters it as absent. It captures the outcome logger, while the installed client sends the tenant and command message ID in the status URI. This extends the existing installed-transport deferral. [Composed gateway](../../../../../tests/Hexalith.Timesheets.IntegrationTests/ExternalContributionConfirmationPersistenceTests.cs#L1181) · [SDK status request](../../../../../references/Hexalith.EventStore/src/Hexalith.EventStore.Client/Gateway/EventStoreGatewayClient.cs#L150)
+- [x] [Review][Defer] **Medium** Verify subject binding on historical Completed receipts. The existing receipt path checks command lineage and lacks the recovery path's stored `UserId` comparison. Add a uniform check after qualifying historical event envelope identities. [Completed receipt check](../../../../../src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryRecordSubmissionService.cs#L307)
+- [x] [Review][Defer] **Low** Bound individual status probes within the operation budget. A stalled preflight or confirmation status lookup can consume the operation deadline even when further probes would succeed. The shared helper previously used the remaining operation budget for status reads. [Status lookup](../../../../../src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkDurableSubmissionService.cs#L668)
 
 The Debug/source warning-as-error build, 264 focused Server tests, and all five composed recording tests passed. A broader Integration run was canceled during `ActorGroundedSharedSourceProducerCommitsComposedCapabilityAndSelectedReadback(extraOwners: 9998)`.
 
@@ -126,7 +125,7 @@ After the publication fix, both Debug/source warning-as-error builds passed. Ver
 - **False** Preflight and readback retry loops omit elapsed-deadline guards and delay clamping (`blind-hunter`) — Refuted: `deadlineToken` is linked to `new CancellationTokenSource(_polling.Timeout, _clock)` (`TimeEntryRecordSubmissionService.cs:96-97`, `MagicLinkDurableSubmissionService.cs:640-641`), cancelling both `GetWorkloadCommandStatusAsync(...).WaitAsync(deadlineToken)` and `Task.Delay(..., _clock, deadlineToken)` at the exact deadline; `SubmitAsync` catches the timeout `OperationCanceledException` and logs `indeterminate-commit`.
 - **Low** `TryRecoverCommittedBatchAsync` definitive `false` polls until `Timeout` during missing-status recovery (`edge-case-hunter`) — Still fails closed (`403` / `indeterminate-commit`), unlikely in everyday use, and fixing adds tri-state delegate/branch complexity (also moot if Decision 1 removes `tryRecoverCommit`).
 - **Low** Missing constructor null checks on `TimeEntryRecordSubmissionService`/`MagicLinkDurableSubmissionService` and DI clock assertion on `TimeEntryRecordSubmissionService` (`blind-hunter`) — Unlikely in everyday DI usage; `SnapshotPollingOptions(null)` throwing `OptionsValidationException` is intentional and tested; fixing adds constructor guards and internal test accessors for negligible everyday benefit.
-- **Rejected (spec-edit)** Spec frontmatter `status: 'done'` and `[x]` review markers contradict `sprint-status.yaml` and open findings (`blind-hunter+acceptance-auditor`) — Triage rule rejects findings whose fix edits the spec under review (the underlying `PublishFailed` code contradiction is tracked in Decision 1 above, and Step 4 synchronizes story/sprint status on completion).
+- **Rejected (spec-edit)** Spec frontmatter `status: 'done'` and `[x]` review markers contradict `../../../archive-v6/sprint-status.yaml` and open findings (`blind-hunter+acceptance-auditor`) — Triage rule rejects findings whose fix edits the spec under review (the underlying `PublishFailed` code contradiction is tracked in Decision 1 above, and Step 4 synchronizes story/sprint status on completion).
 - **Rejected (decision)** Changing `CommitTimeEntryRecord` intent payload under unchanged `intent-v1` (`blind-hunter+edge-case-hunter+acceptance-auditor`) — Rejected by human decision: Timesheets is pre-launch and no caller sends an explicit `IdempotencyKey` for `CommitTimeEntryRecord`; keeping `intent-v1` as the initial launch schema.
 
 #### Adversarial Code Review (`973653e..2204928`, 2026-11-28)
@@ -254,3 +253,31 @@ the Debug/source warning-as-error build passed with 0 warnings and all six
 default suites passed with 3,309 passing tests, five expected Integration skips,
 and zero failures (Architecture 95, Contracts 109, Server 1,080, Works 76,
 Projections 802, Integration 1,147).
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Force delayed and post-commit responses. Verify cancellation, deadline, restart, and same-identity readback with no public disclosure.
+- Epic requirements — R10, R13
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+As an operator, I want to distinguish policy refusal from an uncertain post-commit read while callers retain a safe retry path.
+
+**Acceptance criteria**
+
+- Apply a configured readback deadline and caller cancellation to external recording. Reuse the deadline behavior already used by magic-link submissions. A delayed gateway read returns within the configured bound plus a documented test tolerance.
+- Force a post-commit timeout, restart the host, then retry the same command identity. Read back one recording effect. Distinguish refusal and indeterminate commit in low-cardinality internal outcomes. Verify the public response and telemetry disclose no token, comment, identity or payload.
+
+## Original build metadata
+
+~~~yaml
+title: 'Bound external recording readback and report uncertainty'
+type: 'feature'
+created: '2026-11-28'
+status: 'done'
+baseline_commit: '973653e61c7394f200e6890a556f6170cc884ed0'
+route: 'dispatch'
+review_loop_iteration: 0
+context:
+  - '{project-root}/_bmad-output/implementation-artifacts/epic-6-context.md'
+~~~

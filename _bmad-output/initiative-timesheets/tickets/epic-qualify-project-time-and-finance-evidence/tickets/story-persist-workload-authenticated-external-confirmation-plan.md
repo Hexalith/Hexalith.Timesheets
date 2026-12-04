@@ -1,14 +1,13 @@
 ---
-title: 'Persist workload-authenticated external confirmation'
-type: 'feature'
-created: '2026-11-27'
-status: 'done'
-route: 'dispatch'
-baseline_commit: 'cc09d6383290e0b717de0bc53cd4c19ef1360ae3'
-review_loop_iteration: 0
-context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-6-context.md'
+ticket: 4
+status: "done"
+type: "feature"
+title: "Persist workload-authenticated external confirmation"
+v6_key: "6-4-persist-workload-authenticated-external-confirmation"
+baseline_revision: "cc09d6383290e0b717de0bc53cd4c19ef1360ae3"
 ---
+
+# Story 6.4 — Persist workload-authenticated external confirmation
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
 
@@ -98,7 +97,7 @@ context:
 - [x] [Review][Defer] [HIGH] Deterministic `CreateMessageId` permanently blocks retries after transient `NoOp`, `TimedOut`, or `PublishFailed` (`blind-hunter+edge-case-hunter`) [`src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryConfirmationSubmissionService.cs:115,164-214`] — deferred: keep Story 6.4 aligned with frozen Spec 6.4 Design Notes and resolve attempt-scoped retry recovery uniformly across both external recording and confirmation endpoints in Story 6.5.
 - [x] [Review][Defer] [MEDIUM] Owner-stream replay pipeline (~230 lines) duplicated from `EventStoreMagicLinkConfirmationCapabilityStateLoader` (`blind-hunter`) [`src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryConfirmationSubmissionService.cs:36-39,323-580`] — deferred: keep magic-link state loader untouched in Story 6.4 (Spec Never #1) and consolidate shared owner-stream replay in Story 6.5.
 - [x] [Review][Defer] [LOW] `ProcessConfirmationAsync` omits `envelope.MessageId`, `CorrelationId`, and `CausationId` validation (`blind-hunter`) [`src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkEventStoreDomainProcessor.cs:383-427`] — deferred: align processor envelope identity checks with the attempt-scoped `messageId` model settled in Story 6.5 instead of tightening a formula slated to change next story.
-- [x] [Review][Defer] [MEDIUM] Adopt `HttpContextTimesheetsTrustedContextAccessor.ResolveActorId(user)` and injected `TimeProvider` on sibling recording endpoint `POST /api/timesheets/external-contributions/` (`blind-hunter+verification-gap`) [`src/Hexalith.Timesheets/Endpoints/ExternalContributionEndpoints.cs:30,35`] — deferred: pre-existing on the untouched sibling recording route (Story 6.5 scope; already tracked in `deferred-work.md`).
+- [x] [Review][Defer] [MEDIUM] Adopt `HttpContextTimesheetsTrustedContextAccessor.ResolveActorId(user)` and injected `TimeProvider` on sibling recording endpoint `POST /api/timesheets/external-contributions/` (`blind-hunter+verification-gap`) [`src/Hexalith.Timesheets/Endpoints/ExternalContributionEndpoints.cs:30,35`] — deferred: pre-existing on the untouched sibling recording route (Story 6.5 scope; already tracked in `../../../deferred-work.md`).
 
 #### Rejected
 - `blind-hunter` (`low`): Mismatched `TimeProvider` between `TimeEntryConfirmationSubmissionService` and `MagicLinkDurableSubmissionService` and missing `deadline.Cancel()` in `finally` — both use `TimeProvider.System` in production, tests already have the internal 4-arg `TimeProvider` constructor on `MagicLinkDurableSubmissionService`, and `ConfirmAsync` awaits all I/O with no unawaited task requiring `deadline.Cancel()`; altering `MagicLinkDurableSubmissionService`'s public constructor adds public API surface for negligible benefit.
@@ -137,7 +136,7 @@ context:
 ## Implementation Notes
 
 - Confirmation requires valid UTC evidence at admission, replay, and readback. Command identity binds the actor, tenant, and confirmation payload. The server timestamp is stored as audit evidence and can differ across identical submissions.
-- Owner replay and exact readback validate metadata version 1 and payload version 1 (including the implicit version). The review proposed requiring absent protection metadata. EventStore's stream controller emits canonical unprotected metadata for current and legacy events, so the service accepts those two shapes and absent metadata. The composed fixture now returns the same metadata as the controller. [Pinned stream controller](../../references/Hexalith.EventStore/src/Hexalith.EventStore/Controllers/StreamsController.cs)
+- Owner replay and exact readback validate metadata version 1 and payload version 1 (including the implicit version). The review proposed requiring absent protection metadata. EventStore's stream controller emits canonical unprotected metadata for current and legacy events, so the service accepts those two shapes and absent metadata. The composed fixture now returns the same metadata as the controller. [Pinned stream controller](../../../../../references/Hexalith.EventStore/src/Hexalith.EventStore/Controllers/StreamsController.cs)
 - The submitted-to-approved HTTP fixture persists the approval with the EventStore actor. It records and confirms the entry through the composed HTTP routes. The local catalog observer and isolated package consumer now require the enrolled confirmation route.
 - Both external contribution routes normalize complete Timesheets bindings from the authenticated SDK workload principal. The route rejects incomplete or conflicting evidence before dispatch, and the gateway assertion binds the same Party. The composed fixture exercises signed incoming and outgoing bindings. The recording route now shares actor resolution. Its clock and attempt-scoped retry work remain in Story 6.5.
 - Confirmation waits for authorization within the same deadline as persistence and readback. The workload decision rejects inconsistent scoped replay and incomplete prior confirmation evidence. A separately authorized magic-link capability retains its existing confirmation behavior. Existing SDK snapshots supply the scope properties present in their JSON. Historical fields overwritten before a snapshot remain available to the host's full owner-stream read.
@@ -165,7 +164,7 @@ context:
 | 14 | blind-hunter | `src/Hexalith.Timesheets.Server/TimeEntries/TimeEntry.cs:1031-1045`; `src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryState.cs:201-213` | medium | patch | Verified: `ValidateExternalConfirmation` omits `state.ConfirmedContributor is not null && state.ConfirmedContributor != command.Contributor`, allowing a post-correction contributor change to hit same-source `NoOp`; `TimeEntryState.Apply` is pre-existing untouched code. |
 | 15 | blind-hunter | `src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryConfirmationSubmissionService.cs:36-39,302-559` | low | reject | Verified stream folding duplicates `EventStoreMagicLinkConfirmationCapabilityStateLoader` with hardcoded limits; spec explicitly bounds confirmation by `MagicLinkSubmissionPollingOptions` and extracting a shared loader touches magic-link infrastructure beyond a direct correction. |
 | 16 | blind-hunter | `src/Hexalith.Timesheets/Endpoints/ExternalContributionEndpoints.cs:45,51` | medium | patch | Verified: `ConfirmExternalTimeEntry command` is non-nullable, so Minimal API parameter binding rejects a JSON `null` body with default 400 before the opaque `command?.TimeEntryId is null` guard executes (tenant claim extraction matches `HttpContextTimesheetsTrustedContextAccessor`; sibling `/` endpoint is deferred in #1). |
-| 17 | blind-hunter | `tests/` | medium | patch | Verified: missing DI resolution/lifetime/null-options tests in `RuntimeRegistrationTests`, plus `Work` target, throwing logger, and gaps overlapping #2-#5. |
+| 17 | blind-hunter | `_bmad-output/implementation-artifacts/tests/` | medium | patch | Verified: missing DI resolution/lifetime/null-options tests in `RuntimeRegistrationTests`, plus `Work` target, throwing logger, and gaps overlapping #2-#5. |
 | 18 | edge-case-hunter | `src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkEventStoreDomainProcessor.cs:370-379` | high | patch | Verified: `EventPayloadEvolutionException` inherits from `Exception` (not `InvalidOperationException`), and `TimeEntryState.Apply` can throw `ArgumentNullException` wrapped in `TargetInvocationException`; both escape `ProcessConfirmationAsync` instead of returning `DomainResult.NoOp()`. |
 | 19 | edge-case-hunter | `src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryConfirmationSubmissionService.cs:114-123` | high | patch | Verified (shared root cause with #6): coarse `_accessGuard.AuthorizeAsync` is outside `try`/`catch` and `deadline`. |
 | 20 | edge-case-hunter | `src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryConfirmationSubmissionService.cs:146-151` | medium | patch | Verified (shared root cause with #6): `_externalContributionService.ConfirmAsync` passes `cancellationToken` instead of `deadline.Token`. |
@@ -227,3 +226,34 @@ All six suites passed with 3,142 passing cases, five expected Integration skips 
 The AppHost configuration and endpoint model checks passed. The isolated Release/package restore, packaging, manifest validation, and all six package consumers passed. The isolated runner tooling and package tooling passed 273 and 30 Python tests respectively.
 
 The live baseline command `run-with-temp python3 scripts/run_isolated_magic_link_dapr.py --public-port 18080 --log-directory <local-receipts>` exited 1 before creating resources. The runner reported `Shared-service observation failed during redis_database; preservation is unproved` for Redis database 0. Installed gateway and deployed persistence qualification remain open.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Record and confirm through workload-authenticated HTTP with verified Party and target context. Reject missing or forged identities without sharing protected state.
+- Epic requirements — R9, R10, R13
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+As an external contributor integration, I want confirmation to apply once to the entry I recorded through the API.
+
+**Acceptance criteria**
+
+- Exercise the actual record route followed by `POST /api/timesheets/external-contributions/{timeEntryId}/confirm`. Load the tenant-scoped owner through EventStore, verify the recorded contributor and target, then acknowledge only a matching committed effect.
+- Send the same confirmation twice and read the stream after restart. Exactly one contributor confirmation exists and approval state is preserved. A different tenant or contributor receives an opaque refusal with no effect on the stream.
+- Use composed HTTP authentication, the enrolled command receiver and EventStore readback. The success case creates its entry through the API without inserting aggregate state into the test.
+
+<a id="story-65-bound-external-recording-readback-and-expose-uncertain-outcomes"></a>
+
+## Original build metadata
+
+~~~yaml
+title: 'Persist workload-authenticated external confirmation'
+type: 'feature'
+created: '2026-11-27'
+status: 'done'
+route: 'dispatch'
+baseline_commit: 'cc09d6383290e0b717de0bc53cd4c19ef1360ae3'
+review_loop_iteration: 0
+context:
+  - '{project-root}/_bmad-output/implementation-artifacts/epic-6-context.md'
+~~~

@@ -1,10 +1,15 @@
 ---
-baseline_commit: 13b4435
+ticket: 5
+status: "done"
+type: "feature"
+title: "Generate Finance Export from Approved Ledger"
+v6_key: "4-5-generate-finance-export-from-approved-ledger"
+baseline_revision: "13b4435ca62ae5ee52592b018faed4596294b43b"
 ---
 
 # Story 4.5: Generate Finance Export from Approved Ledger
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -71,20 +76,20 @@ so that downstream billing workflows receive trustworthy evidence without Timesh
 
 - Loaded `.agents/skills/bmad-create-story/SKILL.md`, `discover-inputs.md`, `template.md`, and `checklist.md` completely.
 - Loaded `Hexalith.AI.Tools/hexalith-llm-instructions.md`.
-- Loaded `_bmad-output/implementation-artifacts/sprint-status.yaml` completely. Story key `4-5-generate-finance-export-from-approved-ledger` was backlog under Epic 4.
-- Loaded `_bmad-output/planning-artifacts/epics.md`, especially Epic 4 and Story 4.5 plus FR18, FR19, NFR5, UX-DR29, and UX-DR30 traceability.
-- Loaded `_bmad-output/planning-artifacts/architecture.md` sections covering query APIs, exports, FrontComposer surfaces, project structure, data exchange formats, validation, and test organization.
-- Loaded PRD context from `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md` and `addendum.md`, especially FR18, FR19, SM-5, export accountability, non-goals, candidate `ApprovedTimeExported`, and export-format open question.
-- Loaded UX context from `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md`, `DESIGN.md`, and `.decision-log.md`, especially Approved-Time Ledger, Export Review Dialog, CSV v1 assumption, no-results behavior, and anti-invoice/payroll/rate/tax/revenue copy rules.
+- Loaded `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml` completely. Story key `4-5-generate-finance-export-from-approved-ledger` was backlog under Epic 4.
+- Loaded `_bmad-output/initiative-timesheets/archive-v6/epics.md`, especially Epic 4 and Story 4.5 plus FR18, FR19, NFR5, UX-DR29, and UX-DR30 traceability.
+- Loaded `_bmad-output/initiative-timesheets/architecture/architecture.md` sections covering query APIs, exports, FrontComposer surfaces, project structure, data exchange formats, validation, and test organization.
+- Loaded PRD context from `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md` and `addendum.md`, especially FR18, FR19, SM-5, export accountability, non-goals, candidate `ApprovedTimeExported`, and export-format open question.
+- Loaded UX context from `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md`, `DESIGN.md`, and `.decision-log.md`, especially Approved-Time Ledger, Export Review Dialog, CSV v1 assumption, no-results behavior, and anti-invoice/payroll/rate/tax/revenue copy rules.
 - Loaded persistent facts from `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Conversations`, `Hexalith.Projects`, and `Hexalith.FrontComposer` project-context files.
-- Loaded previous completed story intelligence from `_bmad-output/implementation-artifacts/4-4-surface-ai-effort-reporting.md`.
+- Loaded previous completed story intelligence from `_bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tickets/story-surface-ai-effort-reporting-plan.md`.
 
 ### Discovery Results
 
-- `{epics_content}` loaded from 1 file: `_bmad-output/planning-artifacts/epics.md`.
-- `{architecture_content}` loaded from 1 file: `_bmad-output/planning-artifacts/architecture.md`.
-- `{prd_content}` loaded from 2 sharded files: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md`, `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/addendum.md`.
-- `{ux_content}` loaded from 3 files: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md`, `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md`, `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/.decision-log.md`.
+- `{epics_content}` loaded from 1 file: `_bmad-output/initiative-timesheets/archive-v6/epics.md`.
+- `{architecture_content}` loaded from 1 file: `_bmad-output/initiative-timesheets/architecture/architecture.md`.
+- `{prd_content}` loaded from 2 sharded files: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md`, `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/addendum.md`.
+- `{ux_content}` loaded from 3 files: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md`, `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md`, `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/.decision-log.md`.
 - Persistent facts loaded from 6 sibling `project-context.md` files.
 
 ### Epic And Story Context
@@ -224,25 +229,25 @@ so that downstream billing workflows receive trustworthy evidence without Timesh
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-4-5-Generate-Finance-Export-from-Approved-Ledger`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#FR18`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#FR19`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#NFR5`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#UX-DR29`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#UX-DR30`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-18-Maintain-the-Approved-Time-Ledger`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-19-Export-approved-billable-evidence`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#Data-Governance-and-Audit-Requirements`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#Success-Metrics`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/addendum.md#Candidate-Event-Catalog-for-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Query-API-model`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Frontend-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Exchange-Formats`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#UJ-5-Marc-exports-approved-billable-evidence`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Component-Usage`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/.decision-log.md#2026-06-18`]
-- [Source: `_bmad-output/implementation-artifacts/4-4-surface-ai-effort-reporting.md#Previous-Story-Intelligence`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-4-5-Generate-Finance-Export-from-Approved-Ledger`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#FR18`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#FR19`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#NFR5`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#UX-DR29`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#UX-DR30`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-18-Maintain-the-Approved-Time-Ledger`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-19-Export-approved-billable-evidence`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#Data-Governance-and-Audit-Requirements`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#Success-Metrics`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/addendum.md#Candidate-Event-Catalog-for-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Query-API-model`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Frontend-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Exchange-Formats`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#UJ-5-Marc-exports-approved-billable-evidence`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Component-Usage`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/.decision-log.md#2026-06-18`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tickets/story-surface-ai-effort-reporting-plan.md#Previous-Story-Intelligence`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Models/ApprovedTimeLedgerReadModel.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Models/ApprovedTimeLedgerRowReadModel.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Queries/Reporting/QueryApprovedTimeLedger.cs`]
@@ -286,8 +291,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/4-5-generate-finance-export-from-approved-ledger.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tickets/story-generate-finance-export-from-approved-ledger-plan.md`
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 - `src/Hexalith.Timesheets.Contracts/Commands/Exports/GenerateApprovedTimeExport.cs`
 - `src/Hexalith.Timesheets.Contracts/Models/ApprovedTimeExportAuditMetadata.cs`
 - `src/Hexalith.Timesheets.Contracts/Models/ApprovedTimeExportReadModel.cs`
@@ -356,3 +361,56 @@ GPT-5 Codex
 - `dotnet build Hexalith.Timesheets.slnx --no-restore -warnaserror -m:1 /nr:false` — 0 warnings, 0 errors.
 - Direct xUnit v3 executables (VSTest socket blocked, per README fallback): Contracts 82/0, Server 370/0,
   Projections 77/0, Integration 50/0 (2 pre-existing skips), Architecture 20/0.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Reconcile authorized approved billable export rows and lineage across filters and verify refused or redacted data remains private.
+- Epic requirements — R4, R5
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR18, FR19
+
+> **Launch-readiness dependency (approved 2026-06-20):** export preview semantics are owned by Story 4.9. Before Story 4.9 is complete, export generation may be story-complete, but public contracts, metadata, and UI copy must not imply a dedicated preview endpoint unless that endpoint is implemented.
+
+As a finance or accounting consumer,
+I want to export approved billable time with stable IDs and correction lineage,
+So that downstream billing workflows receive trustworthy evidence without Timesheets becoming an invoicing system.
+
+**Acceptance Criteria:**
+
+**Given** a finance consumer has export authority in a tenant
+**When** they filter the Approved-Time Ledger by tenant, Project Reference, Work Reference, Contributor, Activity Type, period, and Billable Flag
+**Then** the export scope is previewed from approved ledger data
+**And** projection freshness and export readiness are visible before export.
+
+**Given** approved billable ledger rows match the requested filters
+**When** the user confirms export
+**Then** the export output includes stable IDs, Contributor Party ID, Target Reference, date, duration, Activity Type, Billable Flag, approval metadata, correction lineage, and comments where policy allows
+**And** requester, filters, timestamp, correlation ID, and output scope are auditable.
+
+**Given** corrected or superseded approved entries exist
+**When** export output is generated
+**Then** lineage is sufficient for downstream reconciliation
+**And** included/excluded superseded values follow the selected query options.
+
+**Given** no approved entries match the filters or projection freshness is not acceptable for export
+**When** the user opens the export action
+**Then** export is disabled or blocked with persistent explanation
+**And** no empty or misleading finance evidence file is produced.
+
+**Given** export output is generated
+**When** rows are written
+**Then** ordering is deterministic across repeated exports with the same filters and source events
+**And** no raw EventStore envelopes, copied sibling-owned state, rates, invoice totals, taxes, payroll values, or revenue-recognition data are included.
+
+**Given** export UI is displayed
+**When** users review scope and confirm
+**Then** a FluentDialog summarizes filters, output scope, included evidence fields, freshness state, and what Timesheets will not calculate
+**And** copy avoids invoice, payroll, rate, tax, and revenue-recognition ownership language.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: 13b4435
+~~~

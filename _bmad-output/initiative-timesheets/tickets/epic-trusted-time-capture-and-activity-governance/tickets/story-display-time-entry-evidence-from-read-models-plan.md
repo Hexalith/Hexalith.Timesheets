@@ -1,10 +1,15 @@
 ---
-baseline_commit: a4aa9fc
+ticket: 8
+status: "done"
+type: "feature"
+title: "Display Time Entry Evidence from Read Models"
+v6_key: "1-8-display-time-entry-evidence-from-read-models"
+baseline_revision: "a4aa9fc76618006d500983d0ba8e2cb38c12a8ef"
 ---
 
 # Story 1.8: Display Time Entry Evidence from Read Models
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -70,12 +75,12 @@ so that I can trust the entry without assuming Timesheets owns sibling module da
 
 ### Source Documents Loaded
 
-- Loaded `{epics_content}` from `_bmad-output/planning-artifacts/epics.md`, especially Epic 1 and Story 1.8.
-- Loaded `{architecture_content}` from `_bmad-output/planning-artifacts/architecture.md`, especially data architecture, API/communication patterns, UI architecture, project structure, validation, loading state, and enforcement guidance.
-- Loaded PRD context from `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md`, especially FR16, FR21, FR22, FR23, projection resilience, and sibling-boundary requirements.
-- Loaded UX context from `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially Time Entry Detail, projection freshness, accordions, status badges, and evidence/audit semantics.
+- Loaded `{epics_content}` from `_bmad-output/initiative-timesheets/archive-v6/epics.md`, especially Epic 1 and Story 1.8.
+- Loaded `{architecture_content}` from `_bmad-output/initiative-timesheets/architecture/architecture.md`, especially data architecture, API/communication patterns, UI architecture, project structure, validation, loading state, and enforcement guidance.
+- Loaded PRD context from `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md`, especially FR16, FR21, FR22, FR23, projection resilience, and sibling-boundary requirements.
+- Loaded UX context from `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially Time Entry Detail, projection freshness, accordions, status badges, and evidence/audit semantics.
 - Loaded persistent project facts from `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Projects`, and `Hexalith.FrontComposer` project-context files. No `Hexalith.Works` project-context file was present.
-- Loaded previous story intelligence from `_bmad-output/implementation-artifacts/1-7-record-draft-time-entry-against-project-or-work.md`.
+- Loaded previous story intelligence from `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-record-draft-time-entry-against-project-or-work-plan.md`.
 - Read current Timesheets contracts, projection, metadata, authorization, client, and test files listed in References.
 - Reviewed recent git history through commit `a4aa9fc feat(story-1.7): Record Draft Time Entry Against Project or Work`.
 
@@ -103,13 +108,13 @@ so that I can trust the entry without assuming Timesheets owns sibling module da
 
 ### Architecture Constraints
 
-- Timesheets durable domain state changes persist only through Hexalith.EventStore. Do not introduce SQL, Redis, Dapr state-store, local JSON, broker-backed CRUD, or projection mutation as authoritative storage. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- Query APIs return typed DTOs/read models, not raw EventStore envelopes. Query results that depend on projections include freshness or trust metadata. [Source: `_bmad-output/planning-artifacts/architecture.md#Format-Patterns`]
-- Event payloads store sibling references, not copied Project, Work, Party, or Tenant state. Public contracts evolve additively. [Source: `_bmad-output/planning-artifacts/architecture.md#Communication-Patterns`]
-- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- Draft display may tolerate stale hydration, but stale data cannot become write authority for approval, export, confirmation, submission, or correction. [Source: `_bmad-output/planning-artifacts/architecture.md#Loading-State-Patterns`]
-- Internal Timesheets surfaces use FrontComposer first and Fluent UI V5 where generated surfaces need explicit composition. [Source: `_bmad-output/planning-artifacts/architecture.md#UI-Architecture`]
-- UI state must distinguish stale reference, missing reference, unauthorized reference, projection freshness, approval state, correction state, and AI metrics unavailable. [Source: `_bmad-output/planning-artifacts/architecture.md#UI-Architecture`]
+- Timesheets durable domain state changes persist only through Hexalith.EventStore. Do not introduce SQL, Redis, Dapr state-store, local JSON, broker-backed CRUD, or projection mutation as authoritative storage. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- Query APIs return typed DTOs/read models, not raw EventStore envelopes. Query results that depend on projections include freshness or trust metadata. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Format-Patterns`]
+- Event payloads store sibling references, not copied Project, Work, Party, or Tenant state. Public contracts evolve additively. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Communication-Patterns`]
+- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- Draft display may tolerate stale hydration, but stale data cannot become write authority for approval, export, confirmation, submission, or correction. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Loading-State-Patterns`]
+- Internal Timesheets surfaces use FrontComposer first and Fluent UI V5 where generated surfaces need explicit composition. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#UI-Architecture`]
+- UI state must distinguish stale reference, missing reference, unauthorized reference, projection freshness, approval state, correction state, and AI metrics unavailable. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#UI-Architecture`]
 
 ### Time Entry Detail Requirements
 
@@ -204,21 +209,21 @@ so that I can trust the entry without assuming Timesheets owns sibling module da
 
 ## References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-1-8-Display-Time-Entry-Evidence-From-Read-Models`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#Functional-Requirements`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#UX-Design-Requirements`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#API--Communication-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Communication-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Loading-State-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#UI-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#5-5-Reporting-Ledger-And-Export`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#5-6-Module-Boundary-Public-Surface-And-Platform-Shape`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#Evidence-And-Audit-Semantics`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Components`]
-- [Source: `_bmad-output/implementation-artifacts/1-7-record-draft-time-entry-against-project-or-work.md#Previous-Story-Intelligence`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-1-8-Display-Time-Entry-Evidence-From-Read-Models`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Functional-Requirements`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#UX-Design-Requirements`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API--Communication-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Communication-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Loading-State-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#UI-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#5-5-Reporting-Ledger-And-Export`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#5-6-Module-Boundary-Public-Surface-And-Platform-Shape`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#Evidence-And-Audit-Semantics`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Components`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-record-draft-time-entry-against-project-or-work-plan.md#Previous-Story-Intelligence`]
 - [Source: `Directory.Packages.props`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Models/TimeEntryEvidenceReadModel.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Models/ProjectionFreshnessMetadata.cs`]
@@ -280,8 +285,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/1-8-display-time-entry-evidence-from-read-models.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-display-time-entry-evidence-from-read-models-plan.md`
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 - `src/Hexalith.Timesheets.Contracts/Models/TimeEntryDisplayHydration.cs`
 - `src/Hexalith.Timesheets.Contracts/Models/TimeEntryEventLineageItem.cs`
 - `src/Hexalith.Timesheets.Contracts/Models/TimeEntryEvidenceReadModel.cs`
@@ -338,3 +343,53 @@ GPT-5 Codex
 - [Medium][Fixed] Subtask "Extend diagnostics/privacy tests" was checked but no `DiagnosticsPrivacyTests`/`ArchitectureTests` change existed. Added a focused fitness test (`Evidence_detail_contract_schemas_expose_no_envelope_or_identifier_fields`) asserting the new `TimeEntryEventLineageItem`, `TimeEntryHydratedDisplayLabel`, and `TimeEntryDisplayHydration` schemas are closed (`additionalProperties:false`) and expose no `messageId/sequenceNumber/stream/envelope/tenant/correlation/causation/payload/token/secret/jwt` fields.
 - [Medium][Fixed] Stale Debug Log count (Server.Tests recorded as 165) corrected to the actual 173; Architecture corrected to 17.
 - [Low][Noted] `TimeEntryEventLineageItem.Ordinal` mirrors the raw projected `SequenceNumber`, so ordinal gaps can reveal that intervening events exist in the supplied set. No protected identifiers are disclosed and the value aids audit/debug trust; behavior is intentional and covered by tests, so it is left as-is.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Replay events into the read model and verify visibility, effective state, identifiers, and freshness without exposing sibling-owned data.
+- Epic requirements — R3, R6, R8, R10
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR3, FR12, FR21, FR23
+
+As a contributor or reviewer,
+I want to view recorded Time Entry evidence and how it was produced,
+So that I can trust the entry without assuming Timesheets owns sibling module data.
+
+**Acceptance Criteria:**
+
+**Given** one or more Time Entry events exist for an entry
+**When** the Time Entry detail is queried
+**Then** the read model shows current evidence, approval state, contributor Party ID, target reference, Activity Type, billable flag, date, duration, comment where allowed, and event lineage
+**And** it identifies EventStore events as the source of authority.
+
+**Given** sibling display data is available from Parties, Projects, or Works
+**When** the Time Entry detail is rendered
+**Then** display labels may be hydrated at read time
+**And** the durable Timesheets event data remains stable references only.
+
+**Given** sibling display hydration is stale, unavailable, or unauthorized
+**When** the Time Entry detail is rendered
+**Then** the UI shows an explicit stale, unavailable, or denied state
+**And** it does not substitute copied or guessed Party, Project, or Work data.
+
+**Given** Time Entry projections receive duplicate or replayed events
+**When** projections rebuild
+**Then** the resulting read model is idempotent and equivalent to the expected event lineage
+**And** duplicate delivery does not create duplicate entry records.
+
+**Given** a user opens Time Entry Detail
+**When** evidence, approval, AI metrics, correction lineage, or audit metadata sections are present
+**Then** the surface uses FrontComposer/Fluent UI V5 components with accordions for multiple titled sections, visible status badges, projection freshness, and keyboard navigation.
+
+**Given** unauthorized or cross-tenant access is attempted
+**When** Time Entry evidence is queried
+**Then** the request fails closed with no protected identifiers or sibling-owned data disclosed
+**And** the denial is covered by adversarial tenant-isolation tests.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: a4aa9fc
+~~~

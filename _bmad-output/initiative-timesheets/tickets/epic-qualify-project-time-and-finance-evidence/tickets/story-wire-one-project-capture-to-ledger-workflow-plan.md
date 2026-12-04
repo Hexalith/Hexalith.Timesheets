@@ -1,14 +1,13 @@
 ---
-title: 'Wire one Project capture-to-ledger workflow'
-type: 'feature'
-created: '2026-11-28'
-status: 'done'
-route: 'dispatch'
-review_loop_iteration: 0
-baseline_commit: '67eca813fccf7e887db2a56079e0b77d1f09da16'
-context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-6-context.md'
+ticket: 7
+status: "done"
+type: "feature"
+title: "Wire one Project capture-to-ledger workflow"
+v6_key: "6-7-wire-one-project-capture-to-ledger-workflow"
+baseline_revision: "67eca813fccf7e887db2a56079e0b77d1f09da16"
 ---
+
+# Story 6.7 — Wire one Project capture-to-ledger workflow
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
 
@@ -54,8 +53,8 @@ context:
 - `src/Hexalith.Timesheets/{Hexalith.Timesheets.csproj,Program.cs,Runtime/,Endpoints/}` -- Add conditional Debug/Release sibling contract refs (`Projects`, `Parties`, `Tenants`), gateway validators, configured approval/policy/ledger opt-in composition, and `HumanPolicy` endpoints under `/api/timesheets/time-entries` and `/api/timesheets/approved-ledger`; keep `Program.cs` free of banned lexical terms (`TenantId`, `PartyId`, `ProjectId`, `WorkId`, `TimeEntryId`, `Token`, `Secret`).
 - `src/Hexalith.Timesheets.Server/Runtime/ServiceCollectionExtensions.cs` (`L28-154`) -- Keep fail-closed defaults intact (`FailClosedDefaultsTests.cs`).
 - `tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/DependencyDirectionTests.cs` (`L176-210`) -- Allow `Hexalith.{Projects,Parties,Tenants}.Contracts` on the non-packed HTTP host only (dual-mode condition enforced).
-- `tools/package-consumers/`, `scripts/validate-consumer-package-references.py`, `tests/`, `docs/` -- Update discovery/package-consumer assertions, add end-to-end + negative tests, and document 7-provider inventory, supported entry points, tested versions, and Story 6.8 prerequisites (`launch-readiness.md` remains `FAIL`).
-- **Keep unchanged:** `AppHost`, `ServiceDefaults`, `Contracts` infrastructure neutrality, `tools/release-packages.json`, `.github/workflows/`, `references/` gitlinks.
+- `../../../../../tools/package-consumers/`, `scripts/validate-consumer-package-references.py`, `_bmad-output/implementation-artifacts/tests/`, `docs/` -- Update discovery/package-consumer assertions, add end-to-end + negative tests, and document 7-provider inventory, supported entry points, tested versions, and Story 6.8 prerequisites (`launch-readiness.md` remains `FAIL`).
+- **Keep unchanged:** `AppHost`, `ServiceDefaults`, `Contracts` infrastructure neutrality, `../../../../../tools/release-packages.json`, `.github/workflows/`, `references/` gitlinks.
 
 ## Tasks & Acceptance
 
@@ -63,7 +62,7 @@ context:
 - [x] `src/Hexalith.Timesheets.ReadModels/` & `src/Hexalith.Timesheets.Projections/` -- Add shared ledger read-model address/epoch helpers, stored TimeEntry event wrappers, delivered `ApprovedTimeLedgerProjectionHandler`, and `TimesheetsProjectionRouteCatalogDeclarations` entry -- Backs ledger reads by delivered projections while keeping `Projections` isolated.
 - [x] `src/Hexalith.Timesheets.Server/` -- Enroll capture, submission, approval, and additive approved correction receivers in processor + `TimesheetsRouteCatalogDeclarations`, add projection-backed `IApprovedTimeLedgerProjectionReader` + `QueryApprovedTimeLedger` `IDomainQueryHandler` + command submission orchestration, keep kernel defaults fail-closed -- Delivers command receivers and ledger reader.
 - [x] `src/Hexalith.Timesheets/{Hexalith.Timesheets.csproj,Runtime/,Endpoints/}` -- Add conditional sibling Contracts refs, bind opt-in host composition (Tenant/Party/Project gateway adapters, activity catalog, approval authority, evidence policy, ledger reader), and map `HumanPolicy` endpoints under `/api/timesheets/time-entries` and `/api/timesheets/approved-ledger` -- Completes host composition without altering AppHost topology.
-- [x] `tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/DependencyDirectionTests.cs`, `tools/package-consumers/`, `scripts/validate-consumer-package-references.py`, & `tests/` -- Update host sibling-contract allowlist, discovery/consumer assertions, and add end-to-end + negative tests covering the I/O Matrix -- Verifies events, lineage, and fail-closed gates.
+- [x] `tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/DependencyDirectionTests.cs`, `../../../../../tools/package-consumers/`, `scripts/validate-consumer-package-references.py`, & `_bmad-output/implementation-artifacts/tests/` -- Update host sibling-contract allowlist, discovery/consumer assertions, and add end-to-end + negative tests covering the I/O Matrix -- Verifies events, lineage, and fail-closed gates.
 - [x] `docs/` -- Document the 7-provider inventory, supported entry points, tested dependency versions, and Story 6.8/Platform prerequisites -- Satisfies AC1/AC3 documentation.
 
 **Acceptance Criteria:**
@@ -73,7 +72,7 @@ context:
 
 ### Review Findings
 
-Code review 2026-11-29 of `67eca81..5e2cf95`. The reviewed production files are unchanged at `ea4c14a`. Several test patches below close Story 6.7 items that the Story 6.6 reviews carried into `deferred-work.md`.
+Code review 2026-11-29 of `67eca81..5e2cf95`. The reviewed production files are unchanged at `ea4c14a`. Several test patches below close Story 6.7 items that the Story 6.6 reviews carried into `../../../deferred-work.md`.
 
 - [x] [Review][Patch] Admit Project writes while the ledger is available and not degraded, even when a delivery is pending catch-up — `IsDeliveryAvailableAsync` requires `IsStale: false`, so every journaled-but-unfolded delivery in the tenant refuses writes. That includes the delivery that follows a just-committed capture. Inside the actor turn the receiver's `NoOp` is recorded as terminal, so the `Idempotency-Key` returns 404 forever. Rebuild `CatchingUp` (`IsAvailable: false`), degraded and offboarded ledgers stay refused. Add a write admitted while a delivery is pending (decision 2026-11-29; `high`, `edge-case-hunter+blind-hunter`) [src/Hexalith.Timesheets.Server/ApprovedTimeLedger/ProjectionBackedApprovedTimeLedgerReader.cs:23-43,138-139]
 - [x] [Review][Patch] Map terminal `PublishFailed` and `TimedOut` statuses to final outcomes — today both return 503 with `Retry-After`, and every same-key retry finds the same status. Treat `PublishFailed` with one stored event for the exact message, tenant and owner as committed (204), and document that the ledger needs a rebuild. Return `TimedOut` as a final "outcome unknown" status without `Retry-After`. Correct the doc's same-key recovery promise and add tests for both statuses as terminal (decision 2026-11-29; `medium`, `edge-case-hunter`) [src/Hexalith.Timesheets.Server/TimeEntries/ProjectTimeEntryWorkflowSubmission.cs:65-79; src/Hexalith.Timesheets/Endpoints/ProjectWorkflowEndpoints.cs:52-58; docs/project-capture-to-ledger.md:51-53]
@@ -135,7 +134,7 @@ Code review 2026-11-29 of `67eca81..5e2cf95`. The reviewed production files are 
 
 #### Rejected (second pass)
 
-- Rejected (fix edits the spec under review) — `spec-6-7` frontmatter `status: 'done'` (`review_loop_iteration: 0`) disagrees with `sprint-status.yaml` `review` (`acceptance-auditor`, `blind-hunter`).
+- Rejected (fix edits the spec under review) — `spec-6-7` frontmatter `status: 'done'` (`review_loop_iteration: 0`) disagrees with `../../../archive-v6/sprint-status.yaml` `review` (`acceptance-auditor`, `blind-hunter`).
 - `false` — `MagicLinkDurableSubmissionService.cs:760-764` returning promptly on retryable `Rejected`/`PublishFailed` is intentional pre-existing shared behavior so HTTP endpoints return `503 + Retry-After` rather than blocking for the polling timeout; `ProjectTimeEntryEventStoreReceiver` never emits rejection events on `PublishFailed` (`blind-hunter`).
 - `low` — `GatewayProjectWorkflowReferences.ValidateAsync` checking `operation == Command` for `TenantReader` rather than an operation allow-list; no caller in the codebase passes `Export`, `Confirmation`, `UiActionVisibility`, or `Unknown` with `IsProjectWorkflow = true`, and adding operation guards adds unreachable branch complexity (`blind-hunter`).
 - `low` — `ProjectWorkflowEvidencePolicy.EvaluateAsync` not filtering out non-workflow operations or checking `request` for null; `internal sealed` evaluator is invoked only via `TimesheetsAccessGuard` with non-null `Command` and `ProjectionRead` requests under `IsProjectWorkflow = true` (`blind-hunter`).
@@ -191,7 +190,7 @@ Code review of the 21 Story 6.7 test, doc, and package-consumer tooling files (`
 - [x] [Review][Patch] Replace regex-only AppHost split-owner catalog check with an executable preparation test — `AppHostSplitOwnerPreparationNamesComposedHostDeclarationsAndServerAdapters` only regex-matches `AppHost/Program.cs` source text, and no default or CI test executes `PrepareEventStoreDevelopmentOwnerAsync` or split-owner artifact load/validation (`medium`, `verification-gap`) [tests/Hexalith.Timesheets.IntegrationTests/MagicLinkConfirmationHttpBoundaryTests.RouteCatalog.cs:259-272]
 - [x] [Review][Patch] Add `Command` field mutations to Project command idempotency intent tests — `AssertChanged` on `CommitProjectTimeEntryRecord`/`Submit`/`Approve`/`Correct` mutates only `Actor` and `Tenant`, so dropping `payload.Command` from their intent adapters passes every test (`medium`, `verification-gap+blind-hunter`) [tests/Hexalith.Timesheets.IntegrationTests/MagicLinkConfirmationHttpBoundaryTests.Retry.cs:133-140]
 - [x] [Review][Patch] Run `RouteCatalogValidator` on `timesheets-query-approved-time-ledger` declaration and operation contract — filtering by `Kind == "command"` drops the new query route from `ValidateDeclaration` and `ValidateOperationContract` (and `Ingress`/`Eligibility` checks), and no other test invokes those validators (`medium`, `blind-hunter`) [tests/Hexalith.Timesheets.IntegrationTests/MagicLinkConfirmationHttpBoundaryTests.Retry.cs:47-69]
-- [x] [Review][Patch] Assert security-critical query route metadata on `timesheets-query-approved-time-ledger` — `CommandRouteCatalogDiscoveryTests`, `tools/package-consumers/Server.cs`, and `Composed.cs` never assert `RequiresDelegatedContext == true`, `AuthMode == "workload"`, `Operation == DomainServiceQuery`, `AliasPolicy == "exact"`, or `ExecutionMode == "domain-service"`, so setting `RequiresDelegatedContext: false` passes all tests (`medium`, `blind-hunter`) [tests/Hexalith.Timesheets.Server.Tests/CommandRouteCatalogDiscoveryTests.cs:66-70; tools/package-consumers/Server.cs:87-97; tools/package-consumers/Composed.cs:95-106]
+- [x] [Review][Patch] Assert security-critical query route metadata on `timesheets-query-approved-time-ledger` — `CommandRouteCatalogDiscoveryTests`, `../../../../../tools/package-consumers/Server.cs`, and `Composed.cs` never assert `RequiresDelegatedContext == true`, `AuthMode == "workload"`, `Operation == DomainServiceQuery`, `AliasPolicy == "exact"`, or `ExecutionMode == "domain-service"`, so setting `RequiresDelegatedContext: false` passes all tests (`medium`, `blind-hunter`) [tests/Hexalith.Timesheets.Server.Tests/CommandRouteCatalogDiscoveryTests.cs:66-70; tools/package-consumers/Server.cs:87-97; tools/package-consumers/Composed.cs:95-106]
 - [x] [Review][Patch] Expand Project workflow startup options validation test beyond missing approvers — convert `EnabledWorkflowWithoutApproversFailsStartup` into a `[Theory]` covering missing/whitespace `TenantId` and `ProjectId`, whitespace `ApproverPartyIds` elements, and invalid `AuthorityGatewayEndpoint` values (`http://`, userinfo, path, query, fragment) (`medium`, `verification-gap+blind-hunter`) [tests/Hexalith.Timesheets.IntegrationTests/ProjectWorkflowHostTests.cs:85-91]
 - [x] [Review][Patch] Cover documented human endpoint input boundaries (`Idempotency-Key`, media type, path-vs-body IDs, `query.Work`) — add tests for missing/blank/duplicate/>128-char `Idempotency-Key`, non-JSON `Content-Type`, empty/`null` JSON body, path-vs-body `TimeEntryId` mismatches (including 0 or >1 IDs on `/submit`), and non-null `query.Work` on ledger reads (`medium`, `blind-hunter`) [tests/Hexalith.Timesheets.IntegrationTests/ProjectWorkflowRequestBodyTests.cs:69-123]
 - [x] [Review][Patch] Cover remaining fail-closed sibling-authority invariants in `ProjectWorkflowHostTests` / `ProjectWorkflowSiblingTransport` — add cases for two returned tenant memberships (`Items.Count > 1`), `Paging.TotalCount > 1`, `ProjectVersion <= 0`, mismatched `ProjectId`/`PartyDetail.Id`, and HTTP `3xx` redirect refusal, plus positive `TenantOwner` and `AdmissionResponseState.Partial` cases (`medium`, `blind-hunter`) [tests/Hexalith.Timesheets.IntegrationTests/ProjectWorkflowHostTests.cs:761-800; tests/Hexalith.Timesheets.IntegrationTests/ProjectWorkflowSiblingTransport.cs:38-110]
@@ -223,11 +222,11 @@ Code review of Story 6.7 review-patch commit `dfe0b3f` (21 files, `+921 / -157`,
 - [x] [Review][Patch] Enforce symmetric sibling `<ProjectReference>` allowlist and conditional guards in `DependencyDirectionTests.SiblingModulesUseConditionalSourceAndPublishedPackageReferences` — `<PackageReference>` forbids any `Hexalith.*` package outside `Hexalith.EventStore.*`, `Hexalith.Works.Contracts`, and host-only `hostOnlyContracts`, while `<ProjectReference>` checks only `Include` values starting with `$(Hexalith` and `hostOnlyContracts`, leaving non-host sibling project references and relative `../../references/Hexalith.*` paths unchecked (`medium`, `blind-hunter`) [tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/DependencyDirectionTests.cs:213-237]
 - [x] [Review][Patch] Remove redundant `if (streams.Count == 0) { yield break; }` guard in `TimeEntryEvidenceProjection.ProjectTenantHistory` — left dead after moving `ValidateDeliveryTenants` and `ValidatePayloadTenant` above the `streams` lookup (`low`, `blind-hunter`) [src/Hexalith.Timesheets.Projections/TimeEntries/TimeEntryEvidenceProjection.cs:64-67]
 - [x] [Review][Patch] Supply a mixed valid-and-whitespace `ApproverPartyIds` list (`["approver", "   "]`) for `"approver-whitespace"` in `ProjectWorkflowHostTests.CreateHost` so regressing `ApproverPartyIds.All(...)` to `.Any(...)` fails startup validation (`low`, `blind-hunter`) [tests/Hexalith.Timesheets.IntegrationTests/ProjectWorkflowHostTests.cs:1211-1216]
-- [x] [Review][Patch] Align Story 6.7 sprint status in `docs/launch-readiness.md` with `sprint-status.yaml` (`review` rather than `in-progress`) (`low`, `acceptance-auditor+blind-hunter`) [docs/launch-readiness.md:81,164]
+- [x] [Review][Patch] Align Story 6.7 sprint status in `docs/launch-readiness.md` with `../../../archive-v6/sprint-status.yaml` (`review` rather than `in-progress`) (`low`, `acceptance-auditor+blind-hunter`) [docs/launch-readiness.md:81,164]
 
 #### Rejected (2026-12-01 patch commit)
 
-- Rejected (fix edits the spec under review) — `spec-6-7` frontmatter `status: 'done'` disagrees with `sprint-status.yaml` `review` (`acceptance-auditor`, `blind-hunter`).
+- Rejected (fix edits the spec under review) — `spec-6-7` frontmatter `status: 'done'` disagrees with `../../../archive-v6/sprint-status.yaml` `review` (`acceptance-auditor`, `blind-hunter`).
 - Rejected (fix edits the spec under review) — Sibling contract Release versions (`2.1.1 / 4.0.3 / 8.1.2`) in `docs/project-capture-to-ledger.md` diverge from frozen Option A pins (`2.0.0 / 4.0.2 / 8.1.1`) while `## Spec Change Log` remains empty (`acceptance-auditor`).
 - `low` — Missing `ActualTimeReportProjection` regression tests for the `TimeEntryEvidenceListProjection` tenant-validation fix; `ActualTimeReportProjection.EvidenceRows` forwards the full event list directly to `_evidenceListProjection.Project` without filtering, and `TimeEntryEvidenceProjectionTests` already exercises both foreign terminal-only and duplicate-envelope paths directly (`blind-hunter`).
 - `false` — Deferred iterator validation and missing argument guards on `internal TimeEntryEvidenceProjection.ProjectTenantHistory`; both sole callers (`ApprovedTimeLedgerProjection.cs:49` and `TimeEntryEvidenceListProjection.cs:35`) validate all arguments upfront and immediately enumerate via `foreach` (`blind-hunter`).
@@ -236,7 +235,7 @@ Code review of Story 6.7 review-patch commit `dfe0b3f` (21 files, `+921 / -157`,
 - `false` — Uncovered malformed/non-URI `AuthorityGatewayEndpoint` inputs (`"not-a-uri"`, `"/relative"`, `"ftp://..."`); `"endpoint-missing"` already covers `Uri.TryCreate` returning false and `"endpoint-http"` already covers `uri.Scheme != Uri.UriSchemeHttps` (`blind-hunter`).
 - `false` — Refusal tests omitting `"approver"` on human and SDK ledger queries; every refusal gate in `ProjectWorkflowLedgerReader` and `ProjectionBackedApprovedTimeLedgerReader` executes before or independently of `ApproverPartyIds.Contains`, and `ProjectWorkflowHostTests.cs:737` already tests cross-tenant SDK refusal as `"approver"` (`blind-hunter`).
 - `low` — Missing positive 128-character `Idempotency-Key` boundary and `{}` capture body tests in `ProjectWorkflowRequestBodyTests`; unlikely to regress in everyday use and adding extra request assertions adds test complexity beyond a direct correction (`blind-hunter`).
-- `low` — Positional AST parsing, omitted `ReceiverMethods`/per-route projection checks, and non-execution of `PrepareEventStoreDevelopmentOwnerAsync` in `AppHostSplitOwnerPreparationNamesComposedHostDeclarationsAndServerAdapters`; all 16 route IDs, receiver methods, and metadata are already verified by `CommandRouteCatalogDiscoveryTests`, `ProjectionRouteCatalogDiscoveryTests`, `ComposedCatalogRequiresEveryInstalledOwnerAndMatchingReceiver`, and `tools/package-consumers/Composed.cs`, and AppHost model checks cover host registration (`blind-hunter`).
+- `low` — Positional AST parsing, omitted `ReceiverMethods`/per-route projection checks, and non-execution of `PrepareEventStoreDevelopmentOwnerAsync` in `AppHostSplitOwnerPreparationNamesComposedHostDeclarationsAndServerAdapters`; all 16 route IDs, receiver methods, and metadata are already verified by `CommandRouteCatalogDiscoveryTests`, `ProjectionRouteCatalogDiscoveryTests`, `ComposedCatalogRequiresEveryInstalledOwnerAndMatchingReceiver`, and `../../../../../tools/package-consumers/Composed.cs`, and AppHost model checks cover host registration (`blind-hunter`).
 - `low` — Missing host-output containment and shared-SDK identity checks in `SplitOwnerCatalogLoadContext`; it is a 26-line internal test helper whose `RouteCatalog.cs:303-305` caller already checks exact adapter resolution via `AssemblyDependencyResolver` (`blind-hunter`).
 - `false` / `low` — `CachedReadModelStore` bypassing cache on `GetCompactedAsync` and evicting eagerly before write completion; `GetCompactedAsync` has zero callers in `SharedProjectionEpochCoordinator` or Timesheets (`false`), and making synchronous `SaveAsync`/`ExecuteAsync` pass-throughs async on a test-only `InMemoryReadModelStore` wrapper adds complexity for an unexercised failure path (`low`) (`blind-hunter`).
 - `low` — Query route metadata assertions omitting `Aliases`, `QueryMode`, and `ContractVersion` and package-consumer harnesses skipping `RouteCatalogValidator`; `RouteCatalogValidator.ValidateDeclaration`/`ValidateOperationContract` already run on all 16 routes in both `MagicLinkConfirmationHttpBoundaryTests.Retry.cs` and `RouteCatalog.cs` (`blind-hunter`).
@@ -267,7 +266,7 @@ Code review of Story 6.7 final review-patch commit `d0d20c9` (9 files, `+92 / -2
 
 - The host uses a dedicated HTTPS authority gateway for sibling queries and the existing EventStore workload transport for owner submission and status.
 - The ledger uses a tenant-selected SDK generation with an actor-, filter-, and snapshot-bound cursor. The workflow requires a complete Activity Type catalog policy snapshot.
-- The [host setup and entry points](../../docs/project-capture-to-ledger.md) name the seven providers, dependency versions, and deployed qualification prerequisites.
+- The [host setup and entry points](../../../../../docs/project-capture-to-ledger.md) name the seven providers, dependency versions, and deployed qualification prerequisites.
 
 ## Spec Change Log
 
@@ -393,3 +392,32 @@ Code review of Story 6.7 final review-patch commit `d0d20c9` (9 files, `+92 / -2
 - Final Debug/source and Release/package solution builds passed with 0 warnings and 0 errors under .NET SDK `11.0.100`.
 - All six Debug xUnit v3 executables passed 3,447 tests with 0 failures and 8 expected opt-in skips (`ArchitectureTests` 95, `Contracts.Tests` 109, `Works.Tests` 76, `Projections.Tests` 839, `Server.Tests` 1,112, `IntegrationTests` 1,216 passed / 8 skipped).
 - Focused Release suites (`ArchitectureTests` 95, `ApprovedTimeLedgerProjectionTests` + `TimeEntryEvidenceProjectionTests` + `ActualTimeReportProjectionTests` 134, `CommandRouteCatalogDiscoveryTests` 1, `ProjectWorkflow*` 89, split-owner catalog 1), `scripts/tests` (52/52), and all six NuGet packages + seven NuGet-only consumers at `0.0.0-ci-test` passed.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Use real owner providers for capture through correction and compare stored events and effective approved evidence. A second tenant or unavailable provider fails closed.
+- Epic requirements — R1, R2, R3, R4, R5, R8, R9, R11, R13, R14, R15
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+As a Project approver, I want to review a contributor’s recorded time and see the effective approved evidence after a correction through supported host entry points.
+
+**Acceptance criteria**
+
+- Timesheets and Platform identify the owning release composition and inventory the tenant, Party, Project, activity, approval, evidence-policy and ledger-reader bindings for one tenant. Reuse an existing deployment binding if its owner can show equivalent evidence.
+- Bind the real providers in their owning composition. Register the command receivers for capture, submission, approval and additive correction and a ledger reader backed by delivered projections. Keep deny/unavailable defaults in the reusable kernel and keep the existing AppHost topology.
+- In the composed workflow verify the stored events, original and effective values and approval lineage. A different tenant or an unavailable required provider fails closed before protected data or an accepted write is returned. Document supported entry points and the dependency versions tested.
+
+## Original build metadata
+
+~~~yaml
+title: 'Wire one Project capture-to-ledger workflow'
+type: 'feature'
+created: '2026-11-28'
+status: 'done'
+route: 'dispatch'
+review_loop_iteration: 0
+baseline_commit: '67eca813fccf7e887db2a56079e0b77d1f09da16'
+context:
+  - '{project-root}/_bmad-output/implementation-artifacts/epic-6-context.md'
+~~~

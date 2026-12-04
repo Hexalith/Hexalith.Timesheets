@@ -1,10 +1,15 @@
 ---
-baseline_commit: 1876378ebdefb3b6c8777991203318ad102058dc
+ticket: 2
+status: "done"
+type: "feature"
+title: "Issue Scoped Magic-Link Confirmation Capabilities"
+v6_key: "3-2-issue-scoped-magic-link-confirmation-capabilities"
+baseline_revision: "1876378ebdefb3b6c8777991203318ad102058dc"
 ---
 
 # Story 3.2: Issue Scoped Magic-Link Confirmation Capabilities
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -73,12 +78,12 @@ so that an external contributor can confirm or adjust proposed time without broa
 
 ### Source Documents Loaded
 
-- Loaded `{epics_content}` from `_bmad-output/planning-artifacts/epics.md`, especially Epic 3 and Story 3.2.
-- Loaded `{architecture_content}` from `_bmad-output/planning-artifacts/architecture.md`, especially authentication/security, magic-link model, API naming, project structure, validation patterns, API boundaries, and testing expectations.
-- Loaded PRD context from `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md` and addendum, especially FR14, UJ-3, NFR6, NFR7, NFR8, NFR12, and the resolved v1 policy that secondary identity verification for high-value/billable entries is deferred post-v1.
-- Loaded UX context from `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially magic-link no-disclosure copy, status badges with text, minimal external confirmation surface, and FrontComposer/Fluent UI rules.
+- Loaded `{epics_content}` from `_bmad-output/initiative-timesheets/archive-v6/epics.md`, especially Epic 3 and Story 3.2.
+- Loaded `{architecture_content}` from `_bmad-output/initiative-timesheets/architecture/architecture.md`, especially authentication/security, magic-link model, API naming, project structure, validation patterns, API boundaries, and testing expectations.
+- Loaded PRD context from `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md` and addendum, especially FR14, UJ-3, NFR6, NFR7, NFR8, NFR12, and the resolved v1 policy that secondary identity verification for high-value/billable entries is deferred post-v1.
+- Loaded UX context from `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially magic-link no-disclosure copy, status badges with text, minimal external confirmation surface, and FrontComposer/Fluent UI rules.
 - Loaded persistent project facts from `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Projects`, and `Hexalith.FrontComposer` project-context files. No `Hexalith.Works/_bmad-output/project-context.md` file was present.
-- Loaded previous story intelligence from `_bmad-output/implementation-artifacts/3-1-expose-external-contributor-confirmation-api.md`.
+- Loaded previous story intelligence from `_bmad-output/initiative-timesheets/tickets/epic-external-contributor-confirmation/tickets/story-expose-external-contributor-confirmation-api-plan.md`.
 - Read current Timesheets external contribution contracts, endpoint mapping, access guard, service registration, metadata catalog, privacy tests, package pins, README test instructions, and representative tests listed in References.
 
 ### Epic And Story Context
@@ -102,15 +107,15 @@ so that an external contributor can confirm or adjust proposed time without broa
 
 ### Architecture Constraints
 
-- Domain state changes persist only through Hexalith.EventStore. Do not add direct SQL, Redis, Dapr state, local JSON, broker-backed CRUD, or mutable projection state for magic-link authority. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- Magic links are scoped capabilities, not login sessions. They are server-generated opaque tokens with only token hash and metadata stored. [Source: `_bmad-output/planning-artifacts/architecture.md#Magic-Link-Confirmation-model`]
-- Capability metadata binds tenant, Contributor Party, target entry/proposed entry, allowed action, expiry, and single-use state. [Source: `_bmad-output/planning-artifacts/architecture.md#Magic-Link-Confirmation-model`]
-- Issue, use, revoke, and expire outcomes persist through EventStore-backed audit events. Story 3.2 owns issue/revoke/expire; Story 3.3 owns use. [Source: `_bmad-output/planning-artifacts/architecture.md#Magic-Link-Confirmation-model`]
-- ASP.NET Core Data Protection may be used only for purpose-bound protection where useful; it is not the single-use or revocation source of truth. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-protection-and-secrets`]
-- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- Magic-link routes are capability-specific and must not expose browse/query surfaces or a general token inspection endpoint. [Source: `_bmad-output/planning-artifacts/architecture.md#API-Naming-Conventions`]
-- Contracts contains commands, events, queries, IDs, value objects, UI descriptors, and OpenAPI artifacts only. Server owns aggregate decisions, validation orchestration, and magic-link capability logic. [Source: `_bmad-output/planning-artifacts/architecture.md#Component-Boundaries`]
-- Logs and traces must not include comments, tokens, secrets, command bodies, event payloads, magic-link values, personal data, target names, or protected identifiers. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Exchange-Formats`]
+- Domain state changes persist only through Hexalith.EventStore. Do not add direct SQL, Redis, Dapr state, local JSON, broker-backed CRUD, or mutable projection state for magic-link authority. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- Magic links are scoped capabilities, not login sessions. They are server-generated opaque tokens with only token hash and metadata stored. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Magic-Link-Confirmation-model`]
+- Capability metadata binds tenant, Contributor Party, target entry/proposed entry, allowed action, expiry, and single-use state. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Magic-Link-Confirmation-model`]
+- Issue, use, revoke, and expire outcomes persist through EventStore-backed audit events. Story 3.2 owns issue/revoke/expire; Story 3.3 owns use. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Magic-Link-Confirmation-model`]
+- ASP.NET Core Data Protection may be used only for purpose-bound protection where useful; it is not the single-use or revocation source of truth. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-protection-and-secrets`]
+- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- Magic-link routes are capability-specific and must not expose browse/query surfaces or a general token inspection endpoint. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API-Naming-Conventions`]
+- Contracts contains commands, events, queries, IDs, value objects, UI descriptors, and OpenAPI artifacts only. Server owns aggregate decisions, validation orchestration, and magic-link capability logic. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Component-Boundaries`]
+- Logs and traces must not include comments, tokens, secrets, command bodies, event payloads, magic-link values, personal data, target names, or protected identifiers. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Exchange-Formats`]
 
 ### UX And Metadata Constraints
 
@@ -179,22 +184,22 @@ so that an external contributor can confirm or adjust proposed time without broa
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-3-2-Issue-Scoped-Magic-Link-Confirmation-Capabilities`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#Epic-3-External-Contributor-Confirmation`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-14-Support-Magic-Link-Confirmation`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#UJ-3-Simon-confirms-supplier-time-through-Magic-Link-Confirmation`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#Open-Questions`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/addendum.md#Implications-For-Timesheets`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Magic-Link-Confirmation-model`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Data-protection-and-secrets`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#API-Naming-Conventions`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Component-Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#UJ-3-Simon-confirms-supplier-time-through-Magic-Link-Confirmation`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Components`]
-- [Source: `_bmad-output/implementation-artifacts/3-1-expose-external-contributor-confirmation-api.md#Previous-Story-Intelligence`]
-- [Source: `README.md#Build-and-Test`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-3-2-Issue-Scoped-Magic-Link-Confirmation-Capabilities`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Epic-3-External-Contributor-Confirmation`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-14-Support-Magic-Link-Confirmation`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#UJ-3-Simon-confirms-supplier-time-through-Magic-Link-Confirmation`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#Open-Questions`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/addendum.md#Implications-For-Timesheets`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Magic-Link-Confirmation-model`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-protection-and-secrets`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API-Naming-Conventions`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Component-Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#UJ-3-Simon-confirms-supplier-time-through-Magic-Link-Confirmation`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Components`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-external-contributor-confirmation/tickets/story-expose-external-contributor-confirmation-api-plan.md#Previous-Story-Intelligence`]
+- [Source: `../../../../../README.md#Build-and-Test`]
 - [Source: `Directory.Packages.props`]
 - [Source: `src/Hexalith.Timesheets/Program.cs`]
 - [Source: `src/Hexalith.Timesheets/Endpoints/ExternalContributionEndpoints.cs`]
@@ -251,8 +256,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/3-2-issue-scoped-magic-link-confirmation-capabilities.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-timesheets/tickets/epic-external-contributor-confirmation/tickets/story-issue-scoped-magic-link-confirmation-capabilities-plan.md`
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 - `src/Hexalith.Timesheets.Contracts/Commands/MagicLinks/ExpireMagicLinkConfirmationCapability.cs`
 - `src/Hexalith.Timesheets.Contracts/Commands/MagicLinks/IssueMagicLinkConfirmationCapability.cs`
 - `src/Hexalith.Timesheets.Contracts/Commands/MagicLinks/RevokeMagicLinkConfirmationCapability.cs`
@@ -322,3 +327,50 @@ Implementation faithfully delivers all five acceptance criteria. Tasks marked co
 ## 2026-09-16 Activity Type Ownership Clarification
 
 The v1 issuance boundary now permits only an active tenant-owned Activity Type with no Project owner. This supersedes any broader ownership reading in this historical record. Project and Work remain supported capability targets; the restriction concerns Activity Type ownership, not target kind. Project-owned Activity Types fail closed before token generation. Repairable deployed project-owned Time Entry evidence first requires an authorized correction to a tenant-owned Activity Type, after which affected capabilities are revoked and reissued; legacy scope-less cross-scope histories cannot be repaired by reissue alone. The inventory and waiver are recorded in `docs/launch-readiness.md`.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Issue a scoped, expiring, single-use capability and verify issuance eligibility and uniform invalid outcomes.
+- Epic requirements — R3
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR14
+
+> **Policy (ratified 2026-06-19):** v1 magic-link baseline = single-use scoped expiring links (FR-14); **secondary identity verification for high-value/billable entries is deferred to post-v1** (explicit assumption — PRD §14 Q4).
+
+As an authorized internal user,
+I want to issue a scoped Magic-Link Confirmation capability for one external contribution,
+So that an external contributor can confirm or adjust proposed time without broader tenant access.
+
+**Acceptance Criteria:**
+
+**Given** an authorized user has permission to request external confirmation for a specific contribution
+**When** they issue a magic link
+**Then** Timesheets creates a server-generated opaque capability scoped to tenant, Contributor Party, proposed entry or entry, allowed action, expiry, and single-use state
+**And** only a token hash and capability metadata are stored.
+
+**Given** a magic link is issued
+**When** audit evidence is persisted
+**Then** issue metadata is recorded through EventStore-backed events
+**And** token values or decoded capability material are not logged, projected, exported, or stored in comments.
+
+**Given** the issuer lacks tenant/resource authority or the proposed confirmation references invalid Project, Work, Party, or Activity Type data
+**When** link issuance is attempted
+**Then** the command fails closed
+**And** no usable capability is produced.
+
+**Given** a magic-link capability exists
+**When** it is revoked or expires by policy
+**Then** the state change is auditable
+**And** future use of the link follows the same no-disclosure invalid-state response.
+
+**Given** operators view issued confirmation requests
+**When** the internal UI displays link state
+**Then** it uses FrontComposer/Fluent UI V5 status badges with text, expiry state, audit metadata, and no raw token values.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: 1876378ebdefb3b6c8777991203318ad102058dc
+~~~

@@ -1,10 +1,15 @@
 ---
-baseline_commit: 1a4ad11
+ticket: 6
+status: "done"
+type: "feature"
+title: "Verify Finance Export Evidence and Audit Trail"
+v6_key: "4-6-verify-finance-export-evidence-and-audit-trail"
+baseline_revision: "1a4ad117a2cf279e94fa9539f7f8128da3ca30b7"
 ---
 
 # Story 4.6: Verify Finance Export Evidence and Audit Trail
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -61,20 +66,20 @@ so that downstream reconciliation can trust the exported approved-time evidence.
 
 - Loaded `.agents/skills/bmad-create-story/SKILL.md`, `discover-inputs.md`, `template.md`, and `checklist.md` completely.
 - Loaded `Hexalith.AI.Tools/hexalith-llm-instructions.md`.
-- Loaded `_bmad-output/implementation-artifacts/sprint-status.yaml` completely. Story key `4-6-verify-finance-export-evidence-and-audit-trail` was backlog under Epic 4.
-- Loaded `_bmad-output/planning-artifacts/epics.md`, especially Epic 4, Story 4.6, FR18, FR19, NFR5, NFR14, NFR15, UX-DR29, and UX-DR30.
-- Loaded `_bmad-output/planning-artifacts/architecture.md`, especially EventStore-first persistence, export consistency contracts, data exchange formats, project structure, query/API patterns, frontend rules, and test organization.
-- Loaded PRD context from `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md`, `addendum.md`, and `.decision-log.md`, especially FR18, FR19, export accountability, retention/comment policy, tenant time-zone policy, and candidate `ApprovedTimeExported`.
-- Loaded UX context from `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md`, `DESIGN.md`, and `.decision-log.md`, especially Approved-Time Ledger, Export Review Dialog, CSV v1 assumption, no-results behavior, and anti-invoice/payroll/rate/tax/revenue copy rules.
+- Loaded `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml` completely. Story key `4-6-verify-finance-export-evidence-and-audit-trail` was backlog under Epic 4.
+- Loaded `_bmad-output/initiative-timesheets/archive-v6/epics.md`, especially Epic 4, Story 4.6, FR18, FR19, NFR5, NFR14, NFR15, UX-DR29, and UX-DR30.
+- Loaded `_bmad-output/initiative-timesheets/architecture/architecture.md`, especially EventStore-first persistence, export consistency contracts, data exchange formats, project structure, query/API patterns, frontend rules, and test organization.
+- Loaded PRD context from `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md`, `addendum.md`, and `.decision-log.md`, especially FR18, FR19, export accountability, retention/comment policy, tenant time-zone policy, and candidate `ApprovedTimeExported`.
+- Loaded UX context from `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md`, `DESIGN.md`, and `.decision-log.md`, especially Approved-Time Ledger, Export Review Dialog, CSV v1 assumption, no-results behavior, and anti-invoice/payroll/rate/tax/revenue copy rules.
 - Loaded persistent facts from `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Conversations`, `Hexalith.Projects`, and `Hexalith.FrontComposer` project-context files.
-- Loaded previous completed story intelligence from `_bmad-output/implementation-artifacts/4-5-generate-finance-export-from-approved-ledger.md`.
+- Loaded previous completed story intelligence from `_bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tickets/story-generate-finance-export-from-approved-ledger-plan.md`.
 
 ### Discovery Results
 
-- `{epics_content}` loaded from 1 file: `_bmad-output/planning-artifacts/epics.md`.
-- `{architecture_content}` loaded from 1 file: `_bmad-output/planning-artifacts/architecture.md`.
-- `{prd_content}` loaded from 3 sharded files: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md`, `addendum.md`, and `.decision-log.md`.
-- `{ux_content}` loaded from 3 sharded files: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md`, `DESIGN.md`, and `.decision-log.md`.
+- `{epics_content}` loaded from 1 file: `_bmad-output/initiative-timesheets/archive-v6/epics.md`.
+- `{architecture_content}` loaded from 1 file: `_bmad-output/initiative-timesheets/architecture/architecture.md`.
+- `{prd_content}` loaded from 3 sharded files: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md`, `addendum.md`, and `.decision-log.md`.
+- `{ux_content}` loaded from 3 sharded files: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md`, `DESIGN.md`, and `.decision-log.md`.
 - Persistent facts loaded from 6 sibling `project-context.md` files.
 
 ### Epic And Story Context
@@ -203,26 +208,26 @@ For every UPDATE file above, preserve existing behavior:
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-4-6-Verify-Finance-Export-Evidence-and-Audit-Trail`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#FR18`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#FR19`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#NFR5`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#NFR14`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#NFR15`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#UX-DR29`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#UX-DR30`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-18-Maintain-the-Approved-Time-Ledger`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-19-Export-approved-billable-evidence`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#Data-Governance-and-Audit-Requirements`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#Cross-Cutting-NFRs`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/addendum.md#Candidate-Event-Catalog-for-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#API--Communication-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Exchange-Formats`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#UJ-5-Marc-exports-approved-billable-evidence`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Component-Usage`]
-- [Source: `_bmad-output/implementation-artifacts/4-5-generate-finance-export-from-approved-ledger.md#Senior-Developer-Review-AI`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-4-6-Verify-Finance-Export-Evidence-and-Audit-Trail`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#FR18`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#FR19`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#NFR5`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#NFR14`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#NFR15`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#UX-DR29`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#UX-DR30`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-18-Maintain-the-Approved-Time-Ledger`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-19-Export-approved-billable-evidence`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#Data-Governance-and-Audit-Requirements`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#Cross-Cutting-NFRs`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/addendum.md#Candidate-Event-Catalog-for-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API--Communication-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Exchange-Formats`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#UJ-5-Marc-exports-approved-billable-evidence`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Component-Usage`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tickets/story-generate-finance-export-from-approved-ledger-plan.md#Senior-Developer-Review-AI`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Commands/Exports/GenerateApprovedTimeExport.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Queries/Exports/PreviewApprovedTimeExport.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Models/ApprovedTimeExportAuditMetadata.cs`]
@@ -278,8 +283,8 @@ GPT-5 Codex
 - `tests/Hexalith.Timesheets.IntegrationTests/ApprovedTimeExportIntegrationTests.cs`
 - `tests/Hexalith.Timesheets.IntegrationTests/Exports/Golden/approved-time-export-v1-project-work-boundaries.csv`
 - `tests/Hexalith.Timesheets.Server.Tests/ApprovedTimeExportServiceTests.cs`
-- `_bmad-output/implementation-artifacts/4-6-verify-finance-export-evidence-and-audit-trail.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tickets/story-verify-finance-export-evidence-and-audit-trail-plan.md`
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 
 ### Change Log
 
@@ -313,3 +318,46 @@ GPT-5 Codex
 
 - `ApprovedTimeExported.GeneratedAtUtc` is set equal to `RequestedAtUtc`. The export is generated synchronously from the caller-supplied instant and no clock is injected; keeping them equal preserves deterministic golden output. Acceptable as designed.
 - `DomainEventApprovedTimeExportAuditRecorder` returns `TimesheetsDomainResult.Success([evidence])` rather than persisting directly — consistent with every other Timesheets command service, where the host commits returned events to EventStore. No mutable/CRUD persistence is introduced.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Verify export reconciliation from stable IDs and audit evidence, preserving correction lineage and finance boundaries.
+- Epic requirements — R4, R5
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR18, FR19
+
+> **Policy (ratified 2026-06-19):** export time-zone handling follows the tenant-time-zone period policy (Story 2.7); boundary cases covered by golden files (NFR15).
+
+As a finance or audit reviewer,
+I want export evidence and audit records to be deterministic and verifiable,
+So that downstream reconciliation can trust the exported approved-time evidence.
+
+**Acceptance Criteria:**
+
+**Given** a finance export is requested
+**When** the export is accepted
+**Then** requester, filters, timestamp, correlation ID, freshness state, output scope, and export format/version are recorded as audit evidence
+**And** the audit evidence does not include secrets, raw tokens, command bodies, or copied sibling-owned state.
+
+**Given** the export is generated
+**When** contract and golden-file tests run
+**Then** output schema, stable field names, time-zone handling, correction lineage, billable filtering, and deterministic regeneration are verified
+**And** no rates, invoice totals, taxes, payroll values, revenue-recognition data, raw EventStore envelopes, or copied sibling-owned state are included.
+
+**Given** comments are included or excluded by export policy
+**When** export redaction checks run
+**Then** comment visibility follows the evidence retention and comment sensitivity policy
+**And** unauthorized comment fields are absent from export output and diagnostics.
+
+**Given** export filters include tenant-local dates or period boundaries
+**When** time-zone boundary tests run
+**Then** UTC audit instants and tenant-local period keys are handled consistently
+**And** edge cases around period boundaries are covered by golden files.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: 1a4ad11
+~~~

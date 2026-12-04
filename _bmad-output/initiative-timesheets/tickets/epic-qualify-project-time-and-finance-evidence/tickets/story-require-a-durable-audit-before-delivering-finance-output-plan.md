@@ -1,21 +1,19 @@
 ---
-title: 'Recover one durable receipt for each finance export'
-type: 'feature'
-created: '2026-11-23'
-status: 'done'
-route: 'dispatch'
-review_loop_iteration: 0
-baseline_commit: '124dc5b5241163b30ad6ad45a029f7d96e05cdb4'
-context:
-  - '{project-root}/AGENTS.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-6-context.md'
+ticket: 2
+status: "done"
+type: "feature"
+title: "Require a durable audit before delivering finance output"
+v6_key: "6-2-require-a-durable-audit-before-delivering-finance-output"
+baseline_revision: "124dc5b5241163b30ad6ad45a029f7d96e05cdb4"
 ---
+
+# Story 6.2 — Require a durable audit before delivering finance output
 
 <frozen-after-approval reason="User selected the recommended fallback while the installed Platform handoff is unavailable">
 
 ## Intent
 
-Release each authorized approved-time export only after reading back its matching durable EventStore receipt. Recover a committed receipt after a lost acknowledgement or restart, including when an attempt has a later clock time. Preserve the existing deterministic CSV, supported filters, preview semantics and fail-closed delivery guard. This is the remaining local implementation of [Story 6.2](../planning-artifacts/epics.md#story-62-require-a-durable-audit-before-delivering-finance-output).
+Release each authorized approved-time export only after reading back its matching durable EventStore receipt. Recover a committed receipt after a lost acknowledgement or restart, including when an attempt has a later clock time. Preserve the existing deterministic CSV, supported filters, preview semantics and fail-closed delivery guard. This is the remaining local implementation of [Story 6.2](../../../archive-v6/epics.md#story-62-require-a-durable-audit-before-delivering-finance-output).
 
 ## Boundaries
 
@@ -28,7 +26,7 @@ Use the existing server recorder extension point and the Timesheets EventStore d
 - The service and recorder in `src/Hexalith.Timesheets.Server/Exports` already check the audit acknowledgement before delivery. The default recorder cannot acknowledge. Extend the contracts only as needed for a stable request identity and preserve existing caller signatures.
 - `src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryRecordSubmissionService.cs` demonstrates durable submission, status verification and stream readback. `MagicLinkDurableSubmissionService.cs` already implements workload retries and status handling.
 - Integrate the command through `MagicLinkEventStoreDomainProcessor.cs`, `TimesheetsRouteCatalogDeclarations.cs`, the public discovery surfaces and `ServiceCollectionExtensions.cs`. Verify exact route counts and catalog consumers including the isolated fixture and package inventory. Preserve existing command policies and receiver authorization. Distinguish authenticated workload identity from the finance requester.
-- The server and integration export suites cover authorization, uncertainty, metadata, cancellation and exact output. `MagicLinkEventStoreActorPersistenceTests.cs` shows how to exercise the real EventStore actor and inspect committed envelopes. Use the .NET 11 SDK from `global.json`.
+- The server and integration export suites cover authorization, uncertainty, metadata, cancellation and exact output. `MagicLinkEventStoreActorPersistenceTests.cs` shows how to exercise the real EventStore actor and inspect committed envelopes. Use the .NET 11 SDK from `../../../../../global.json`.
 
 ## Tasks & Acceptance
 
@@ -75,8 +73,8 @@ The Debug solution built with warnings as errors against the committed dependenc
 - [x] [Review][Patch] Propagate cancellation before early returns, and recheck the export grant after row reauthorization.
 - [x] [Review][Patch] Validate lossless request IDs and preserve legacy custom acknowledgements for calls that omit a request ID.
 - [x] [Review][Patch] Verify request and receipt JSON fields, cursor-only and as-of-only drift, and update the default recorder documentation.
-- [x] [Review][Defer] Verify requester attribution and receipt recovery through the installed gateway and receiver. The local actor test substitutes the workload transport. Installed-host qualification is tracked in [launch readiness](../../docs/launch-readiness.md).
-- [x] [Review][Defer] Carry the existing ledger scope and traversal issues into Story 6.3. The [finance export deferrals](spec-finance-export-local-deferrals.md) track effective superseded scope and the distinction between empty and withheld pages.
+- [x] [Review][Defer] Verify requester attribution and receipt recovery through the installed gateway and receiver. The local actor test substitutes the workload transport. Installed-host qualification is tracked in [launch readiness](../../../../../docs/launch-readiness.md).
+- [x] [Review][Defer] Carry the existing ledger scope and traversal issues into Story 6.3. The [finance export deferrals](../../../../implementation-artifacts/spec-finance-export-local-deferrals.md) track effective superseded scope and the distinction between empty and withheld pages.
 
 The review build passed with warnings as errors on both the refreshed references and the committed dependency revisions. The six .NET suites on the refreshed references reported 2,970 passed, five skipped and zero failed. All 133 focused finance cases passed against the committed revisions. All 273 Python Dapr fixture checks passed when run on their own after the .NET suites exited. The earlier concurrent fixture run encountered `/proc` process-inspection permission errors.
 
@@ -86,3 +84,33 @@ The review build passed with warnings as errors on both the refreshed references
 - The row digest is stable for the current v1 contract. The README now requires preserving the v1 digest input when changing DTOs or serialization.
 - The recorder extension continues to accept the original exact-event acknowledgement. Only the built-in recorder attests the original timestamps of a recovered EventStore receipt.
 - A separate per-row finance grant would change the existing authorization contract. Export authorizes the requested scope and projection reads authorize each returned current and historical scope.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Inject rejection or lost acknowledgement before delivery. Verify no output until a matching durable receipt exists and retries do not duplicate it.
+- Epic requirements — R12, R13
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+As a finance operator, I want each delivered CSV to match a durable receipt identifying its requester, scope and contents.
+
+**Acceptance criteria**
+
+- On a recorder rejection, timeout or uncertain commit, the result reports no generated export and exposes neither CSV bytes nor rows. The default service also fails closed if durable recording is unavailable.
+- Use a stable request identity and verify a matching EventStore audit before releasing output. Match the requester, tenant, filters, row count, format version and SHA-256 of the delivered bytes against the stored receipt. Check its UTC request and generation times, correlation and freshness. Inspect the persisted receipt to verify that it contains only audit metadata and excludes comments and row bodies.
+- Inject a lost acknowledgement after commit and retry, including after restart. Exactly one matching audit exists. Reusing an identity for different scope or content cannot release an unaudited file.
+
+## Original build metadata
+
+~~~yaml
+title: 'Recover one durable receipt for each finance export'
+type: 'feature'
+created: '2026-11-23'
+status: 'done'
+route: 'dispatch'
+review_loop_iteration: 0
+baseline_commit: '124dc5b5241163b30ad6ad45a029f7d96e05cdb4'
+context:
+  - '{project-root}/AGENTS.md'
+  - '{project-root}/_bmad-output/implementation-artifacts/epic-6-context.md'
+~~~

@@ -1,10 +1,15 @@
 ---
-baseline_commit: f7ca2bd
+ticket: 6
+status: "done"
+type: "feature"
+title: "Configure Project Activity Types"
+v6_key: "1-6-configure-project-activity-types"
+baseline_revision: "f7ca2bd2c0cd927552a5a4559086a09827c0dd3a"
 ---
 
 # Story 1.6: Configure Project Activity Types
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -76,12 +81,12 @@ so that project-specific work can be categorized without copying Project state i
 
 ### Source Documents Loaded
 
-- Loaded `{epics_content}` from `_bmad-output/planning-artifacts/epics.md`.
-- Loaded `{architecture_content}` from `_bmad-output/planning-artifacts/architecture.md`.
-- Loaded PRD content from `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md`.
-- Loaded UX content from `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`.
+- Loaded `{epics_content}` from `_bmad-output/initiative-timesheets/archive-v6/epics.md`.
+- Loaded `{architecture_content}` from `_bmad-output/initiative-timesheets/architecture/architecture.md`.
+- Loaded PRD content from `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md`.
+- Loaded UX content from `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`.
 - Loaded persistent project facts from `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Projects`, `Hexalith.Conversations`, and `Hexalith.FrontComposer` project-context files.
-- Loaded previous story intelligence from `_bmad-output/implementation-artifacts/1-5-configure-tenant-activity-types.md`.
+- Loaded previous story intelligence from `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-configure-tenant-activity-types-plan.md`.
 - Read current Timesheets Activity Type contracts, aggregate/service/projection code, authorization/reference validators, metadata catalog, OpenAPI artifact, and focused tests listed in References.
 - Reviewed recent git history through commit `f7ca2bd feat(story-1.5): Configure Tenant Activity Types`.
 
@@ -109,13 +114,13 @@ so that project-specific work can be categorized without copying Project state i
 
 ### Architecture Constraints
 
-- Timesheets durable domain state changes persist only through Hexalith.EventStore. Do not introduce SQL, Redis, Dapr state-store, local JSON, broker-backed CRUD, or projection mutation as authoritative storage. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- Activity Type is a baseline aggregate/catalog boundary for both tenant-scoped and project-scoped governance. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- Timesheets stores stable Tenant, Party, Project, and Work references only. Project validation fails closed for trust-bearing writes when authority cannot be resolved. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- Tenant/resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. JWT claims and caller payloads are evidence only, not authority. [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- Public contracts evolve additively and remain infrastructure-free. Do not remove or rename existing fields from Stories 1.3-1.5. [Source: `_bmad-output/planning-artifacts/architecture.md#Communication-Patterns`]
-- Projections must tolerate at-least-once delivery, duplicate events, replay, rebuild, stale, degraded, and unavailable states. [Source: `_bmad-output/planning-artifacts/architecture.md#State-Management-Patterns`]
-- Logs and traces must not contain command bodies, event payloads, comments, personal data, tokens, secrets, or copied sibling display state. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Exchange-Formats`]
+- Timesheets durable domain state changes persist only through Hexalith.EventStore. Do not introduce SQL, Redis, Dapr state-store, local JSON, broker-backed CRUD, or projection mutation as authoritative storage. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- Activity Type is a baseline aggregate/catalog boundary for both tenant-scoped and project-scoped governance. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- Timesheets stores stable Tenant, Party, Project, and Work references only. Project validation fails closed for trust-bearing writes when authority cannot be resolved. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- Tenant/resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. JWT claims and caller payloads are evidence only, not authority. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- Public contracts evolve additively and remain infrastructure-free. Do not remove or rename existing fields from Stories 1.3-1.5. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Communication-Patterns`]
+- Projections must tolerate at-least-once delivery, duplicate events, replay, rebuild, stale, degraded, and unavailable states. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#State-Management-Patterns`]
+- Logs and traces must not contain command bodies, event payloads, comments, personal data, tokens, secrets, or copied sibling display state. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Exchange-Formats`]
 
 ### Project Activity Type Domain Guidance
 
@@ -205,18 +210,18 @@ so that project-specific work can be categorized without copying Project state i
 
 ## References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-1-6-Configure-Project-Activity-Types`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#Functional-Requirements`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#UX-Design-Requirements`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Authentication--Security`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Implementation-Patterns--Consistency-Rules`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#5-3-Activity-Type-Catalogs`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#8-Boundaries-and-Integrations`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#Component-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Components`]
-- [Source: `_bmad-output/implementation-artifacts/1-5-configure-tenant-activity-types.md#Previous-Story-Intelligence`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-1-6-Configure-Project-Activity-Types`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Functional-Requirements`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#UX-Design-Requirements`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Authentication--Security`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Implementation-Patterns--Consistency-Rules`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#5-3-Activity-Type-Catalogs`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#8-Boundaries-and-Integrations`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#Component-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Components`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-configure-tenant-activity-types-plan.md#Previous-Story-Intelligence`]
 - [Source: `Directory.Packages.props`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Commands/ActivityTypes/CreateProjectActivityType.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Commands/ActivityTypes/CreateTenantActivityType.cs`]
@@ -288,8 +293,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/1-6-configure-project-activity-types.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-configure-project-activity-types-plan.md`
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 - `src/Hexalith.Timesheets.Contracts/Commands/ActivityTypes/ConfigureProjectActivityTypeCatalogRestriction.cs`
 - `src/Hexalith.Timesheets.Contracts/Commands/ActivityTypes/DeactivateProjectActivityType.cs`
 - `src/Hexalith.Timesheets.Contracts/Commands/ActivityTypes/ReactivateProjectActivityType.cs`
@@ -340,3 +345,53 @@ Findings were limited to test-coverage gaps for explicitly-claimed `[x]` subtask
 
 - `dotnet build Hexalith.Timesheets.slnx --no-restore -warnaserror -m:1` → Build succeeded, 0 warnings, 0 errors.
 - Direct xUnit v3 execution (VSTest socket blocked in sandbox, per Story 1.1-1.5 pattern): Server.Tests 124/0, Projections.Tests 13/0, Contracts.Tests 30/0, ArchitectureTests 16/0, IntegrationTests 5/0 (2 reserved skips).
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Manage a Project activity type within its tenant and verify configured restrictions, inherited availability, and stable report IDs.
+- Epic requirements — R2, R5
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR2, FR11
+
+As an authorized project operator,
+I want to define project-scoped Activity Types,
+So that project-specific work can be categorized without copying Project state into Timesheets.
+
+**Acceptance Criteria:**
+
+**Given** an authorized project operator has access to a Project Reference
+**When** they create a project-level Activity Type
+**Then** the Activity Type is scoped to the tenant and Project Reference
+**And** Timesheets stores the stable Project ID only, not copied project name, hierarchy, lifecycle, or ownership state.
+
+**Given** a project-level Activity Type exists
+**When** its display label, active state, or billable-default metadata changes
+**Then** the change is persisted through EventStore as an auditable domain event
+**And** historical Time Entry references remain tied to the stable Activity Type ID.
+
+**Given** a project explicitly restricts its catalog
+**When** a contributor selects an Activity Type for that project
+**Then** only allowed tenant-level and project-level Activity Types are available
+**And** restricted or inactive Activity Types cannot be selected for new entries.
+
+**Given** a Project Reference cannot be verified through the Projects boundary for a trust-bearing catalog change
+**When** the command is submitted
+**Then** the command fails closed
+**And** no project Activity Type is created or changed.
+
+**Given** reports group by Activity Type
+**When** tenant-level and project-level Activity Types share a display label
+**Then** reports group by stable Activity Type IDs and scopes
+**And** display labels do not merge distinct catalog concepts.
+
+**Given** the project Activity Type catalog UI is displayed
+**When** users filter or inspect project-scoped entries
+**Then** the surface uses FrontComposer/Fluent UI V5 patterns, shows scope and active state text, preserves filters during drill-in/back navigation, and remains keyboard accessible.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: f7ca2bd
+~~~

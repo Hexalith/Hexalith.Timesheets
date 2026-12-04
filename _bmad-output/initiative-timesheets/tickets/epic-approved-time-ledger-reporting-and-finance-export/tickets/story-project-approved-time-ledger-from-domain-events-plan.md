@@ -1,10 +1,15 @@
 ---
-baseline_commit: da204eceb57d600297eab6abf99d1476b191e76a
+ticket: 2
+status: "done"
+type: "feature"
+title: "Project Approved Time Ledger from Domain Events"
+v6_key: "4-2-project-approved-time-ledger-from-domain-events"
+baseline_revision: "da204eceb57d600297eab6abf99d1476b191e76a"
 ---
 
 # Story 4.2: Project Approved Time Ledger from Domain Events
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -72,20 +77,20 @@ so that approved effort can be used as trusted downstream evidence without becom
 
 ### Source Documents Loaded
 
-- Loaded `_bmad-output/implementation-artifacts/sprint-status.yaml` completely. Story key `4-2-project-approved-time-ledger-from-domain-events` was backlog under Epic 4.
-- Loaded `_bmad-output/planning-artifacts/epics.md` completely, especially Epic 4 and Story 4.2.
-- Loaded `_bmad-output/planning-artifacts/architecture.md` completely, especially EventStore-first persistence, projection model, API/query patterns, approved ledger/export boundaries, project structure, and FrontComposer/Fluent UI rules.
-- Loaded `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md` and `addendum.md`, especially FR18, FR19, governance, NFRs, success metrics SM-2/SM-5/SM-7, and the finance evidence scope.
-- Loaded UX context from `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially Approved-Time Ledger, projection freshness, grid/filter/status-badge, export no-results, and evidence-copy rules.
+- Loaded `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml` completely. Story key `4-2-project-approved-time-ledger-from-domain-events` was backlog under Epic 4.
+- Loaded `_bmad-output/initiative-timesheets/archive-v6/epics.md` completely, especially Epic 4 and Story 4.2.
+- Loaded `_bmad-output/initiative-timesheets/architecture/architecture.md` completely, especially EventStore-first persistence, projection model, API/query patterns, approved ledger/export boundaries, project structure, and FrontComposer/Fluent UI rules.
+- Loaded `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md` and `addendum.md`, especially FR18, FR19, governance, NFRs, success metrics SM-2/SM-5/SM-7, and the finance evidence scope.
+- Loaded UX context from `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially Approved-Time Ledger, projection freshness, grid/filter/status-badge, export no-results, and evidence-copy rules.
 - Loaded persistent project facts from `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Conversations`, `Hexalith.Projects`, and `Hexalith.FrontComposer` project-context files. No Timesheets-local `project-context.md` file was present.
-- Loaded previous completed story intelligence from `_bmad-output/implementation-artifacts/4-1-query-time-entries-from-rebuildable-read-models.md`.
+- Loaded previous completed story intelligence from `_bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tickets/story-query-time-entries-from-rebuildable-read-models-plan.md`.
 
 ### Discovery Results
 
-- `{epics_content}` loaded from 1 file: `_bmad-output/planning-artifacts/epics.md`.
-- `{architecture_content}` loaded from 1 file: `_bmad-output/planning-artifacts/architecture.md`.
-- `{prd_content}` loaded from 2 sharded files: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md`, `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/addendum.md`.
-- `{ux_content}` loaded from 2 sharded files: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md`, `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md`.
+- `{epics_content}` loaded from 1 file: `_bmad-output/initiative-timesheets/archive-v6/epics.md`.
+- `{architecture_content}` loaded from 1 file: `_bmad-output/initiative-timesheets/architecture/architecture.md`.
+- `{prd_content}` loaded from 2 sharded files: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md`, `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/addendum.md`.
+- `{ux_content}` loaded from 2 sharded files: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md`, `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md`.
 - Persistent facts loaded from 6 sibling `project-context.md` files.
 
 ### Epic And Story Context
@@ -213,20 +218,20 @@ so that approved effort can be used as trusted downstream evidence without becom
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-4-2-Project-Approved-Time-Ledger-from-Domain-Events`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-18-Maintain-the-Approved-Time-Ledger`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-19-Export-approved-billable-evidence`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#9-Data-Governance-and-Audit-Requirements`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#12-Success-Metrics`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/addendum.md#Candidate-Event-Catalog-for-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Projection-model`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Format-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Reporting-Approved-Time-Ledger-And-Exports`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#Approved-Time-Ledger`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Components`]
-- [Source: `_bmad-output/implementation-artifacts/4-1-query-time-entries-from-rebuildable-read-models.md#Previous-Story-Intelligence`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-4-2-Project-Approved-Time-Ledger-from-Domain-Events`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-18-Maintain-the-Approved-Time-Ledger`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-19-Export-approved-billable-evidence`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#9-Data-Governance-and-Audit-Requirements`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#12-Success-Metrics`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/addendum.md#Candidate-Event-Catalog-for-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Projection-model`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Format-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Reporting-Approved-Time-Ledger-And-Exports`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#Approved-Time-Ledger`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Components`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tickets/story-query-time-entries-from-rebuildable-read-models-plan.md#Previous-Story-Intelligence`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Models/TimeEntryEvidenceReadModel.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Models/TimeEntryQueryReadModel.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Queries/TimeEntries/QueryTimeEntries.cs`]
@@ -244,7 +249,7 @@ so that approved effort can be used as trusted downstream evidence without becom
 - [Source: `src/Hexalith.Timesheets.Server/Runtime/ServiceCollectionExtensions.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/TimesheetsMetadataCatalog.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Policies/TimesheetsEvidencePolicyDescriptor.cs`]
-- [Source: `README.md#Build-and-Test`]
+- [Source: `../../../../../README.md#Build-and-Test`]
 - [Source: `docs/boundary-decision-record.md`]
 - [Source: `docs/performance-evidence.md`]
 
@@ -275,8 +280,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/4-2-project-approved-time-ledger-from-domain-events.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tickets/story-project-approved-time-ledger-from-domain-events-plan.md`
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 - `src/Hexalith.Timesheets.Contracts/Models/ApprovedTimeLedgerReadModel.cs`
 - `src/Hexalith.Timesheets.Contracts/Models/ApprovedTimeLedgerRowReadModel.cs`
 - `src/Hexalith.Timesheets.Contracts/Queries/Reporting/QueryApprovedTimeLedger.cs`
@@ -339,3 +344,53 @@ GPT-5 Codex
 - **[LOW][Resolved] Dead/duplicated sort computation.** `ApprovedTimeLedgerProjection.Sort` built the ascending ordering and then discarded/recomputed it for the descending case. Refactored to apply sort direction once via an `OrderByPrimary` helper; behavior unchanged (paging/sort tests stay green).
 - **[LOW][Acknowledged] Per-candidate full-stream re-fold (O(N×M)).** The projection re-folds the full event list for each candidate entry, matching the accepted Story 4.1 list-projection pattern; the production reader is the fail-closed `Unavailable` default. No change in scope.
 - **[Positive] Freshness-mapping duplication from Story 4.1 retired.** The previously duplicated `ToFreshnessMetadata` was consolidated into `ProjectionFreshnessMetadataMapper` and reused by both evidence projections and the ledger, resolving the Story 4.1 LOW note.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Replay canonical events and compare authorized ledger rows, correction lineage, and policy-governed comment disclosure.
+- Epic requirements — R4, R5
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR18, FR19
+
+As a finance or audit consumer,
+I want an Approved-Time Ledger projection with approval metadata and correction lineage,
+So that approved effort can be used as trusted downstream evidence without becoming separate authoritative storage.
+
+**Acceptance Criteria:**
+
+**Given** Time Entries are approved
+**When** approval events are projected
+**Then** the Approved-Time Ledger includes Time Entry ID, Contributor Party ID, Target Reference, date, duration, Activity Type, Billable Flag, approval metadata, correction lineage, and comment where policy allows
+**And** EventStore remains the source of authority.
+
+**Given** an approved entry is corrected or superseded
+**When** ledger projections rebuild
+**Then** original and corrected/superseded evidence remains visible with lineage
+**And** query options can include or exclude superseded entries.
+
+**Given** duplicate, replayed, or rebuilt event streams are processed
+**When** the Approved-Time Ledger projection is regenerated
+**Then** the ledger output is deterministic and idempotent
+**And** it does not accumulate duplicate rows.
+
+**Given** ledger reads depend on projection state
+**When** the projection is stale, rebuilding, degraded, or unavailable
+**Then** the API and UI expose freshness/trust metadata
+**And** finance export actions cannot treat stale data as fresh unless explicitly allowed by policy.
+
+**Given** unauthorized or cross-tenant ledger access is attempted
+**When** the ledger is queried
+**Then** access fails closed or filters according to policy
+**And** no protected contributor, target, comment, or ledger details are disclosed.
+
+**Given** the Approved-Time Ledger UI is displayed
+**When** users review approved evidence
+**Then** FrontComposer/Fluent UI V5 surfaces show stable IDs, approval metadata, billable status, comments where allowed, correction lineage, filters, projection freshness, keyboard flow, labels, and focus management.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: da204eceb57d600297eab6abf99d1476b191e76a
+~~~

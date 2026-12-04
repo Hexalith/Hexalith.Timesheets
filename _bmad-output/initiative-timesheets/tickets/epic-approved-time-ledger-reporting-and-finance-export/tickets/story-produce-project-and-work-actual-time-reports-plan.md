@@ -1,10 +1,15 @@
 ---
-baseline_commit: f17c2bbc6285b245bd71dc59843acfe4aa43c414
+ticket: 3
+status: "done"
+type: "feature"
+title: "Produce Project and Work Actual-Time Reports"
+v6_key: "4-3-produce-project-and-work-actual-time-reports"
+baseline_revision: "f17c2bbc6285b245bd71dc59843acfe4aa43c414"
 ---
 
 # Story 4.3: Produce Project and Work Actual-Time Reports
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -74,21 +79,21 @@ so that I can compare effort against operational expectations without Timesheets
 
 ### Source Documents Loaded
 
-- Loaded `_bmad-output/implementation-artifacts/sprint-status.yaml` completely. Story key `4-3-produce-project-and-work-actual-time-reports` was backlog under Epic 4.
-- Loaded `_bmad-output/planning-artifacts/epics.md` sections for Epic 4 and Story 4.3, including the 2026-06-19 Works planned-effort dependency note.
-- Loaded `_bmad-output/planning-artifacts/architecture.md` sections covering EventStore-first persistence, projection model, query patterns, reporting/export boundaries, project structure, FrontComposer/Fluent UI rules, and the "Reference-validation adapter maturity" note.
-- Loaded PRD context from `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md` and `addendum.md`, especially FR16, FR17, FR18, FR20, NFR9, NFR11, SM-4, SM-6, and SM-7.
-- Loaded UX context from `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially Operational Reports, projection freshness, FilterBar, FluentDataGrid, StatusBadge, and factual non-ownership copy.
+- Loaded `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml` completely. Story key `4-3-produce-project-and-work-actual-time-reports` was backlog under Epic 4.
+- Loaded `_bmad-output/initiative-timesheets/archive-v6/epics.md` sections for Epic 4 and Story 4.3, including the 2026-06-19 Works planned-effort dependency note.
+- Loaded `_bmad-output/initiative-timesheets/architecture/architecture.md` sections covering EventStore-first persistence, projection model, query patterns, reporting/export boundaries, project structure, FrontComposer/Fluent UI rules, and the "Reference-validation adapter maturity" note.
+- Loaded PRD context from `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md` and `addendum.md`, especially FR16, FR17, FR18, FR20, NFR9, NFR11, SM-4, SM-6, and SM-7.
+- Loaded UX context from `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially Operational Reports, projection freshness, FilterBar, FluentDataGrid, StatusBadge, and factual non-ownership copy.
 - Loaded persistent project facts from `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Conversations`, `Hexalith.Projects`, and `Hexalith.FrontComposer` project-context files. No Timesheets-local `project-context.md` file was present.
 - `Hexalith.Works` has no `_bmad-output/project-context.md` in this checkout, so Works context was verified from `Hexalith.Works/AGENTS.md`, `WorkItemEffort`, `WorkItemView`, `GetWorkItemQueryHandler`, and its integration tests without modifying the submodule.
-- Loaded previous completed story intelligence from `_bmad-output/implementation-artifacts/4-2-project-approved-time-ledger-from-domain-events.md`.
+- Loaded previous completed story intelligence from `_bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tickets/story-project-approved-time-ledger-from-domain-events-plan.md`.
 
 ### Discovery Results
 
-- `{epics_content}` loaded from 1 file: `_bmad-output/planning-artifacts/epics.md`.
-- `{architecture_content}` loaded from 1 file: `_bmad-output/planning-artifacts/architecture.md`.
-- `{prd_content}` loaded from 2 sharded files: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md`, `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/addendum.md`.
-- `{ux_content}` loaded from 2 sharded files: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md`, `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md`.
+- `{epics_content}` loaded from 1 file: `_bmad-output/initiative-timesheets/archive-v6/epics.md`.
+- `{architecture_content}` loaded from 1 file: `_bmad-output/initiative-timesheets/architecture/architecture.md`.
+- `{prd_content}` loaded from 2 sharded files: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md`, `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/addendum.md`.
+- `{ux_content}` loaded from 2 sharded files: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md`, `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md`.
 - Persistent facts loaded from 6 sibling `project-context.md` files.
 
 ### Epic And Story Context
@@ -222,18 +227,18 @@ so that I can compare effort against operational expectations without Timesheets
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-4-3-Produce-Project-and-Work-Actual-Time-Reports`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-16-Query-Time-Entries-by-operational-dimensions`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-17-Produce-Project-and-Work-actual-time-reports`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#12-Success-Metrics`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Projection-model`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Reporting-Approved-Time-Ledger-And-Exports`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Reference-validation-adapter-maturity-added-2026-06-19`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#Component-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Components`]
-- [Source: `_bmad-output/implementation-artifacts/4-2-project-approved-time-ledger-from-domain-events.md#Previous-Story-Intelligence`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-4-3-Produce-Project-and-Work-Actual-Time-Reports`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-16-Query-Time-Entries-by-operational-dimensions`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-17-Produce-Project-and-Work-actual-time-reports`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#12-Success-Metrics`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Projection-model`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Reporting-Approved-Time-Ledger-And-Exports`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Reference-validation-adapter-maturity-added-2026-06-19`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#Component-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Components`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tickets/story-project-approved-time-ledger-from-domain-events-plan.md#Previous-Story-Intelligence`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Models/ApprovedTimeLedgerReadModel.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Models/ApprovedTimeLedgerRowReadModel.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Queries/Reporting/QueryApprovedTimeLedger.cs`]
@@ -247,7 +252,7 @@ so that I can compare effort against operational expectations without Timesheets
 - [Source: `Hexalith.Works/src/Hexalith.Works.Contracts/ValueObjects/WorkItemEffort.cs`]
 - [Source: `Hexalith.Works/src/Hexalith.Works.Contracts/Models/WorkItemView.cs`]
 - [Source: `Hexalith.Works/src/Hexalith.Works/Queries/GetWorkItemQueryHandler.cs`]
-- [Source: `README.md#Build-and-Test`]
+- [Source: `../../../../../README.md#Build-and-Test`]
 
 ## Story Context Completion Status
 
@@ -279,8 +284,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/4-3-produce-project-and-work-actual-time-reports.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tickets/story-produce-project-and-work-actual-time-reports-plan.md`
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 - `docs/performance-evidence.md`
 - `src/Hexalith.Timesheets.Contracts/Models/ActualTimeReferenceStateMetadata.cs`
 - `src/Hexalith.Timesheets.Contracts/Models/ActualTimeReportReadModel.cs`
@@ -334,3 +339,64 @@ Review notes:
 
 - 2026-06-19: Implemented Story 4.3 Project and Work actual-time reports and marked ready for review.
 - 2026-06-19: Senior developer review fixed activity-scope grouping, Works source reference-state metadata, and File List discrepancies; marked story done.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Compare Project and Work actuals and filters with the underlying authorized entries, without copying sibling-owned hierarchy or lifecycle facts.
+- Epic requirements — R2, R3
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR16, FR17
+
+> **Launch-readiness dependency (updated 2026-06-20):** planned-vs-actual consumes `WorkItemEffort` from `Hexalith.Works`; concrete planned-effort integration is owned by Story 4.8. Until Story 4.8 is complete or explicitly waived, Work reports must mark planned effort unavailable rather than imply live Works planned-effort integration.
+
+As a project or work reviewer,
+I want actual-time reports by Project and Work item,
+So that I can compare effort against operational expectations without Timesheets owning Project or Work state.
+
+**Acceptance Criteria:**
+
+**Given** approved or selected Time Entries exist for Project References
+**When** a Project actual-time report is queried
+**Then** Timesheets rolls up time by Project Reference, period, Contributor, Activity Type, Billable Flag, Approval State, and contributor category
+**And** it does not require copied Project hierarchy or lifecycle state.
+
+**Given** Time Entries exist for Work References and Works provides planned or estimated effort
+**When** a Work actual-time report is queried
+**Then** Timesheets can compare actual time with Works-provided planned/estimated effort
+**And** the report identifies Works as the source of planned/estimated values.
+
+**Given** Works or Projects display hydration is stale, unavailable, or unauthorized
+**When** reports are rendered
+**Then** the report shows reference-state and freshness information
+**And** it does not guess or persist copied display state.
+
+**Given** report projections receive duplicate or replayed events
+**When** projections rebuild
+**Then** rollups remain idempotent and deterministic
+**And** freshness states indicate rebuilding or unavailable data where appropriate.
+
+**Given** approved ledger data is available
+**When** actual-time reports need approved evidence
+**Then** reports consume rebuildable read models or approved-ledger projections
+**And** they do not re-create approval authority from raw entry state.
+
+**Given** report users interact with filter-heavy surfaces
+**When** they change filters or switch related report views
+**Then** FrontComposer/Fluent UI V5 components provide FilterBar, FluentDataGrid, status badges, related tabs where appropriate, and accessible keyboard/focus behavior.
+
+**Given** common report filters are run against realistic tenant/project/period data
+**When** performance tests execute
+**Then** common report queries target 2 seconds p95 according to launch sizing assumptions
+**And** deviations are visible as quality evidence rather than hidden implementation details.
+
+**Given** report contract tests run
+**When** seeded Project and Work report scenarios are compared
+**Then** stable ordering, period boundary behavior, redaction rules, and selected report fields are verified by deterministic fixtures or golden files.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: f17c2bbc6285b245bd71dc59843acfe4aa43c414
+~~~

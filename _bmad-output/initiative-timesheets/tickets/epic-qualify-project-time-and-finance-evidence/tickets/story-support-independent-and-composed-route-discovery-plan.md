@@ -1,14 +1,13 @@
 ---
-title: 'Support independent and composed route discovery'
-type: 'feature'
-created: '2026-11-28'
-status: 'done'
-baseline_commit: 'e28c715ce90da75e86e55f1b0eefb1c955cbfc8b'
-route: 'dispatch'
-review_loop_iteration: 0
-context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-6-context.md'
+ticket: 6
+status: "done"
+type: "feature"
+title: "Support independent and composed route discovery"
+v6_key: "6-6-support-independent-and-composed-route-discovery"
+baseline_revision: "e28c715ce90da75e86e55f1b0eefb1c955cbfc8b"
 ---
+
+# Story 6.6 — Support independent and composed route discovery
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
 
@@ -30,7 +29,7 @@ context:
 
 **Never:**
 - Load `Hexalith.Timesheets.Server` via reflection or `AssemblyLoadContext` from `Hexalith.Timesheets.Projections`.
-- Add packages to `tools/release-packages.json`, add a host or UI project, alter AppHost topology, touch `ServiceDefaults` or `.github/workflows/`, or weaken fail-closed defaults or package provenance/audit checks.
+- Add packages to `../../../../../tools/release-packages.json`, add a host or UI project, alter AppHost topology, touch `ServiceDefaults` or `.github/workflows/`, or weaken fail-closed defaults or package provenance/audit checks.
 
 ## I/O & Edge-Case Matrix
 
@@ -52,7 +51,7 @@ context:
 - `scripts/validate-consumer-package-references.py`, `tools/package-consumers/{Projections,Server}.cs`, `scripts/tests/test_product_packages.py` -- Expand isolated `Projections` (4 projections, empty `Commands`, zero `Server` load) & `Server` (6 commands, fix stale `!= 5`) consumers; add composed `Server` + `Projections` consumer and Python unit tests.
 - `tests/Hexalith.Timesheets.{Projections,Server}.Tests/` & `tests/Hexalith.Timesheets.IntegrationTests/{MagicLinkConfirmationHttpBoundaryTests.RouteCatalog.cs,MagicLinkConfirmationHttpBoundaryTests.Retry.cs,HttpRouteCatalogFixture.cs}` -- Standalone package discovery tests + composed host admission & duplicate/missing checks.
 - `docs/ci-cd.md` -- Record v3.0.0 migration/versioning guidance and composed consumer validation.
-- **Keep unchanged:** `Contracts`, `ReadModels`, `Server/Compatibility/ReadModelTypeForwards.cs`, `ServiceDefaults`, `tools/release-packages.json`, `.github/workflows/`.
+- **Keep unchanged:** `Contracts`, `ReadModels`, `Server/Compatibility/ReadModelTypeForwards.cs`, `ServiceDefaults`, `../../../../../tools/release-packages.json`, `.github/workflows/`.
 
 ## Tasks & Acceptance
 
@@ -81,13 +80,13 @@ context:
 - [x] [Review][Patch] Improve the Timesheets 3.0.0 route discovery migration guide for external NuGet consumers: move maintainer commit instructions out of the consumer lead, warn that `TimesheetsProjectionRouteCatalogDeclarations.Commands` silently returns `[]` with no `[Obsolete]` compiler warning, and add before/after discovery guidance for `Commands` and `ReceiverMethods` (`medium`, `blind-hunter`) [docs/ci-cd.md:153-176]
 - [x] [Review][Patch] Assert `route.Domain == "timesheets"` inside `VerifyBinding` in the packed composed consumer (`low`, `blind-hunter+edge-case-hunter`; `RouteCatalogValidator.ValidateDeclaration` and `ValidateOperationContract` are already invoked by `CompiledRouteCatalogDeclarations`) [tools/package-consumers/Composed.cs:78-93]
 - [x] [Review][Patch] Replace the wildcard `_` arm for `"wrong-schema"` in `ObservationTransform` with an explicit `"wrong-schema"` case and throw `ArgumentOutOfRangeException` on unknown scenario names (`low`, `edge-case-hunter`) [tests/Hexalith.Timesheets.IntegrationTests/MagicLinkConfirmationHttpBoundaryTests.RouteCatalog.cs:60]
-- [x] [Review][Defer] AppHost split-owner declaration assembly selection (`"Hexalith.Timesheets.dll"`) is unverified in normal CI/local test suites (`medium`, `verification-gap+blind-hunter`) [src/Hexalith.Timesheets.AppHost/Program.cs:259-260] — deferred: exercising `PrepareEventStoreDevelopmentOwnerAsync` without violating Story 6.6's single-line AppHost boundary requires Story 3.6's isolated Dapr/Aspire runtime lane (tracked in `deferred-work.md`).
+- [x] [Review][Defer] AppHost split-owner declaration assembly selection (`"Hexalith.Timesheets.dll"`) is unverified in normal CI/local test suites (`medium`, `verification-gap+blind-hunter`) [src/Hexalith.Timesheets.AppHost/Program.cs:259-260] — deferred: exercising `PrepareEventStoreDevelopmentOwnerAsync` without violating Story 6.6's single-line AppHost boundary requires Story 3.6's isolated Dapr/Aspire runtime lane (tracked in `../../../deferred-work.md`).
 
 #### Rejected
 
 - `low` (`blind-hunter`): `TimesheetsHostRouteCatalogDeclarations` direct static forwarding of `Commands`/`ReceiverMethods` and startup-only recomputation of `Routes`/`Operations` — `ValidateSplitAdapters` and `RequireComplete` already enforce consistency, `ToDictionary()` creates a fresh instance per read (no shared mutation), and caching or reflective forwarding adds complexity for negligible startup-only cost.
 - `low` (`blind-hunter`): `write_consumer` snippet lookup by directory name and appending top-level statements after local functions — valid C# for all current snippets (no type declarations), appended version check touches only already-loaded assemblies, and restructuring adds complexity for an unlikely everyday issue.
-- `low` (`blind-hunter`): Spec frontmatter `status: 'done'` vs `sprint-status.yaml` `review` — rejected per review triage rule (findings whose fix is to edit the spec under review are rejected; sprint status is synced at review completion).
+- `low` (`blind-hunter`): Spec frontmatter `status: 'done'` vs `../../../archive-v6/sprint-status.yaml` `review` — rejected per review triage rule (findings whose fix is to edit the spec under review are rejected; sprint status is synced at review completion).
 - `low` (`edge-case-hunter`): `verify_restored_candidates` empty `package_ids` tuple — unreachable from any caller (`main()` always supplies 1-tuples from `load_manifest()` or 2-tuple `COMPOSED_PACKAGES`), so adding a defensive branch adds complexity for an unreachable internal input.
 - `false` (`edge-case-hunter`): `write_consumer` empty or dotless `package_ids` — disproven because `main()` only passes manifest-validated `Hexalith.Timesheets.*` IDs and `COMPOSED_PACKAGES`, and a dotless ID already fails loudly with `IndexError`.
 
@@ -169,7 +168,7 @@ context:
 | Blind | `ProjectionBackedApprovedTimeLedgerReader` skips non-Project entries before checking superseded Project rows and certifies `CanUseForExport = true` on filtered unscoped reads | medium | defer | Verified at `ProjectionBackedApprovedTimeLedgerReader.cs:86-90,122`; introduced in Story 6.7 (`5e2cf95`), not Story 6.6. |
 | Blind | `ProjectTimeEntryWorkflowSubmission` omits `CorrelationId` verification, disables transient retries, and lacks unit tests | medium | defer | Verified at `ProjectTimeEntryWorkflowSubmission.cs:63-77`; introduced in Story 6.7 (`5e2cf95`), not Story 6.6. |
 | Blind | `ProjectTimeEntryEventStoreReceiver` blocks `ApproveTimeEntry` when the recorded Activity Type is retired from new capture | medium | defer | Verified at `ProjectTimeEntryEventStoreReceiver.cs:111-117`; introduced in Story 6.7 (`5e2cf95`), not Story 6.6. |
-| Blind | Standalone discovery checks omit concrete handler exhaustiveness and `ConfiguredHostEnrollsCompleteOwnerInSdkDevelopmentBootstrap` omits `AdmissionPolicies` | medium | patch | Verified in `tools/package-consumers/Server.cs`, `CommandRouteCatalogDiscoveryTests.cs`, `ProjectionRouteCatalogDiscoveryTests.cs`, and `MagicLinkConfirmationHttpBoundaryTests.RouteCatalog.cs:151-166`; patched with exhaustiveness and adapter/`AdmissionPolicies` assertions. |
+| Blind | Standalone discovery checks omit concrete handler exhaustiveness and `ConfiguredHostEnrollsCompleteOwnerInSdkDevelopmentBootstrap` omits `AdmissionPolicies` | medium | patch | Verified in `../../../../../tools/package-consumers/Server.cs`, `CommandRouteCatalogDiscoveryTests.cs`, `ProjectionRouteCatalogDiscoveryTests.cs`, and `MagicLinkConfirmationHttpBoundaryTests.RouteCatalog.cs:151-166`; patched with exhaustiveness and adapter/`AdmissionPolicies` assertions. |
 | Blind | Missing test coverage for `CommitProjectTimeEntry*` `CreateIntent`, `StoredTimeEntryApproved*` deserialization, and `TimeEntryState.Apply` null-wrapper guards | medium | defer | Verified in `TimesheetsRouteCatalogDeclarations.cs:74-75`, `TimeEntryState.cs:169-172`, and tests; introduced in Story 6.7 (`5e2cf95`), not Story 6.6. |
 | Blind | `ProjectWorkflowHostTests` omits contributor-scoped ledger reads, cross-contributor denial, `TenantReader` write refusal, `Work`-filter denial, and `OriginalActorId != UserId` refusal | medium | defer | Verified across `ProjectWorkflowHostTests.cs`; introduced in Story 6.7 (`5e2cf95`), not Story 6.6. |
 | Blind | `verify_restored_candidates` uses case-sensitive `package_id + "/" + version` lookup while other checks use `.casefold()`, and version check runs after unsubscribing `AssemblyLoad` | low | patch | Case-sensitive lookup verified at `scripts/validate-consumer-package-references.py:54` and patched to case-insensitive with unit test; appended version check touches only already-loaded `SURFACES` types. |
@@ -203,7 +202,7 @@ context:
 | Blind | `ProjectTimeEntryWorkflowSubmission.cs` uses default `enforceRecordingStatus: false`, omits `status.CorrelationId == messageId`, and lacks unit tests | medium | defer | carried: Verified at `ProjectTimeEntryWorkflowSubmission.cs:63-77`; introduced in Story 6.7 (`5e2cf95`), not Story 6.6. |
 | Blind | `ExternalContributionEndpoints.cs:87-100` leaves `POST /{timeEntryId}/confirm` with pre-identity minimal-API `JsonElement?` binding and `.Accepts<ConfirmExternalTimeEntry>("application/json")` | medium | defer | Verified at `ExternalContributionEndpoints.cs:87-100`; asymmetric with `POST /` hardened in Story 6.5 (`5af6ab2`), not Story 6.6. |
 | Blind | `TimesheetsHostRouteCatalogDeclarations.cs:22` forwards `Commands` without checking `Projections.Commands` is empty or `Commands` matches command `Routes` | low | reject | `TimesheetsProjectionRouteCatalogDeclarations.Commands` is compile-time empty and already verified by unit and packed-consumer tests, `TimesheetsRouteCatalogDeclarations.Routes` derives directly from `Commands`, and adding runtime guards adds complexity for an invariant already enforced by `RequireComplete` and `ValidateSplitAdapters`. |
-| Blind | `tools/package-consumers/Server.cs` omits direct `Routes`/`.Operations` checks and the test suite omits Story 6.7 `CreateIntent`, `StoredTimeEntryApproved*`, `TimeEntryState.Apply`, and Project workflow cases | medium | defer | `Server.cs:50-51` already invokes `TimesheetsRouteCatalogDeclarations.Routes` and `.Operations` via `CompiledRouteCatalogDeclarations.Read`/`ReadOperations` (disproven); carried: Story 6.7 test-coverage gaps (`5e2cf95`, not Story 6.6). |
+| Blind | `../../../../../tools/package-consumers/Server.cs` omits direct `Routes`/`.Operations` checks and the test suite omits Story 6.7 `CreateIntent`, `StoredTimeEntryApproved*`, `TimeEntryState.Apply`, and Project workflow cases | medium | defer | `Server.cs:50-51` already invokes `TimesheetsRouteCatalogDeclarations.Routes` and `.Operations` via `CompiledRouteCatalogDeclarations.Read`/`ReadOperations` (disproven); carried: Story 6.7 test-coverage gaps (`5e2cf95`, not Story 6.6). |
 | Blind | `src/Hexalith.Timesheets.AppHost/Program.cs:259-260` split-owner preparation is unverified against the current 16-route inventory in CI/local suites | medium | defer | carried: The configuration-only probe exits before owner preparation; private runtime qualification remains in Story 3.6. |
 | Edge case | `MagicLinkDurableSubmissionService.cs:700-706` enables missing-status recovery on `ResultPayloadOmissionReason.PublishFailed` | medium | defer | carried: Verified at `MagicLinkDurableSubmissionService.cs:700-706`; introduced in Story 6.5 (`2204928`/`5af6ab2`), not Story 6.6. |
 | Edge case | `ApprovedTimeLedgerProjectionHandler.cs:73-74` throws unhandled `NullReferenceException` when `request.Events` deserializes as `[null]` | medium | defer | Verified at `ApprovedTimeLedgerProjectionHandler.cs:73-74`; `[var single]` matches `[null]` and `NullReferenceException` escapes `IsInvalidEvidence`; introduced in Story 6.7 (`5e2cf95`), not Story 6.6. |
@@ -260,3 +259,32 @@ context:
 - Post-review patch verification (2026-11-28/29): Debug/source and Release/package builds passed with zero warnings/errors (`-warnaserror`); all 6 full Debug xUnit v3 suites passed (3,309 passed, 5 expected skips, 0 failures: ArchitectureTests 95, Contracts.Tests 109, Works.Tests 76, Server.Tests 1,080, Projections.Tests 802, IntegrationTests 1,147 passed / 5 skipped); NuGet pack/validate and all 7 consumers (`0.0.0-ci-test`), 36/36 Python tests (`scripts/tests`), and Release AppHost configuration-only guards all passed.
 - Re-review patch verification (2026-11-29): `python3 -m unittest discover -s scripts/tests -v` passed 37/37 tests (including `test_main_orchestrates_six_manifest_and_composed_consumers`); Release configuration-only AppHost guards passed; NuGet pack/validate and all 7 consumers (`0.0.0-ci-test`, 6 isolated + Composed) passed; Debug/source and Release/package `Hexalith.Timesheets.slnx` restores and `-warnaserror` builds passed with 0 warnings/errors; all 6 full Debug xUnit v3 suites passed after the `docs/ci-cd.md` `AddEventStoreDevelopmentDomainCatalog` review patch (3,309 passed, 5 expected skips, 0 failures: ArchitectureTests 95, Contracts.Tests 109, Works.Tests 76, Projections.Tests 802, Server.Tests 1,080, IntegrationTests 1,147 passed / 5 skipped), and Release activation tests passed (3/3 including `missing-server-owner` `RouteCatalogRefusalReason.Inventory` assertion).
 - Third-pass patch verification (2026-11-29): `python3 -m unittest discover -s scripts/tests` passed 37/37 tests; the Debug/source `Hexalith.Timesheets.slnx` restore and `-warnaserror` build passed with 0 warnings/errors (restored through the default NuGet cache because `/tmp/dotnet-cli-home` holds a `stackexchange.redis/3.4.35` entry without its nuspec, `NU5037`); focused Debug xUnit v3 runs passed: IntegrationTests 7/7 (new `AppHostSplitOwnerPreparationNamesComposedHostDeclarationsAndServerAdapters`, `ComposedCatalogRequiresEveryInstalledOwnerAndMatchingReceiver`, the three `FixtureCatalogActivationRejectsChangedOwnerInventoryWithoutStateWrite` cases, `ConfiguredHostEnrollsCompleteOwnerInSdkDevelopmentBootstrap`, and `InternalCommandCatalogUsesExactPayloadsAndRejectsChangedIntent`), `CommandRouteCatalogDiscoveryTests` 1/1, `ProjectionRouteCatalogDiscoveryTests` 1/1, and ArchitectureTests 95/95.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Validate clean packed Projections-only and composed consumers. Compare the supported routes and receivers, rejecting missing or duplicate declarations.
+- Epic requirements — R14
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+As a package consumer, I want the published Projections inventory to work in an application that installs only its declared dependencies.
+
+**Acceptance criteria**
+
+- In an isolated NuGet consumer, install the candidate Projections package alone. Enumerate its supported discovery surface without loading Server. Specify migration and versioning for the existing public combined members and assembly discovery attribute.
+- Place complete discovery with the composition that installs both inventories. In a second clean consumer, compare routes, operations and receiver methods against all installed commands and named projections, including additions from this epic. For the v2.1.1 baseline the comparison is four plus four. Fail on missing or duplicate declarations.
+- Run both consumers against packed artifacts in the existing package-validation lane. Preserve complete owner admission in the composed host.
+
+## Original build metadata
+
+~~~yaml
+title: 'Support independent and composed route discovery'
+type: 'feature'
+created: '2026-11-28'
+status: 'done'
+baseline_commit: 'e28c715ce90da75e86e55f1b0eefb1c955cbfc8b'
+route: 'dispatch'
+review_loop_iteration: 0
+context:
+  - '{project-root}/_bmad-output/implementation-artifacts/epic-6-context.md'
+~~~

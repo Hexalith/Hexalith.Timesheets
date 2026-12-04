@@ -1,10 +1,15 @@
 ---
-baseline_commit: aca8f7a
+ticket: 10
+status: "done"
+type: "feature"
+title: "Implement Work Reference Validation Adapter"
+v6_key: "1-10-implement-work-reference-validation-adapter"
+baseline_revision: "aca8f7af2f277c951a2852a42b6a44054d7b17eb"
 ---
 
 # Story 1.10: Implement Work Reference Validation Adapter
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -61,10 +66,10 @@ so that trust-bearing Work capture does not depend on unavailable defaults.
 
 ### Source Documents Loaded
 
-- Loaded `{epics_content}` from `_bmad-output/planning-artifacts/epics.md` (Story 1.10 + FR/NFR inventory + coverage maps).
-- Loaded `{architecture_content}` from `_bmad-output/planning-artifacts/architecture.md` (reference-validation model, service/data boundaries, validation/communication patterns, reference-validation adapter maturity note).
+- Loaded `{epics_content}` from `_bmad-output/initiative-timesheets/archive-v6/epics.md` (Story 1.10 + FR/NFR inventory + coverage maps).
+- Loaded `{architecture_content}` from `_bmad-output/initiative-timesheets/architecture/architecture.md` (reference-validation model, service/data boundaries, validation/communication patterns, reference-validation adapter maturity note).
 - Loaded persistent project facts from `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Projects`, `Hexalith.Conversations`, and `Hexalith.FrontComposer` `project-context.md` files.
-- Loaded previous-story intelligence from `1-9-project-ai-assisted-time-capture-metrics.md`, the foundational `1-7-record-draft-time-entry-against-project-or-work.md`, and `epic-1-retro-2026-06-19.md`.
+- Loaded previous-story intelligence from `story-project-ai-assisted-time-capture-metrics-plan.md`, the foundational `story-record-draft-time-entry-against-project-or-work-plan.md`, and `../../../archive-v6/epic-1-retro-2026-06-19.md`.
 - Read the live source for the Timesheets reference-validation seam, `TimesheetsAccessGuard`, DI registration, the Epic-4 `IWorkPlannedEffortProvider` model, and the `Hexalith.Works` `get-work-item` query + `WorkItemView`, plus the EventStore `IDomainQueryInvoker`/`QueryEnvelope`/`QueryResult` consumer contracts.
 
 ### Epic And Story Context
@@ -249,18 +254,18 @@ Freshness limitation: `WorkItemView` exposes only `LatestAcceptedSourceSequence`
 
 ## References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-1-10-Implement-Work-Reference-Validation-Adapter`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#Functional-Requirements` (FR2, FR23)]
-- [Source: `_bmad-output/planning-artifacts/epics.md#NonFunctional-Requirements` (NFR1, NFR3, NFR8)]
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-1-7-Record-Draft-Time-Entry-Against-Project-Or-Work` (launch-readiness dependency note)]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Service-Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Integration-Points` (Reference-validation adapter maturity, Readiness repair 2026-06-20)]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Process-Patterns` (Validation/Error-Handling/Loading patterns)]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Reference-validation-model`]
-- [Source: `_bmad-output/implementation-artifacts/1-7-record-draft-time-entry-against-project-or-work.md`]
-- [Source: `_bmad-output/implementation-artifacts/1-9-project-ai-assisted-time-capture-metrics.md`]
-- [Source: `_bmad-output/implementation-artifacts/epic-1-retro-2026-06-19.md`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-1-10-Implement-Work-Reference-Validation-Adapter`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Functional-Requirements` (FR2, FR23)]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#NonFunctional-Requirements` (NFR1, NFR3, NFR8)]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-1-7-Record-Draft-Time-Entry-Against-Project-Or-Work` (launch-readiness dependency note)]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Service-Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Integration-Points` (Reference-validation adapter maturity, Readiness repair 2026-06-20)]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Process-Patterns` (Validation/Error-Handling/Loading patterns)]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Reference-validation-model`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-record-draft-time-entry-against-project-or-work-plan.md`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-project-ai-assisted-time-capture-metrics-plan.md`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epic-1-retro-2026-06-19.md`]
 - [Source: `src/Hexalith.Timesheets.Server/References/IWorkReferenceValidator.cs`]
 - [Source: `src/Hexalith.Timesheets.Server/References/DenyAllWorkReferenceValidator.cs`]
 - [Source: `src/Hexalith.Timesheets.Server/References/ReferenceValidationResult.cs`]
@@ -323,7 +328,7 @@ Claude Opus 4.8 (claude-opus-4-8, 1M context) — BMAD dev-story workflow.
 - **Composed-service proof (Epic 1 retro, AC4):** DI-resolved `TimesheetsAccessGuard` proven to invoke the concrete adapter when registered (allow + deny-on-NotFound), and to still fail closed via `DenyAllWorkReferenceValidator` when not registered.
 - **Freshness limitation (Q3):** `WorkItemView` exposes no degraded flag, so the adapter cannot detect a stale/rebuilding Works projection from the view alone; accepted with a documented limitation (behavior note).
 - **Boundary test extension:** `AuthorityBoundaryTests.Server_authority_context_is_defined_only_in_the_server_kernel` was extended to permit `Hexalith.Timesheets.Works` (the first concrete adapter legitimately consumes the Server-owned `IWorkReferenceValidator` seam, hence `TimesheetsRequestContext`). The public-surface guarantee is still enforced by the sibling test for Contracts/Client.
-- **Behavior note:** `_bmad-output/implementation-artifacts/1-10-works-reference-validation-adapter-behavior.md` documents the chosen path, mapping, freshness limitation, tenant scoping, and host binding — unblocking Story 1.7 launch-readiness for Work references.
+- **Behavior note:** `_bmad-output/initiative-timesheets/archive-v6/1-10-works-reference-validation-adapter-behavior.md` documents the chosen path, mapping, freshness limitation, tenant scoping, and host binding — unblocking Story 1.7 launch-readiness for Work references.
 
 ### File List
 
@@ -341,14 +346,14 @@ Claude Opus 4.8 (claude-opus-4-8, 1M context) — BMAD dev-story workflow.
 - `tests/Hexalith.Timesheets.Works.Tests/WorksReferenceValidationCompositionTests.cs`
 
 **Added (docs):**
-- `_bmad-output/implementation-artifacts/1-10-works-reference-validation-adapter-behavior.md`
+- `_bmad-output/initiative-timesheets/archive-v6/1-10-works-reference-validation-adapter-behavior.md`
 
 **Modified:**
 - `Hexalith.Timesheets.slnx` (registered the new adapter + adapter-tests projects)
 - `tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/DependencyDirectionTests.cs` (new Server/Contracts no-Works/EventStore boundary test)
 - `tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/DiagnosticsPrivacyTests.cs` (new adapter log/serialize/copy privacy fitness test)
 - `tests/Hexalith.Timesheets.Server.Tests/AuthorityBoundaryTests.cs` (permit the sanctioned adapter project to consume the Server authority-context seam)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (1.10 → in-progress → review)
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml` (1.10 → in-progress → review)
 
 ## Senior Developer Review (AI)
 
@@ -377,3 +382,190 @@ Claude Opus 4.8 (claude-opus-4-8, 1M context) — BMAD dev-story workflow.
 |---|---|
 | 2026-06-22 | Implemented Story 1.10: concrete `WorksQueryWorkReferenceValidator` consuming the Works `get-work-item` query via the `IWorksQueryChannel` port; fail-closed state mapping; `AddTimesheetsWorksReferenceValidation` DI extension; adapter unit + composed-service tests; kernel-boundary and adapter-privacy fitness tests; adapter behavior note. Status → review. |
 | 2026-06-22 | Senior Developer Review (AI): build + Works (39) / Architecture (23) / Server (379) suites verified green. Auto-fixed 3 Medium findings (File List omission of the edge-case test file; stale "25 passed" test count → 39; doc reference to non-existent `DomainQueryInvokerWorksQueryChannel` replaced with a compilable host-defined adapter example) and 1 Low finding (AC4 stale/unauthorized coverage note). 0 Critical. Status → done. |
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Validate authorized and rejected Work references through the owner boundary, including missing and unavailable lookups, without copying Work-owned facts.
+- Epic requirements — R2, R10
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR2, FR23, NFR1, NFR3, NFR8
+
+As a contributor or system integrator,
+I want Work references validated through a concrete Works-owned query or approved adapter bridge,
+So that trust-bearing Work capture does not depend on unavailable defaults.
+
+**Acceptance Criteria:**
+
+**Given** Timesheets validates a Work Reference for submitted, approved, corrected, exported, or magic-link-confirmed time
+**When** the Works validation adapter is configured
+**Then** validation uses either a Works-owned consumer query or a Timesheets adapter over a Works EventStore projection
+**And** Timesheets stores only stable Work references and source/freshness metadata.
+
+**Given** Works authority is unavailable, stale, cross-tenant, ambiguous, disabled, unauthorized, or missing
+**When** a trust-bearing Work write is evaluated
+**Then** the command fails closed according to Timesheets policy
+**And** no Work lifecycle state, names, descriptions, ownership details, or protected identifiers are copied or leaked.
+
+**Given** Work validation succeeds
+**When** Timesheets persists or projects Time Entry evidence
+**Then** durable Timesheets data remains reference-only
+**And** display hydration remains read-time, freshness-aware, and non-authoritative.
+
+**Given** Work validation tests run
+**When** they cover available, stale, unavailable, unauthorized, cross-tenant, ambiguous, disabled, missing, duplicate, and replayed Works states
+**Then** trust-bearing paths fail closed or succeed deterministically according to policy
+**And** the adapter behavior is documented before Story 1.7 is claimed launch-ready for Work references.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: aca8f7a
+~~~
+
+## Prior builds
+
+These records document individual build increments. Their historical statuses do not override the story status above.
+
+### 1-10-works-reference-validation-adapter-behavior.md
+
+[Unchanged original record](../../../archive-v6/1-10-works-reference-validation-adapter-behavior.md)
+
+<details>
+<summary>Original build record</summary>
+
+# Work Reference Validation Adapter — Behavior Note (Story 1.10)
+
+Status: implemented 2026-06-22. Unblocks the Work-reference path for Story 1.7 launch-readiness.
+
+## Chosen integration path
+
+**Consume the Hexalith.Works `get-work-item` consumer query** (domain `work`, query type
+`get-work-item`) over the EventStore domain-service query channel. The architecture note claiming Works
+exposes no consumer query was outdated; `GetWorkItemQueryHandler` + `WorkItemView` ship today, are
+tenant-scoped, and are already fail-closed (`WorkItemView.NotFound`). The heavier
+"Timesheets-owned Works EventStore projection" alternative was **not** chosen — it is unnecessary given
+the consumer query, and would duplicate Works-owned state.
+
+## Where the code lives (project placement — Open Question Q4)
+
+- Seam + fail-closed default stay in the pure kernel: `src/Hexalith.Timesheets.Server/References/`
+  (`IWorkReferenceValidator`, `DenyAllWorkReferenceValidator`). **Unchanged.**
+- Concrete adapter lives in a **new** `src/Hexalith.Timesheets.Works` project (default Q4 choice;
+  reusable by Story 4.8's planned-effort provider):
+  - `WorksQueryWorkReferenceValidator` — the concrete `IWorkReferenceValidator`.
+  - `IWorksQueryChannel` — a thin Timesheets-owned port over the EventStore query channel.
+  - `WorksReferenceValidationServiceCollectionExtensions.AddTimesheetsWorksReferenceValidation()`.
+
+### Why `IWorksQueryChannel` instead of injecting `IDomainQueryInvoker` directly
+
+`Hexalith.EventStore.Queries.IDomainQueryInvoker` is defined in the EventStore **web host** project.
+Referencing that host from a clean domain-adapter library drags in the full ASP.NET/Dapr/Redis/JWT
+closure and produces unresolvable transitive assembly-version conflicts (MSB3277:
+`Microsoft.IdentityModel.Tokens`, `StackExchange.Redis`) under warnings-as-errors. The adapter therefore
+depends on a narrow port `IWorksQueryChannel` whose signature mirrors `IDomainQueryInvoker` exactly
+(`Task<QueryResult> InvokeAsync(QueryEnvelope, CancellationToken)`) and needs only the light
+`Hexalith.EventStore.Contracts`. The composed host supplies the implementation with a small pass-through
+adapter. That adapter is defined **in the host** (not in this library) because `IDomainQueryInvoker` lives
+in the EventStore web host that this library deliberately does not reference:
+
+```csharp
+internal sealed class DomainQueryInvokerWorksQueryChannel(IDomainQueryInvoker invoker) : IWorksQueryChannel
+{
+    public Task<QueryResult> InvokeAsync(QueryEnvelope query, CancellationToken cancellationToken)
+        => invoker.InvokeAsync(query, cancellationToken);
+}
+
+// in the host's service registration:
+services.AddSingleton<IWorksQueryChannel, DomainQueryInvokerWorksQueryChannel>();
+```
+
+This keeps the kernel boundary intact, keeps the adapter a light/conflict-free library, still consumes
+the real Works query over the real `QueryEnvelope`/`QueryResult` wire contract, and is reusable by 4.8.
+
+## Registration (fail-closed by default)
+
+`AddTimesheetsServerKernel` keeps `TryAddSingleton<IWorkReferenceValidator, DenyAllWorkReferenceValidator>()`.
+`AddTimesheetsWorksReferenceValidation()` uses `services.Replace(...)` so the concrete validator wins
+regardless of call order. When the extension is **not** invoked, the kernel default keeps denying Work
+writes — preserving the Story 1.7 guarantee. `TimesheetsAccessGuard` gate order and the
+`ReferenceValidationState → TimesheetsDenialCategory` mapping are **unchanged**; only the injected
+implementation becomes concrete.
+
+## State mapping (fail-closed)
+
+Tenant authority is taken from `TimesheetsRequestContext.Tenant` (request authority), never from a
+caller-supplied field. The `QueryEnvelope` is built with `TenantId = context.Tenant`, `Domain = "work"`,
+`QueryType = "get-work-item"`, `AggregateId = work.WorkId`.
+
+| `WorkItemView` condition | `ReferenceValidationState` | Trust-bearing write |
+|---|---|---|
+| Missing tenant context | `Unavailable` | Deny (authority cannot be consulted) |
+| Transport/timeout/non-success `QueryResult`, empty/garbled payload | `Unavailable` | Deny (never `Valid`) |
+| `Found == false` (missing or not-yet-projected) | `InvalidReference` *(Q1 default)* | Deny |
+| `view.TenantId` ≠ request tenant | `TenantMismatch` | Deny (defensive; cross-tenant id already resolves NotFound) |
+| `Status ∈ {Created, Assigned, Queued, InProgress}` | `Valid` | Allow |
+| `Status == Completed` | `Valid` *(Q2 default: historical capture)* | Allow |
+| `Status == Suspended` | `DisabledOrArchived` *(Q2 default)* | Deny |
+| `Status ∈ {Cancelled, Rejected, Expired}` | `DisabledOrArchived` | Deny |
+| `Status == Unknown` while `Found` | `Ambiguous` | Deny (should not occur) |
+
+`OperationCanceledException` propagates (caller intent), never converted to a denial. All other
+exceptions fail closed to `Unavailable`.
+
+## Open Questions — resolved defaults applied
+
+- **Q1 NotFound → `InvalidReference`.** Both NotFound meanings deny; `InvalidReference` is the surfaced category.
+- **Q2 `Completed → Valid`, `Suspended → DisabledOrArchived`.** Confirm with the time-capture policy owner;
+  changing them is a one-line switch arm + the matching `[InlineData]` test rows.
+- **Q3 Freshness limitation accepted, documented (below).**
+- **Q4 New `src/Hexalith.Timesheets.Works` project** (reusable by 4.8).
+
+## Freshness limitation (Q3)
+
+`WorkItemView` exposes only `LatestAcceptedSourceSequence` (a monotonic sequence) and **no**
+degraded/rebuilding flag (that lives on the internal `WorkItemRollUp.Degraded`, outside the consumer
+view). The adapter therefore cannot positively detect a stale/rebuilding Works projection from
+`WorkItemView` alone, so it never returns `Stale`; it fails closed to `Unavailable` only on transport
+failure. If trust-bearing writes must additionally fail closed on Works projection staleness, that
+requires either a Works-side consumer-view extension (out of scope, needs Works approval) or the
+EventStore-projection path where Timesheets owns freshness. The consumer-query freshness contract is
+accepted for this story with this documented limitation.
+
+## References-only / privacy
+
+The adapter returns only a typed `ReferenceValidationResult` (state + generic, existence-non-disclosing
+reason). It never logs, never serializes outward, and never copies Works lifecycle status, names,
+descriptions, ownership, effort (`Estimated`/`Done`/`Remaining`/`Unit`), or `Parent` into Timesheets
+events, state, projections, contracts, metadata, or logs. Only the stable `WorkId` (already captured by
+the Time Entry path) crosses the boundary. A fitness test
+(`DiagnosticsPrivacyTests.Works_reference_adapter_does_not_log_serialize_or_copy_works_owned_state`)
+enforces this, and a boundary test
+(`DependencyDirectionTests.Server_and_contracts_take_no_works_or_eventstore_reference`) keeps the kernel
+and contracts free of Works/EventStore references.
+
+## Test evidence
+
+- `tests/Hexalith.Timesheets.Works.Tests` — 39 tests: every Works state → expected state (incl. the
+  active set, `Completed`, `Suspended`, `Cancelled/Rejected/Expired`, `Unknown`), NotFound, tenant
+  mismatch, transport failure, empty payload, missing tenant (no Works call), cancellation propagation,
+  tenant-scoped envelope assertion, and duplicate/replayed-read determinism. Edge-case suite
+  (`WorksQueryWorkReferenceValidatorEdgeCaseTests`) additionally covers envelope audit propagation
+  (actor → `UserId`, correlation-id fallback when the actor is missing), case-insensitive tenant
+  matching, and the fail-fast null-argument contract (null channel/context/work).
+- **AC4 state coverage note.** AC4 enumerates "stale" and "unauthorized" Works states. The consumer
+  `WorkItemView` exposes neither as a positive signal, so both are covered by their observable
+  manifestations under this adapter's fail-closed contract: a *stale/rebuilding* Works projection is not
+  detectable from the view (see Freshness limitation) and any transport-level staleness fails closed to
+  `Unavailable`; an *unauthorized/cross-tenant* Work resolves to `NotFound` (→ `InvalidReference`) via the
+  tenant-scoped roll-up key, or to `TenantMismatch` via the defensive tenant re-assertion — both denied and
+  both exercised by tests. The adapter therefore never returns `Stale` or `Unauthorized`.
+- Composed-service proof (Epic 1 retro requirement): the DI-resolved `TimesheetsAccessGuard` invokes the
+  concrete adapter when registered (allow path + deny-on-NotFound path), and still fails closed via
+  `DenyAllWorkReferenceValidator` when the adapter is not registered. Registration wins in both call
+  orders relative to `AddTimesheetsServerKernel`.
+- Full solution builds with `-warnaserror` (0 warnings, 0 errors). Suites run green via the built
+  xUnit v3 executables (VSTest socket is blocked in the sandbox, per Stories 1.1–1.9).
+
+</details>

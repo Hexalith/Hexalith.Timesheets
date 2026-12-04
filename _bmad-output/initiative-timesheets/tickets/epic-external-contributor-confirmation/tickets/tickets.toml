@@ -1,0 +1,85 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Expose External Contributor Confirmation API"
+description = "Submit or confirm Time Entries through an API-only surface."
+verify = "Exercise authorized external submission with tenant and Party verification and check that invalid callers obtain no protected evidence or accepted write."
+covers = ["R1", "R2"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-1-expose-external-contributor-confirmation-api"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Issue Scoped Magic-Link Confirmation Capabilities"
+description = "Issue a scoped Magic-Link Confirmation capability for one external contribution."
+verify = "Issue a scoped, expiring, single-use capability and verify issuance eligibility and uniform invalid outcomes."
+covers = ["R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-2-issue-scoped-magic-link-confirmation-capabilities"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Confirm Time Through Magic Link"
+description = "Confirm a scoped proposed Time Entry from a magic link."
+verify = "Confirm once through a valid link, verify the recorded effect, and refuse retries or invalid capabilities without revealing details."
+covers = ["R2", "R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-3-confirm-time-through-magic-link"
+references = ["design — _bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md", "experience — _bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md"]
+
+[[entry]]
+id = 4
+type = "story"
+title = "Adjust Time Through Magic Link"
+description = "Adjust allowed fields in a scoped magic-link confirmation."
+verify = "Adjust only the permitted link-scoped values and record auditable lineage while enforcing policy and token outcome privacy."
+covers = ["R2", "R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-4-adjust-time-through-magic-link"
+references = ["design — _bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md", "experience — _bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md"]
+
+[[entry]]
+id = 5
+type = "story"
+title = "Reject Invalid Confirmation Links Without Resource Disclosure"
+description = "Reject Invalid Confirmation Links Without Resource Disclosure."
+verify = "Compare observable responses and diagnostics across invalid, expired, used, revoked, unauthorized, and unknown link conditions without exposing protected facts."
+covers = ["R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-5-reject-invalid-confirmation-links-without-resource-disclosur"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Implement EventStore-Backed Magic-Link State Loading"
+description = "Implement EventStore-Backed Magic-Link State Loading."
+verify = "Qualify persisted magic-link loading across deployed authority, inventory, continuity, and shared rebuild checks. Distinguish current graph evidence from historical local runs."
+covers = ["R3", "R4", "R5"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "3-6-implement-eventstore-backed-magic-link-state-loading"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Prove Magic-Link No-Disclosure at the HTTP Boundary"
+description = "Prove Magic-Link No-Disclosure at the HTTP Boundary."
+verify = "Exercise the deployed ingress, sidecar, and application boundaries and compare public failures and diagnostics for protected-data disclosure."
+covers = ["R3"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "3-7-prove-magic-link-no-disclosure-at-the-http-boundary"

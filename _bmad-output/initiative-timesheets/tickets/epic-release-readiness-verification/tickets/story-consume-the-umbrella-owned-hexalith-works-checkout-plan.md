@@ -1,18 +1,13 @@
 ---
-title: 'Consume the umbrella-owned Hexalith.Works checkout'
-type: 'refactor'
-created: '2026-09-08'
-status: 'done'
-baseline_commit: 'e3ea9ce2629e01745d7b9cdb451e302fd5162f6c'
-route: 'dispatch'
-review_loop_iteration: 1
-context:
-  - '{project-root}/references/Hexalith.AI.Tools/hexalith-llm-instructions.md'
-  - '{project-root}/references/Hexalith.AI.Tools/hexalith-git-instructions.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-5-context.md'
-  - '{project-root}/_bmad-output/planning-artifacts/architecture.md'
-  - '{project-root}/_bmad-output/planning-artifacts/sprint-change-proposal-2026-07-20.md'
+ticket: 3
+status: "done"
+type: "refactor"
+title: "Consume the Umbrella-Owned Hexalith.Works Checkout"
+v6_key: "5-3-consume-the-umbrella-owned-hexalith-works-checkout"
+baseline_revision: "e3ea9ce2629e01745d7b9cdb451e302fd5162f6c"
 ---
+
+# Story 5.3 — Consume the Umbrella-Owned Hexalith.Works Checkout
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
 
@@ -49,8 +44,8 @@ context:
 - `src/Hexalith.Timesheets.Works/Hexalith.Timesheets.Works.csproj` line 17 -- keep the Contracts-only `$(HexalithWorksRoot)` `ProjectReference`.
 - `src/Hexalith.Timesheets.Works/WorksQueryWorkReferenceValidator.cs`, `WorksQueryWorkPlannedEffortProvider.cs`, and `tests/Hexalith.Timesheets.Works.Tests/` -- 1.10 / 4.8 behavior; re-run, do not rewrite.
 - `tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/` -- `DependencyDirectionTests` is name-presence only; `ScaffoldGovernanceTests` is nested-`.git` only; `LaunchReadinessTests` is the Story 5.2 doc-guard pattern; `RepositoryRoot` locates the repo. Add `WorksCheckoutGovernanceTests.cs`.
-- `docs/launch-readiness.md`, `docs/boundary-decision-record.md` line 32, `README.md`, and `_bmad-output/planning-artifacts/architecture.md` lines 262–275 and 890–892 -- stale or missing checkout guidance; do not flip overall launch `CONCERNS` to `PASS`.
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` -- `5-3-consume-umbrella-owned-hexalith-works-checkout: in-progress` during the review patch.
+- `docs/launch-readiness.md`, `docs/boundary-decision-record.md` line 32, `../../../../../README.md`, and `_bmad-output/initiative-timesheets/architecture/architecture.md` lines 262–275 and 890–892 -- stale or missing checkout guidance; do not flip overall launch `CONCERNS` to `PASS`.
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml` -- `5-3-consume-umbrella-owned-hexalith-works-checkout: in-progress` during the review patch.
 - `_bmad-output/implementation-artifacts/spec-move-submodules-to-references.md` -- later relocate that pinned Works under `references/`; keep that pin.
 - Do not change -- files under `references/Hexalith.Works/`, adapter mapping, host deny/unavailable defaults, or other module probes.
 
@@ -63,9 +58,9 @@ context:
 - [x] `tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/LaunchReadinessTests.cs` -- guard launch-readiness checkout-ownership evidence -- same honesty pattern as package currency.
 - [x] `docs/launch-readiness.md` -- record that `references/Hexalith.Works` is the default checkout and a root gitlink is forbidden, without claiming live Works host integration -- Story 5.1 / 5.2 evidence shape.
 - [x] `docs/boundary-decision-record.md` -- replace the root-level submodule claim with `references/Hexalith.Works` -- stop stale ownership language.
-- [x] `README.md` -- name `<workspace>/references/Hexalith.Works` as the sole default checkout; forbid `Hexalith.Timesheets/Hexalith.Works` init; include `Works.Tests` in the test command list -- docs AC.
-- [x] `_bmad-output/planning-artifacts/architecture.md` -- rewrite Workspace Dependency Ownership so this repo owns `references/Hexalith.Works`, sibling `../Hexalith.Works` is fallback, and a Timesheets-root Works path is forbidden -- remove the nested-Timesheets contradiction.
-- [x] `_bmad-output/implementation-artifacts/sprint-status.yaml` -- move `5-3-consume-umbrella-owned-hexalith-works-checkout` through in-progress then done -- keep sprint status honest.
+- [x] `../../../../../README.md` -- name `<workspace>/references/Hexalith.Works` as the sole default checkout; forbid `Hexalith.Timesheets/Hexalith.Works` init; include `Works.Tests` in the test command list -- docs AC.
+- [x] `_bmad-output/initiative-timesheets/architecture/architecture.md` -- rewrite Workspace Dependency Ownership so this repo owns `references/Hexalith.Works`, sibling `../Hexalith.Works` is fallback, and a Timesheets-root Works path is forbidden -- remove the nested-Timesheets contradiction.
+- [x] `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml` -- move `5-3-consume-umbrella-owned-hexalith-works-checkout` through in-progress then done -- keep sprint status honest.
 
 **Acceptance Criteria:**
 - Given Timesheets Git metadata is inspected, when `.gitmodules` and the index are read, then Works is declared only at `references/Hexalith.Works` and there is no repository-root `Hexalith.Works` gitlink.
@@ -80,16 +75,16 @@ context:
 Code review 2026-09-12 against baseline `e3ea9ce` (`7159a8e`, `8f2c50d`, `5b56d28`). Layers: blind-hunter, edge-case-hunter, verification-gap, acceptance-auditor. No layer failed.
 
 - [x] [Review][Patch] Six unrelated `references/` submodule gitlinks bumped inside a story that forbids it — **Decision 2026-09-12: keep the bumps under this story, then re-run and re-record the full test/build evidence at the bumped pins and note the scope expansion in this spec.** — Commit `5b56d28` bumps `Hexalith.Builds` `35c3d1e→a32cb42`, `Hexalith.Conversations`, `Hexalith.EventStore` `c6efdbb→6b0247a`, `Hexalith.FrontComposer`, `Hexalith.Projects`, `Hexalith.Tenants`. The frozen Never list says "Do not bump other submodule pointers"; the repo pitfall says "Do not stage `references/` submodule gitlinks unless the change owns that pointer". Two reach build inputs: the EventStore bump changes `AddHexalithEventStoreSecurity` (the AppHost's only host-wiring call) to create generated secret parameters and inject `HEXALITH_EVENTSTORE_CLIENT_USERNAME`/`_PASSWORD` into Keycloak; the Builds bump moves `HexalithFrontComposerVersion` `4.3.0→4.4.0` in the centrally imported catalog. All test evidence in the spec and launch-readiness is dated 2026-09-08, before these 2026-09-12 bumps; none was re-run. Options: revert the six gitlinks to baseline and land them in their own change, or keep them and re-run + re-record the full evidence under this story.
-- [x] [Review][Patch] AC5 is unmet — `dotnet build -warnaserror` fails on the pinned SDK while launch-readiness still publishes `Build | PASS` — **Decision 2026-09-12: raise `global.json` to SDK `10.0.400`, re-run restore/build/tests, and replace the launch-readiness Build evidence with the real results rather than waiving it.** — Verified now: `DOTNET_CLI_HOME=/tmp/dotnet-cli-home dotnet build Hexalith.Timesheets.slnx --no-restore -warnaserror -m:1 /nr:false` → `error CS9057`, `Build FAILED`, `1 Error(s)`; `dotnet build tests/Hexalith.Timesheets.Works.Tests/...` → 2 errors. Root cause is reproducible, not a stale artifact: `references/Hexalith.Builds/Props/Directory.Packages.props:198` pins `Microsoft.CodeAnalysis.CSharp` `5.9.0` while `global.json` pins SDK `10.0.302` (csc `5.6.0`). Present at baseline too, so pre-existing — but AC5 ("restore, build, ArchitectureTests, and Works.Tests run with warnings as errors, then they pass") does not hold as shipped, and the Works.Tests `76/76` evidence comes from a binary built with SDK `10.0.400` that cannot be reproduced on the pinned SDK. `docs/launch-readiness.md:65` is edited by this change (counts 44→50, new Works section) yet keeps `| Build | PASS | ... 0 warnings and 0 errors |`. Options: raise `global.json` to `10.0.400`, pin the analyzer's Roslyn, or record an explicit waiver and correct the Build row.
+- [x] [Review][Patch] AC5 is unmet — `dotnet build -warnaserror` fails on the pinned SDK while launch-readiness still publishes `Build | PASS` — **Decision 2026-09-12: raise `../../../../../global.json` to SDK `10.0.400`, re-run restore/build/tests, and replace the launch-readiness Build evidence with the real results rather than waiving it.** — Verified now: `DOTNET_CLI_HOME=/tmp/dotnet-cli-home dotnet build Hexalith.Timesheets.slnx --no-restore -warnaserror -m:1 /nr:false` → `error CS9057`, `Build FAILED`, `1 Error(s)`; `dotnet build tests/Hexalith.Timesheets.Works.Tests/...` → 2 errors. Root cause is reproducible, not a stale artifact: `references/Hexalith.Builds/Props/Directory.Packages.props:198` pins `Microsoft.CodeAnalysis.CSharp` `5.9.0` while `../../../../../global.json` pins SDK `10.0.302` (csc `5.6.0`). Present at baseline too, so pre-existing — but AC5 ("restore, build, ArchitectureTests, and Works.Tests run with warnings as errors, then they pass") does not hold as shipped, and the Works.Tests `76/76` evidence comes from a binary built with SDK `10.0.400` that cannot be reproduced on the pinned SDK. `docs/launch-readiness.md:65` is edited by this change (counts 44→50, new Works section) yet keeps `| Build | PASS | ... 0 warnings and 0 errors |`. Options: raise `../../../../../global.json` to `10.0.400`, pin the analyzer's Roslyn, or record an explicit waiver and correct the Build row.
 - [x] [Review][Patch] AC4 guards are exact-string and narrow — several reintroduction shapes ship green [tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/WorksCheckoutGovernanceTests.cs:11]
 - [x] [Review][Patch] The "unset" evaluation inherits a parent `HexalithWorksRoot`, so the default-probe assertion can stop testing the probe [tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/WorksCheckoutGovernanceTests.cs:57]
 - [x] [Review][Patch] Subprocess helpers can deadlock, have no timeout, and hard-code a POSIX `DOTNET_CLI_HOME` [tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/WorksCheckoutGovernanceTests.cs:107]
-- [x] [Review][Patch] `deferred-work.md` ships rows the same commit invalidates, with machine-absolute `source_spec` paths [_bmad-output/implementation-artifacts/deferred-work.md:1]
+- [x] [Review][Patch] `../../../deferred-work.md` ships rows the same commit invalidates, with machine-absolute `source_spec` paths [_bmad-output/initiative-timesheets/deferred-work.md:1]
 - [x] [Review][Patch] README states restore fails closed but never documents how to obtain the checkout [README.md:61]
-- [x] [Review][Patch] `architecture.md` still says "Use root-level submodules only", contradicting the layout this story codifies [_bmad-output/planning-artifacts/architecture.md:228]
+- [x] [Review][Patch] `architecture.md` still says "Use root-level submodules only", contradicting the layout this story codifies [_bmad-output/initiative-timesheets/architecture/architecture.md:228]
 - [x] [Review][Patch] Boundary decision record omits the AC6 wording (`<workspace>/` form and "sole default checkout") [docs/boundary-decision-record.md:32]
 - [x] [Review][Patch] `forbidden` used as a value in a Verdict column [docs/launch-readiness.md:29]
-- [x] [Review][Defer] The `bmad:context` block was added to the three agent-context files although this story deferred editing them, and it ships stale [CLAUDE.md:64] — deferred: fix edits agent-context files (`AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`). The block never states the `references/Hexalith.Works` rule this story exists to pin, says "README omits Works.Tests" while the same range adds it, pins the superseded SDK `10.0.302`, and rewrites a sentence the baseline header declares normalized across Codex/Claude/Copilot entry points.
+- [x] [Review][Defer] The `bmad:context` block was added to the three agent-context files although this story deferred editing them, and it ships stale [CLAUDE.md:64] — deferred: fix edits agent-context files (`../../../../../AGENTS.md`, `../../../../../CLAUDE.md`, `.github/copilot-instructions.md`). The block never states the `references/Hexalith.Works` rule this story exists to pin, says "README omits Works.Tests" while the same range adds it, pins the superseded SDK `10.0.302`, and rewrites a sentence the baseline header declares normalized across Codex/Claude/Copilot entry points.
 - [x] [Review][Patch] The Works checkout was previously verified as a path string only [tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/WorksCheckoutGovernanceTests.cs:42] — resolved by the approved SDK `10.0.400` update and a clean solution rebuild, which compiled `Hexalith.Works.Contracts` from the pinned `references/Hexalith.Works` checkout before all test executables ran.
 - [x] [Review][Defer] The EventStore pin bump changes the AppHost's composed security topology, guarded only by a text read of `Program.cs` [tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/ScaffoldGovernanceTests.cs:48] — deferred: the AppHost is deliberately a minimal scaffold and the repo forbids adding topology, so an Aspire hosting test belongs to a later infrastructure story.
 - [x] [Review][Defer] The launch-readiness platform row misstates the Builds catalog [docs/launch-readiness.md:21] — deferred: pre-existing. It claims Builds pins Dapr `1.18.4`, Aspire Hosting `13.4.6`, `Microsoft.FluentUI.Components` `4.11.6`; the catalog at both the old and new pin has `Dapr.AspNetCore` `1.18.5`, `Aspire.Hosting` `13.5.3`, `Microsoft.FluentUI.AspNetCore.Components` `5.0.0-rc.5-26219.1`. Story 5.2 evidence, already wrong at baseline.
@@ -100,23 +95,23 @@ Code review 2026-09-12 against baseline `e3ea9ce` (`7159a8e`, `8f2c50d`, `5b56d2
 - `false` — "`LaunchReadinessTests` hard-asserts `forbidden`, making the deviation load-bearing": `readiness.ShouldContain("forbidden")` is already satisfied by the prose at `docs/launch-readiness.md:24` ("...probe is forbidden"), so the Verdict cell is not pinned by any test.
 - `false` — "The Builds bump moved `Aspire.Hosting` `13.4.6→13.5.3`, `Dapr.AspNetCore` to `1.18.5`, FluentUI to `5.0.0-rc.5`": those values are byte-identical at `35c3d1e` and `a32cb42`. `git diff 35c3d1e..a32cb42` over `Props/` is 1 file, 1 insertion, 1 deletion — `HexalithFrontComposerVersion` `4.3.0→4.4.0` only.
 - `false` — "The unset `EvaluateHexalithWorksRoot` proves nothing because MSBuild never ran": three `-getProperty` evaluations run per suite (~0.44s each, verified); unset resolves to `.../references/Hexalith.Works`, `-p:` and environment overrides are both preserved. AC2 and AC3 hold.
-- rejected (fix edits the spec under review) — Three conflicting statements of the story's own state: frontmatter `status: 'done'` vs `sprint-status.yaml` `review` vs Implementation Notes "kept ... at `in-progress`", with Execution task 9 checked `[x]` for a transition that never happened.
+- rejected (fix edits the spec under review) — Three conflicting statements of the story's own state: frontmatter `status: 'done'` vs `../../../archive-v6/sprint-status.yaml` `review` vs Implementation Notes "kept ... at `in-progress`", with Execution task 9 checked `[x]` for a transition that never happened.
 - rejected (fix edits the spec under review) — Code Map still records `sprint-status.yaml -- 5-3-...: backlog`, stale now that it reads `review`.
 - rejected (fix edits the spec under review) — Triage entry VG1 is still filed as an open `medium` although the `supplyViaEnvironment: true` assertion closed exactly that gap.
 - rejected — "Fitness tests shell out to `dotnet msbuild`, against the Design Note": the only available fixes are deleting evaluation that materially strengthens the AC2/AC3 proof, or editing the spec's Design Notes. The Design Notes sit outside the frozen block and the evaluation is what closed VG1.
-- `low`, no named harm — `epic-5-retrospective: done` is ordered above a story still in review in `sprint-status.yaml`.
+- `low`, no named harm — `epic-5-retrospective: done` is ordered above a story still in review in `../../../archive-v6/sprint-status.yaml`.
 
 ## Implementation Notes
 
 - 2026-09-08 — `.gitmodules` and `Directory.Build.props` already matched Option B; no gitlink or probe edits.
 - 2026-09-08 — Added `WorksCheckoutGovernanceTests` and a launch-readiness checkout-ownership guard. Synced README, architecture, boundary, and launch-readiness docs. Overall launch verdict remains `CONCERNS`.
 - 2026-09-08 — Verification: `git ls-files --stage` shows one `160000` gitlink at `references/Hexalith.Works`. Unset `HexalithWorksRoot` evaluates to `.../references/Hexalith.Works`; `-p:HexalithWorksRoot=/tmp/explicit-works-root` is preserved. ArchitectureTests 50/50. Works.Tests 76/76. Restore succeeded. SDK `10.0.302` solution/Works build hits pre-existing CS9057 (PolymorphicSerializations analyzer wants compiler 5.9.0; 10.0.302 has 5.6.0). Works.Tests rebuild with SDK `10.0.400` MSBuild: 0 warnings, 0 errors.
-- 2026-09-08 — Left parallel uncommitted move-spec review artifacts untouched (`spec-move-submodules-to-references.md`, `deferred-work.md`, extra `DependencyDirectionTests` / `ScaffoldGovernanceTests` assertions). Kept this spec and sprint 5-3 at `in-progress` until review; did not mark epic-5 done.
+- 2026-09-08 — Left parallel uncommitted move-spec review artifacts untouched (`../../../../implementation-artifacts/spec-move-submodules-to-references.md`, `../../../deferred-work.md`, extra `DependencyDirectionTests` / `ScaffoldGovernanceTests` assertions). Kept this spec and sprint 5-3 at `in-progress` until review; did not mark epic-5 done.
 - 2026-09-08 — Review patches: `WorksCheckoutGovernanceTests` now evaluates `dotnet msbuild -getProperty:HexalithWorksRoot` for the default `references/` path and a caller override, and the root-probe regex rejects `/Hexalith.Works` and `\Hexalith.Works` without matching `..\Hexalith.Works`. ArchitectureTests 50/50 after the patch.
 - 2026-09-08 — Re-verified Option B in this clone. Left `epic-5` `in-progress`. Left parallel uncommitted move-spec review artifacts untouched. Kept this spec and sprint 5-3 at `in-progress` until review.
 - 2026-09-08 — Review patch: `WorksCheckoutGovernanceTests` also evaluates `HexalithWorksRoot` from the child environment with no `-p:` flag so a Condition rewrite from `and` to `or` cannot stay green.
 - 2026-09-12 — Human-approved scope expansion retained the six non-Works gitlink bumps already in `5b56d289c79fa040a306a0db700e9d1f42733baf`: Builds `a32cb422749352cce8dec948aa3e78c8f00eb4cf`, Conversations `73bcee6f04479d4743d5a65ce929728e22687d7d`, EventStore `6b0247acc0b3ef60eb00c0f9ac9cbd367f85da20`, FrontComposer `1b3608c9b039dbba1be0884d92a2a6d54054e370`, Projects `4f05a352edd67c4d5595913ee584539c1948dd58`, and Tenants `2fac18396ff11a4459de053b3ebb7ddfe7c13e30`. Works stayed pinned at `42c43180df201883512369c680db1d091f57b02d`.
-- 2026-09-12 — Raised `global.json` to SDK `10.0.400`, removing the Roslyn/analyzer CS9057 mismatch. Restore and the first warnings-as-errors solution build passed with 0 warnings and 0 errors and compiled `Hexalith.Works.Contracts` from the approved checkout.
+- 2026-09-12 — Raised `../../../../../global.json` to SDK `10.0.400`, removing the Roslyn/analyzer CS9057 mismatch. Restore and the first warnings-as-errors solution build passed with 0 warnings and 0 errors and compiled `Hexalith.Works.Contracts` from the approved checkout.
 - 2026-09-12 — Hardened checkout governance by normalizing all declared and indexed Works paths, scanning every gitlink, clearing inherited `HexalithWorksRoot` for unset evaluation, exercising the sibling fallback in an isolated shadow workspace, and adding cross-platform asynchronous process draining with a two-minute timeout.
 - 2026-09-12 — Re-ran all six built xUnit v3 executables at the retained pins: ArchitectureTests 51/51, Contracts.Tests 88/88, Server.Tests 420/420, Projections.Tests 77/77, IntegrationTests 83/87 with 4 intentional skips, and Works.Tests 76/76. Total: 799 tests, 795 passed, 4 skipped, 0 failed.
 
@@ -144,7 +139,7 @@ The first-pass triage below is retained as history. Review iteration 1 supersede
 - BH12 / ECH5 / process helpers have no timeout — **low** — carried `git ls-files --stage` and a short `-getProperty` evaluation are not everyday hang locks. Rejected as low.
 - ECH2 / index files under `Hexalith.Works/` stay green — **low** — carried the real regression is a `160000` gitlink at `Hexalith.Works`, which the stage check rejects. Rejected as low.
 - ECH4 / BH12 / DependencyDirectionTests slash/quote gaps — **defer** — carried those extra assertions came from the parallel move-spec review, not from this story’s Works checkout class.
-- BH-context-1 / `bmad:context` never states the Story 5.3 checkout rule — **defer** — the block is in `AGENTS.md`, `CLAUDE.md`, and `.github/copilot-instructions.md`. Fixes that edit agent-context files are deferred.
+- BH-context-1 / `bmad:context` never states the Story 5.3 checkout rule — **defer** — the block is in `../../../../../AGENTS.md`, `../../../../../CLAUDE.md`, and `.github/copilot-instructions.md`. Fixes that edit agent-context files are deferred.
 - BH-context-2 / VG-other / `bmad:context` says README omits Works.Tests — **defer** — README now lists Works.Tests; the stale sentence is in the same agent-context block. Defer rather than edit AGENTS/CLAUDE/copilot-instructions.
 - BH-context-3 / shared-baseline sentence rewritten into a Timesheets `bmad:context` process rule — **defer** — same agent-context files.
 - BH-env-unset / unset `EvaluateHexalithWorksRoot` inherits the parent environment — **false** — `ProcessStartInfo.Environment` is inherited, but this tree has no `HexalithWorksRoot`. The unset evaluation returned `.../references/Hexalith.Works` for the empty-property case, not a pre-set parent value.
@@ -152,7 +147,7 @@ The first-pass triage below is retained as history. Review iteration 1 supersede
 - BH-docs-tests / only launch-readiness has a new honesty test — **low** — adding string-contains guards for README, BDR, and architecture is extra fitness surface. Everyday readers already have the pin on those pages. Rejected as low.
 - BH-cs9057 / spec Verification and launch-readiness Build still claim `dotnet build -warnaserror` is clean — **defer** — pinned SDK `10.0.302` CS9057 on Works.Contracts is pre-existing analyzer/compiler skew, not introduced by this checkout work.
 - BH-nested-init / docs forbid `Hexalith.Timesheets/Hexalith.Works` but not `./Hexalith.Works` — **false** — the frozen docs AC names that exact init string. README, launch-readiness, and architecture already forbid a repository-root checkout and name `<workspace>/references/Hexalith.Works`.
-- BH-move-method / move-spec verification uses vstest-style `-method` filters — **defer** — that line belongs to `spec-move-submodules-to-references.md`, not this story’s verification list.
+- BH-move-method / move-spec verification uses vstest-style `-method` filters — **defer** — that line belongs to `../../../../implementation-artifacts/spec-move-submodules-to-references.md`, not this story’s verification list.
 - ECH-second-gitlink / `ReadStagedPaths` only inspects two pathspecs — **low** — a second Works gitlink outside `Hexalith.Works` and `references/Hexalith.Works` would stay green, but default probes would not bind it. Scanning every `160000` path adds complexity. Rejected as low.
 - ECH-scaffold-dotdot / `ScaffoldGovernanceTests` accepts `references/../Hexalith.Works` via `StartsWith("references/")` — **defer** — that `StartsWith` assertion is a parallel move-spec review edit, not this story’s Works checkout class.
 - VG1 / `-p:HexalithWorksRoot` cannot observe a Condition overwrite of an environment-supplied root — **medium** — verification-gap pre-verified. Isolated MSBuild showed `-p:` always wins, while `HexalithWorksRoot` in the environment is preserved under `== '' and Exists(...)` and overwritten under `== '' or Exists(...)`. The current test would stay green after that Condition typo.
@@ -160,7 +155,7 @@ The first-pass triage below is retained as history. Review iteration 1 supersede
 ### Review Iteration 2 Triage
 
 - R2-BH1 / frozen constraint still forbids the approved six pin bumps — **medium / reject** — the text is internally inconsistent, but the later explicit human decision unambiguously keeps the pins and records the expanded verification obligation. The proposed reconciliation edits this build's frozen spec, so the finding is rejected under the review rules.
-- R2-BH2 / agent context still pins SDK `10.0.302` — **medium / defer** — carried from the checked agent-context review disposition: the stale pin can send agents into the reproduced CS9057 failure, but fixes to `AGENTS.md`, `CLAUDE.md`, or Copilot instructions must be deferred.
+- R2-BH2 / agent context still pins SDK `10.0.302` — **medium / defer** — carried from the checked agent-context review disposition: the stale pin can send agents into the reproduced CS9057 failure, but fixes to `../../../../../AGENTS.md`, `../../../../../CLAUDE.md`, or Copilot instructions must be deferred.
 - R2-BH3 / agent context still says README omits Works.Tests — **medium / defer** — carried from BH-context-2; README now lists the suite, while the stale statement remains in agent-context files whose fixes are deferred.
 - R2-BH4 / agent context omits Works ownership and retains the old verification stamp — **medium / defer** — carried from BH-context-1 and the checked agent-context review disposition; the managed block is stale, but its correction is an agent-context-file change.
 - R2-BH5 / historical Epic 5 artifacts retain the sibling-only model — **medium / defer** — carried from BH1; those historical planning sources conflict with the live approved model, and their reconciliation remains deferred rather than being patched again here.
@@ -211,8 +206,71 @@ Example of the forbidden root probe (must not return):
 
 **Results (2026-09-12, worktree based on `5b56d289c79fa040a306a0db700e9d1f42733baf`):**
 
-- `dotnet --version` selected `10.0.400` from `global.json`.
+- `dotnet --version` selected `10.0.400` from `../../../../../global.json`.
 - Restore succeeded; the first `dotnet build Hexalith.Timesheets.slnx --no-restore -warnaserror -m:1 /nr:false` passed with 0 warnings and 0 errors and compiled the pinned Works Contracts project.
 - Git metadata returned exactly one Works gitlink: `160000 42c43180df201883512369c680db1d091f57b02d references/Hexalith.Works`; no root Works gitlink was present.
 - Default MSBuild evaluation returned `<workspace>/references/Hexalith.Works`; `-p:HexalithWorksRoot=/tmp/explicit-works-root` returned the supplied value. Architecture coverage also passed the environment-supplied override and isolated sibling-fallback cases.
 - ArchitectureTests 51/51; Contracts.Tests 88/88; Server.Tests 420/420; Projections.Tests 77/77; IntegrationTests 83/87 with 4 intentional skips; Works.Tests 76/76. Total: 799 tests, 795 passed, 4 skipped, 0 failed.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Verify umbrella Works ownership, explicit override behavior, references-first lookup, and solution and Works verification without a nested checkout.
+- Epic requirements — R3
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR23 and the workspace dependency-ownership requirement
+
+As a Hexalith build maintainer,
+I want Timesheets to consume its root-declared `references/Hexalith.Works` checkout,
+So that one workspace-pinned Works source supplies validation and reporting contracts without nested submodule initialization or commit skew.
+
+**Acceptance Criteria:**
+
+**Given** this Timesheets repository is the umbrella pin for Works
+**When** Timesheets repository metadata is inspected
+**Then** Timesheets `.gitmodules` declares exactly one Works path at `references/Hexalith.Works`
+**And** the Timesheets Git index tracks that gitlink with no repository-root `Hexalith.Works` gitlink.
+
+**Given** `HexalithWorksRoot` is not supplied explicitly
+**When** Timesheets projects are evaluated
+**Then** `HexalithWorksRoot` resolves to `references/Hexalith.Works` when present, falling back to sibling `../Hexalith.Works` when only that checkout is available
+**And** no Timesheets-root `./Hexalith.Works` probe or fallback exists.
+
+**Given** a controlled standalone or CI build supplies `HexalithWorksRoot`
+**When** Timesheets projects are evaluated
+**Then** the supplied path is preserved
+**And** Timesheets does not initialize or mutate any Works checkout.
+
+**Given** checkout-governance fitness tests run
+**When** `.gitmodules` and `Directory.Build.props` are inspected
+**Then** tests fail if a repository-root Works declaration, gitlink, or root-local path probe is reintroduced
+**And** tests confirm the explicit-property, references-first, and sibling-fallback resolution contract.
+
+**Given** the umbrella-owned Works checkout is available
+**When** restore, build, ArchitectureTests, and Works.Tests run
+**Then** the Works adapter and full Timesheets solution build with warnings as errors
+**And** Stories 1.10 and 4.8 behavior remains green without a nested Works checkout.
+
+**Given** boundary and build documentation is reviewed
+**When** Works setup guidance is read
+**Then** it identifies `<workspace>/references/Hexalith.Works` as the sole default checkout
+**And** it does not instruct users or agents to initialize `Hexalith.Timesheets/Hexalith.Works`.
+
+## Original build metadata
+
+~~~yaml
+title: 'Consume the umbrella-owned Hexalith.Works checkout'
+type: 'refactor'
+created: '2026-09-08'
+status: 'done'
+baseline_commit: 'e3ea9ce2629e01745d7b9cdb451e302fd5162f6c'
+route: 'dispatch'
+review_loop_iteration: 1
+context:
+  - '{project-root}/references/Hexalith.AI.Tools/hexalith-llm-instructions.md'
+  - '{project-root}/references/Hexalith.AI.Tools/hexalith-git-instructions.md'
+  - '{project-root}/_bmad-output/implementation-artifacts/epic-5-context.md'
+  - '{project-root}/_bmad-output/planning-artifacts/architecture.md'
+  - '{project-root}/_bmad-output/planning-artifacts/sprint-change-proposal-2026-07-20.md'
+~~~

@@ -1,10 +1,14 @@
 ---
-baseline_commit: 2dd4a2f413d7c4952fb67b674a55a0c9c18bf2e6
+ticket: 4
+status: "done"
+type: "feature"
+title: "Adjust Time Through Magic Link"
+v6_key: "3-4-adjust-time-through-magic-link"
 ---
 
 # Story 3.4: Adjust Time Through Magic Link
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -77,12 +81,12 @@ so that proposed time can be corrected before it enters approval without grantin
 
 ### Source Documents Loaded
 
-- Loaded `{epics_content}` from `_bmad-output/planning-artifacts/epics.md`, especially Epic 3 and Story 3.4.
-- Loaded `{architecture_content}` from `_bmad-output/planning-artifacts/architecture.md`, especially EventStore-first persistence, magic-link model, authorization, API naming, validation, data exchange/privacy, project structure, UI, and testing sections.
-- Loaded PRD context from `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md` and addendum, especially FR13, FR14, UJ-3, NFR6, NFR8, NFR12, NFR13, and the v1 decision that secondary identity verification is deferred post-v1.
-- Loaded UX context from `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially external magic-link confirmation/adjustment, invalid state, phone usability, Fluent UI V5, `FluentDialog`, validation messages, focus order, and no external portal.
+- Loaded `{epics_content}` from `_bmad-output/initiative-timesheets/archive-v6/epics.md`, especially Epic 3 and Story 3.4.
+- Loaded `{architecture_content}` from `_bmad-output/initiative-timesheets/architecture/architecture.md`, especially EventStore-first persistence, magic-link model, authorization, API naming, validation, data exchange/privacy, project structure, UI, and testing sections.
+- Loaded PRD context from `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md` and addendum, especially FR13, FR14, UJ-3, NFR6, NFR8, NFR12, NFR13, and the v1 decision that secondary identity verification is deferred post-v1.
+- Loaded UX context from `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially external magic-link confirmation/adjustment, invalid state, phone usability, Fluent UI V5, `FluentDialog`, validation messages, focus order, and no external portal.
 - Loaded persistent project facts from `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Projects`, `Hexalith.Conversations`, and `Hexalith.FrontComposer` project-context files. No current Timesheets `project-context.md` file was present.
-- Loaded previous story intelligence from `_bmad-output/implementation-artifacts/3-3-confirm-time-through-magic-link.md`.
+- Loaded previous story intelligence from `_bmad-output/initiative-timesheets/tickets/epic-external-contributor-confirmation/tickets/story-confirm-time-through-magic-link-plan.md`.
 - Read current Timesheets magic-link contracts/server/projection/endpoints/tests, external contribution service, Time Entry aggregate/state/validation rules, correction services, metadata catalog, README test fallback, and package pins listed in References.
 
 ### Epic And Story Context
@@ -108,14 +112,14 @@ so that proposed time can be corrected before it enters approval without grantin
 
 ### Architecture Constraints
 
-- Domain state changes persist only through Hexalith.EventStore. Do not add SQL, Redis, Dapr state-store writes, local files, broker-backed CRUD, static dictionaries, mutable caches, direct projection mutation, or Data Protection-only tokens as magic-link or Time Entry authority. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- Magic links are scoped capabilities, not login sessions. Store only token hash and safe metadata; token values and decoded material are never logged, projected, exported, stored in comments, or accepted in command bodies. [Source: `_bmad-output/planning-artifacts/architecture.md#Magic-Link-Confirmation-model`]
-- Tenant/resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. [Source: `_bmad-output/planning-artifacts/architecture.md#Authorization-model`]
-- Reference validation against Projects, Works, Parties, and Tenants happens before trust-bearing writes. Adjustment fails closed on missing, stale, unavailable, ambiguous, invalid, or cross-tenant authority. [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- Magic-link routes are capability-specific and must never expose a general token inspection endpoint, broad browse/query API, or raw EventStore envelope. [Source: `_bmad-output/planning-artifacts/architecture.md#API-Naming-Conventions`]
-- Contracts stays infrastructure-free. Server owns aggregate decisions, validation orchestration, and magic-link capability logic. Projections are rebuildable, idempotent, and non-authoritative for writes. [Source: `_bmad-output/planning-artifacts/architecture.md#Component-Boundaries`]
-- Logs/traces must not include comments, tokens, secrets, command bodies, event payloads, magic-link values, personal data, target names, protected identifiers, or EventStore envelopes. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Exchange-Formats`]
-- If UI is introduced, `Hexalith.Timesheets.UI` and `Hexalith.Timesheets.UI.Tests` are added with the first UI-bearing story. Use the documented `UI/` structure and Fluent UI V5-only rule. [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure-Boundaries`]
+- Domain state changes persist only through Hexalith.EventStore. Do not add SQL, Redis, Dapr state-store writes, local files, broker-backed CRUD, static dictionaries, mutable caches, direct projection mutation, or Data Protection-only tokens as magic-link or Time Entry authority. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- Magic links are scoped capabilities, not login sessions. Store only token hash and safe metadata; token values and decoded material are never logged, projected, exported, stored in comments, or accepted in command bodies. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Magic-Link-Confirmation-model`]
+- Tenant/resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Authorization-model`]
+- Reference validation against Projects, Works, Parties, and Tenants happens before trust-bearing writes. Adjustment fails closed on missing, stale, unavailable, ambiguous, invalid, or cross-tenant authority. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- Magic-link routes are capability-specific and must never expose a general token inspection endpoint, broad browse/query API, or raw EventStore envelope. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API-Naming-Conventions`]
+- Contracts stays infrastructure-free. Server owns aggregate decisions, validation orchestration, and magic-link capability logic. Projections are rebuildable, idempotent, and non-authoritative for writes. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Component-Boundaries`]
+- Logs/traces must not include comments, tokens, secrets, command bodies, event payloads, magic-link values, personal data, target names, protected identifiers, or EventStore envelopes. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Exchange-Formats`]
+- If UI is introduced, `Hexalith.Timesheets.UI` and `Hexalith.Timesheets.UI.Tests` are added with the first UI-bearing story. Use the documented `UI/` structure and Fluent UI V5-only rule. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure-Boundaries`]
 
 ### UX And External Surface Constraints
 
@@ -188,20 +192,20 @@ so that proposed time can be corrected before it enters approval without grantin
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-3-4-Adjust-Time-Through-Magic-Link`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#Epic-3-External-Contributor-Confirmation`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-14-Support-Magic-Link-Confirmation`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#UJ-3-Simon-confirms-supplier-time-through-Magic-Link-Confirmation`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/addendum.md#Implications-For-Timesheets`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#UJ-3-Simon-confirms-supplier-time-through-Magic-Link-Confirmation`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Components`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Magic-Link-Confirmation-model`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#API-Naming-Conventions`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Component-Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Exchange-Formats`]
-- [Source: `_bmad-output/implementation-artifacts/3-3-confirm-time-through-magic-link.md#Previous-Story-Intelligence`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-3-4-Adjust-Time-Through-Magic-Link`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Epic-3-External-Contributor-Confirmation`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-14-Support-Magic-Link-Confirmation`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#UJ-3-Simon-confirms-supplier-time-through-Magic-Link-Confirmation`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/addendum.md#Implications-For-Timesheets`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#UJ-3-Simon-confirms-supplier-time-through-Magic-Link-Confirmation`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Components`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Magic-Link-Confirmation-model`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API-Naming-Conventions`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Component-Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Exchange-Formats`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-external-contributor-confirmation/tickets/story-confirm-time-through-magic-link-plan.md#Previous-Story-Intelligence`]
 - [Source: `src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkConfirmationCapabilityCommandService.cs`]
 - [Source: `src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkConfirmationCapability.cs`]
 - [Source: `src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkCapabilityState.cs`]
@@ -221,7 +225,7 @@ so that proposed time can be corrected before it enters approval without grantin
 - [Source: `tests/Hexalith.Timesheets.Server.Tests/MagicLinkConfirmationCapabilityCommandServiceTests.cs`]
 - [Source: `tests/Hexalith.Timesheets.IntegrationTests/MagicLinkConfirmationCapabilityEndpointTests.cs`]
 - [Source: `tests/Hexalith.Timesheets.IntegrationTests/MagicLinkConfirmationCapabilityWorkflowE2ETests.cs`]
-- [Source: `README.md#Build-and-Test`]
+- [Source: `../../../../../README.md#Build-and-Test`]
 - [Source: `Directory.Packages.props`]
 
 ## Story Context Completion Status
@@ -289,8 +293,8 @@ GPT-5 Codex
 - `tests/Hexalith.Timesheets.Projections.Tests/MagicLinkConfirmationCapabilityProjectionTests.cs`
 - `tests/Hexalith.Timesheets.Projections.Tests/TimeEntryEvidenceProjectionTests.cs`
 - `tests/Hexalith.Timesheets.Server.Tests/MagicLinkConfirmationCapabilityCommandServiceTests.cs`
-- `_bmad-output/implementation-artifacts/3-4-adjust-time-through-magic-link.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-timesheets/tickets/epic-external-contributor-confirmation/tickets/story-adjust-time-through-magic-link-plan.md`
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 
 ### Change Log
 
@@ -322,9 +326,57 @@ Reviewer: Jerome (adversarial auto-fix review) on 2026-06-19.
 ### Review Follow-ups (AI)
 
 - [ ] [AI-Review][Medium] Provide a concrete EventStore-backed `IMagicLinkConfirmationCapabilityStateLoader` (fold capability + Time Entry state and load a fresh Activity Type catalog) so display/confirm/adjust function end-to-end in a live host instead of always denying via `UnavailableMagicLinkConfirmationCapabilityStateLoader` [src/Hexalith.Timesheets.Server/MagicLinks/UnavailableMagicLinkConfirmationCapabilityStateLoader.cs, src/Hexalith.Timesheets/Endpoints/MagicLinks/MagicLinkConfirmationCapabilityEndpoints.cs].
-- [ ] [AI-Review][Low] When the first UI-bearing story lands, add `src/Hexalith.Timesheets.UI` + `tests/Hexalith.Timesheets.UI.Tests` and executable phone/keyboard/Fluent-V5/no-color-only coverage for the adjustment surface to close AC5 verification [_bmad-output/planning-artifacts/architecture.md#Project-Structure-Boundaries].
+- [ ] [AI-Review][Low] When the first UI-bearing story lands, add `src/Hexalith.Timesheets.UI` + `tests/Hexalith.Timesheets.UI.Tests` and executable phone/keyboard/Fluent-V5/no-color-only coverage for the adjustment surface to close AC5 verification [_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure-Boundaries].
 - [ ] [AI-Review][Low] Confirm the sibling submodule pointer changes (`Hexalith.FrontComposer`, `Hexalith.Tenants`) are intentional before committing; the story scope forbids modifying sibling submodules.
 
 ## 2026-09-16 Loader and Activity Type Ownership Clarification
 
 The concrete EventStore-backed loader and live token-index/catalog projection handlers now exist and are wired, resolving the historical unchecked concrete-loader follow-up above. Adjustment now accepts only a tenant-owned Activity Type while preserving Project and Work targets. Newly emitted adjustment events mirror the server-resolved tenant scope into both previous and adjusted snapshots, so aggregate and projection replay retain the authorized decision; project-owned or inconsistent folded evidence fails closed without capability use or a Time Entry event.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Adjust only the permitted link-scoped values and record auditable lineage while enforcing policy and token outcome privacy.
+- Epic requirements — R2, R3
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR13, FR14
+
+> **Launch-readiness dependency (approved 2026-06-20):** live host adjustment requires Story 3.6. Before Story 3.6 is complete, service-layer behavior may be story-complete but external live endpoints remain fail-closed/unavailable by default.
+
+As an external contributor,
+I want to adjust allowed fields in a scoped magic-link confirmation,
+So that proposed time can be corrected before it enters approval without granting internal access.
+
+**Acceptance Criteria:**
+
+**Given** a magic-link token is valid, unexpired, unused, tenant-scoped, and allows adjustment
+**When** the external contributor opens the adjustment flow
+**Then** only policy-allowed fields are editable
+**And** internal-only fields, approval state, tenant context, and broader Timesheets navigation remain unavailable.
+
+**Given** the external contributor submits adjusted time
+**When** the command is handled
+**Then** the adjustment follows the same EventStore-backed validation, target-reference, Activity Type, tenant-isolation, and audit rules as Time Entry capture
+**And** confirmation remains distinct from approval.
+
+**Given** an adjusted value uses an invalid duration, disallowed Activity Type, unauthorized target, or cross-tenant reference
+**When** the adjustment command is handled
+**Then** the command fails closed
+**And** no partial Time Entry, confirmation use, or protected details are persisted.
+
+**Given** adjustment telemetry and audit evidence are recorded
+**When** the adjustment succeeds or fails
+**Then** token values, decoded capability material, comments beyond policy, command bodies, personal data, and target names are not logged
+**And** only hashed/scoped references and outcome categories are available where policy allows.
+
+**Given** the adjustment page is used on phone or keyboard-only navigation
+**When** the contributor changes allowed fields and submits
+**Then** Fluent UI V5 components provide labels, validation messages, focus order, clear units, and accessible action controls
+**And** no hover-only or color-only state is introduced.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: 2dd4a2f413d7c4952fb67b674a55a0c9c18bf2e6
+~~~

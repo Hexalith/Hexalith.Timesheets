@@ -1,12 +1,17 @@
 ---
-baseline_commit: 740cc54
+ticket: 7
+status: "in-progress"
+type: "feature"
+title: "Prove Magic-Link No-Disclosure at the HTTP Boundary"
+v6_key: "3-7-prove-magic-link-no-disclosure-at-the-http-boundary"
+baseline_revision: "740cc54eac65235fb6ee71537c534754efc6a7b7"
 ---
 
 # Story 3.7: Prove Magic-Link No-Disclosure at the HTTP Boundary
 
-Status: in-progress
+Archived build-record status: in-progress
 
-**November 21 handoff.** Timesheets and Platform still need deployed evidence for the four external routes. Compare public refusals through the designated ingress and check corresponding ingress, sidecar and application diagnostics using synthetic links. Record sanitized observations for each boundary in the launch register. [Current story criteria](../planning-artifacts/epics.md#story-37-prove-magic-link-no-disclosure-at-the-http-boundary)
+**November 21 handoff.** Timesheets and Platform still need deployed evidence for the four external routes. Compare public refusals through the designated ingress and check corresponding ingress, sidecar and application diagnostics using synthetic links. Record sanitized observations for each boundary in the launch register. [Current story criteria](../../../archive-v6/epics.md#story-37-prove-magic-link-no-disclosure-at-the-http-boundary)
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -58,16 +63,16 @@ so that service-level no-disclosure behavior is proven at the routes external co
 
 ### Source Documents Loaded
 
-- Loaded `{epics_content}` from `_bmad-output/planning-artifacts/epics.md` (Story 3.7 lines 1277-1300; all Epic 3 stories 3.1-3.6 for cross-story context; FR14 line 63; NFR6 line 95; NFR12 line 107; NFR13 line 109; UX-DR31/DR32 lines 213-215; NFR coverage map lines 259-271).
-- Loaded `{architecture_content}` from `_bmad-output/planning-artifacts/architecture.md` (Magic-Link Confirmation model; Error Handling Patterns; Observability; API Naming/Response Formats; Test Organization/Framework; Component/API Boundaries; Readiness repair 2026-06-20).
-- Loaded previous-story intelligence from `3-6-…`, `3-5-…`, `3-4-…`, `3-3-…`, `3-1-…` story files, `3-6-test-summary.md`, `epic-3-retro-2026-06-19.md`, and `epic-1-retro-2026-06-22.md`.
+- Loaded `{epics_content}` from `_bmad-output/initiative-timesheets/archive-v6/epics.md` (Story 3.7 lines 1277-1300; all Epic 3 stories 3.1-3.6 for cross-story context; FR14 line 63; NFR6 line 95; NFR12 line 107; NFR13 line 109; UX-DR31/DR32 lines 213-215; NFR coverage map lines 259-271).
+- Loaded `{architecture_content}` from `_bmad-output/initiative-timesheets/architecture/architecture.md` (Magic-Link Confirmation model; Error Handling Patterns; Observability; API Naming/Response Formats; Test Organization/Framework; Component/API Boundaries; Readiness repair 2026-06-20).
+- Loaded previous-story intelligence from `3-6-…`, `3-5-…`, `3-4-…`, `3-3-…`, `3-1-…` story files, `3-6-test-summary.md`, `../../../archive-v6/epic-3-retro-2026-06-19.md`, and `../../../archive-v6/epic-1-retro-2026-06-22.md`.
 - Read live source: the magic-link endpoints, `Program.cs`, the server kernel DI, the command service, the denial model + outcome-category enum, the state-loader seam, both existing magic-link test files, the IntegrationTests `.csproj`, and the EventStore sibling's `AdminOpenApiWebApplicationFactory` (reference pattern only).
 - Standards: `Hexalith.AI.Tools/CLAUDE.md` (testing, C#, CPM, commits) and `hexalith-llm-instructions.md`.
 
 ### Epic And Story Context
 
 - Epic 3 ("External Contributor Confirmation") delivers API-only external submission and **no-disclosure Magic-Link Confirmation**. Stories 3.1-3.6 built the behavior; **Story 3.7 is the proof story** — it lifts the existing service-level no-disclosure guarantees to the actual HTTP routes external contributors hit. [Source: `epics.md#Epic-3` lines 1059-1061; `#Story-3-7` lines 1277-1300]
-- This is the planned home of two tracked Epic 3 follow-ups, explicitly rehomed here (not Epic 5): the HTTP-boundary equivalence test and the invalid-link telemetry outcome categories. [Source: `epic-3-retro-2026-06-19.md` Action Items; `epic-1-retro-2026-06-22.md`; `3-6-…md` Completion Notes; `3-6-test-summary.md` "HTTP-boundary `WebApplicationFactory` proof is owned by Story 3.7"]
+- This is the planned home of two tracked Epic 3 follow-ups, explicitly rehomed here (not Epic 5): the HTTP-boundary equivalence test and the invalid-link telemetry outcome categories. [Source: `../../../archive-v6/epic-3-retro-2026-06-19.md` Action Items; `../../../archive-v6/epic-1-retro-2026-06-22.md`; `3-6-…md` Completion Notes; `3-6-test-summary.md` "HTTP-boundary `WebApplicationFactory` proof is owned by Story 3.7"]
 - Story 3.6 (the hard prerequisite) is `done`. Requirements realized here: **FR14** (single-use scoped expiring magic links; invalid/expired/used reveal nothing), **NFR6** (no-disclosure), **NFR12** (privacy-safe logging). **NFR13** (WCAG/FrontComposer) is a traceability tag only — see Scope Boundaries. [Source: `epics.md#Story-3-7` line 1279]
 
 ### Scope Boundaries (read before writing code)
@@ -124,10 +129,10 @@ There is **no** `WebApplicationFactory`/`TestServer`/`HttpClient` anywhere in th
 
 ### Architecture & Testing Constraints
 
-- **Framework:** xUnit v3 `3.2.2` · Shouldly `4.3.0` · NSubstitute `6.0.0-rc.1` · coverlet.collector `10.0.1` · Microsoft.NET.Test.Sdk `18.6.0` · `xunit.runner.visualstudio` `3.1.5`. New: `Microsoft.AspNetCore.Mvc.Testing` `10.0.9` (CPM). [Source: `Directory.Packages.props`; EventStore sibling props; `CLAUDE.md` Testing Standards]
-- **Target:** `net10.0` (inherited from `Directory.Build.props`); C# 14; nullable + implicit usings; file-scoped namespaces; Allman braces; `_camelCase` private fields; `Async` suffix; `.ConfigureAwait(false)` on awaited production calls; warnings-as-errors; XML docs on public/protected/internal members. SDK pinned `global.json` `10.0.301`. [Source: `CLAUDE.md` C# Coding Standards]
-- **CPM only** — no inline `<PackageReference Version>`; add versions to `Directory.Packages.props`. **`.slnx` only** (never `.sln`). **Run test projects individually**; `.slnx` is for restore/build only. xUnit v3 cancellation: `TestContext.Current.CancellationToken`. [Source: `CLAUDE.md` Build/Testing]
-- **Test method naming:** the IntegrationTests project uses `Snake_case_describes_behavior` (e.g. `Invalid_magic_link_confirmation_and_adjustment_workflows_return_no_external_disclosure`). Match the **local file convention** (snake_case) even though `CLAUDE.md` states PascalCase — both exist in-repo and the IntegrationTests files are uniformly snake_case.
+- **Framework:** xUnit v3 `3.2.2` · Shouldly `4.3.0` · NSubstitute `6.0.0-rc.1` · coverlet.collector `10.0.1` · Microsoft.NET.Test.Sdk `18.6.0` · `xunit.runner.visualstudio` `3.1.5`. New: `Microsoft.AspNetCore.Mvc.Testing` `10.0.9` (CPM). [Source: `Directory.Packages.props`; EventStore sibling props; `../../../../../CLAUDE.md` Testing Standards]
+- **Target:** `net10.0` (inherited from `Directory.Build.props`); C# 14; nullable + implicit usings; file-scoped namespaces; Allman braces; `_camelCase` private fields; `Async` suffix; `.ConfigureAwait(false)` on awaited production calls; warnings-as-errors; XML docs on public/protected/internal members. SDK pinned `../../../../../global.json` `10.0.301`. [Source: `../../../../../CLAUDE.md` C# Coding Standards]
+- **CPM only** — no inline `<PackageReference Version>`; add versions to `Directory.Packages.props`. **`.slnx` only** (never `.sln`). **Run test projects individually**; `.slnx` is for restore/build only. xUnit v3 cancellation: `TestContext.Current.CancellationToken`. [Source: `../../../../../CLAUDE.md` Build/Testing]
+- **Test method naming:** the IntegrationTests project uses `Snake_case_describes_behavior` (e.g. `Invalid_magic_link_confirmation_and_adjustment_workflows_return_no_external_disclosure`). Match the **local file convention** (snake_case) even though `../../../../../CLAUDE.md` states PascalCase — both exist in-repo and the IntegrationTests files are uniformly snake_case.
 - **NFR12 logging:** use source-generated `LoggerMessage`; log only correlation ID, timestamp, safe outcome category, hashed/scoped refs. Never log tokens, derived hashes (where disallowed), decoded material, comments, command bodies, event payloads, personal data, Party/Project/Work names, raw claims, or EventStore envelopes. `DiagnosticsPrivacyTests.cs` scans `src/**/*.cs` log lines against `SensitiveLoggingTerms` — any added logging must pass it (extend the fitness test if you add a new safe term/path). [Source: `architecture.md#Observability`; `DiagnosticsPrivacyTests.cs`]
 - **API conventions:** minimal APIs (not controllers); transport errors via `Results.Problem(...)` → `application/problem+json`; no `TypedResults`/`Results.Forbid`/custom ProblemDetails factory in the host. No token-inspection/browse/debug endpoint may be added. [Source: `architecture.md#API Response Formats`; endpoint source]
 - **Build commands (sandbox):** `DOTNET_CLI_HOME=/tmp/dotnet-cli-home dotnet restore Hexalith.Timesheets.slnx -m:1 /nr:false`; build `--no-restore -warnaserror -m:1 /nr:false`. `dotnet test` may fail `SocketException (13): Permission denied` → run the built xUnit v3 executable directly (TestServer is in-memory, so HTTP tests run under the direct executable — verify). The full `.slnx` build surfaces 18 pre-existing `Hexalith.PolymorphicSerializations` submodule errors (not a `.slnx` member, not this story's regression) — build in-scope projects standalone to confirm 0/0. [Source: every Epic 1 story Debug Log; README Build and Test]
@@ -149,21 +154,21 @@ There is **no** `WebApplicationFactory`/`TestServer`/`HttpClient` anywhere in th
 - Modified: `tests/Hexalith.Timesheets.IntegrationTests/Hexalith.Timesheets.IntegrationTests.csproj` (+ `Mvc.Testing` PackageReference, + host ProjectReference); `Directory.Packages.props` (+ `Microsoft.AspNetCore.Mvc.Testing` `10.0.9`); `src/Hexalith.Timesheets/Program.cs` (+ `public partial class Program { }`).
 - Conditionally modified (AC4 default): `src/Hexalith.Timesheets/Endpoints/MagicLinks/MagicLinkConfirmationCapabilityEndpoints.cs` and/or a Server diagnostics helper (privacy-safe outcome-category logging) + `tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/DiagnosticsPrivacyTests.cs` (extend assertions). If telemetry is deferred (Open Question #2), no production change is needed beyond the `Program.cs` shim.
 - No `.slnx` change expected (no new project). If a project is added, register it in `Hexalith.Timesheets.slnx` and honor CPM/warnings-as-errors.
-- QA test-summary (created later by `bmad-qa-generate-e2e-tests`, not this story): `_bmad-output/implementation-artifacts/tests/3-7-test-summary.md`.
+- QA test-summary (created later by `bmad-qa-generate-e2e-tests`, not this story): `_bmad-output/initiative-timesheets/tickets/epic-external-contributor-confirmation/tests/3-7-test-summary.md`.
 
 ## References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-3-7-Prove-Magic-Link-No-Disclosure-at-the-HTTP-Boundary` (lines 1277-1300 — the 3 AC blocks; Requirements FR14/NFR6/NFR12/NFR13)]
-- [Source: `_bmad-output/planning-artifacts/epics.md` FR14 (line 63), NFR6 (95), NFR12 (107), NFR13 (109); UX-DR31/DR32 (213-215); NFR coverage map (259-271)]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Magic-Link Confirmation` and `#Error Handling Patterns` (same no-disclosure response; full invalid-state set)]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Observability` and `#Good Examples` (NFR12: log only correlation id, tenant scope hash, outcome category; never tokens/comments/payloads)]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#API Response Formats` / `#API Naming Conventions` / `#Test Organization` / `#Testing Framework` (ProblemDetails; minimal APIs; magic-link abuse tests; integration-test home)]
-- [Source: `_bmad-output/implementation-artifacts/3-6-implement-eventstore-backed-magic-link-state-loading.md` (loader seam; empty-live-index caveat; baseline patterns)]
-- [Source: `_bmad-output/implementation-artifacts/tests/3-6-test-summary.md` ("HTTP-boundary `WebApplicationFactory` proof is owned by Story 3.7"; "lift the loader equivalence proofs to the HTTP boundary")]
-- [Source: `_bmad-output/implementation-artifacts/3-5-reject-invalid-confirmation-links-without-resource-disclosure.md` (AC5 structural-comparison standard; follow-ups #2 HTTP tests, #3 telemetry, #4 RecoveryPath)]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-3-7-Prove-Magic-Link-No-Disclosure-at-the-HTTP-Boundary` (lines 1277-1300 — the 3 AC blocks; Requirements FR14/NFR6/NFR12/NFR13)]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md` FR14 (line 63), NFR6 (95), NFR12 (107), NFR13 (109); UX-DR31/DR32 (213-215); NFR coverage map (259-271)]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Magic-Link Confirmation` and `#Error Handling Patterns` (same no-disclosure response; full invalid-state set)]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Observability` and `#Good Examples` (NFR12: log only correlation id, tenant scope hash, outcome category; never tokens/comments/payloads)]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API Response Formats` / `#API Naming Conventions` / `#Test Organization` / `#Testing Framework` (ProblemDetails; minimal APIs; magic-link abuse tests; integration-test home)]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/3-6-implement-eventstore-backed-magic-link-state-loading.md` (loader seam; empty-live-index caveat; baseline patterns)]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-external-contributor-confirmation/tests/3-6-test-summary.md` ("HTTP-boundary `WebApplicationFactory` proof is owned by Story 3.7"; "lift the loader equivalence proofs to the HTTP boundary")]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-external-contributor-confirmation/tickets/story-reject-invalid-confirmation-links-without-resource-disclosure-plan.md` (AC5 structural-comparison standard; follow-ups #2 HTTP tests, #3 telemetry, #4 RecoveryPath)]
 - [Source: `_bmad-output/implementation-artifacts/3-3-…md` and `3-4-…md` (state-loader seam introduction; dead-stub-marked-done lesson; `additionalProperties:false` fail-closed binding)]
-- [Source: `_bmad-output/implementation-artifacts/epic-3-retro-2026-06-19.md` (no-disclosure matrix; fail-closed-loader-over-fake; HTTP tests still needed; UI ≠ accessibility)]
-- [Source: `_bmad-output/implementation-artifacts/epic-1-retro-2026-06-22.md` (File-List honesty; story-complete ≠ launch-ready; verification depth; light-port pattern; sandbox xUnit fallback)]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epic-3-retro-2026-06-19.md` (no-disclosure matrix; fail-closed-loader-over-fake; HTTP tests still needed; UI ≠ accessibility)]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epic-1-retro-2026-06-22.md` (File-List honesty; story-complete ≠ launch-ready; verification depth; light-port pattern; sandbox xUnit fallback)]
 - [Source: `src/Hexalith.Timesheets/Endpoints/MagicLinks/MagicLinkConfirmationCapabilityEndpoints.cs` (routes; `Denied()` lines 263-267)]
 - [Source: `src/Hexalith.Timesheets/Program.cs` (host composition; needs `public partial class Program`)]
 - [Source: `src/Hexalith.Timesheets.Contracts/Models/MagicLinks/MagicLinkInvalidLinkDenial.cs` (denial copy; unused RecoveryPath)]
@@ -228,8 +233,8 @@ bookkeeping.
 - `tests/Hexalith.Timesheets.IntegrationTests/Hexalith.Timesheets.IntegrationTests.csproj` (modified) — add `Microsoft.AspNetCore.Mvc.Testing` PackageReference + first host `ProjectReference` to `Hexalith.Timesheets`.
 - `tests/Hexalith.Timesheets.IntegrationTests/MagicLinkConfirmationHttpBoundaryTests.cs` (added) — the in-process HTTP-boundary no-disclosure proof (5 tests + scripted loader/access-guard/read-model/time/claims doubles + capturing logger provider).
 - `tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/DiagnosticsPrivacyTests.cs` (modified) — add `Magic_link_invalid_outcome_category_stays_server_internal_and_off_the_external_contract` fitness fact.
-- `_bmad-output/implementation-artifacts/3-7-prove-magic-link-no-disclosure-at-the-http-boundary.md` (modified) — task checkboxes, Dev Agent Record, Change Log, Status → review.
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (modified) — `3-7-…` status → in-progress → review.
+- `_bmad-output/initiative-timesheets/tickets/epic-external-contributor-confirmation/tickets/story-prove-magic-link-no-disclosure-at-the-http-boundary-plan.md` (modified) — task checkboxes, Dev Agent Record, Change Log, Status → review.
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml` (modified) — `3-7-…` status → in-progress → review.
 
 ## Senior Developer Review (AI)
 
@@ -260,3 +265,41 @@ No CRITICAL or HIGH issues. With the two MEDIUM items fixed, status advanced to 
 | ---- | ------ |
 | 2026-06-22 | Senior Developer Review (AI): adversarial review with re-run build/test evidence (IntegrationTests 75/0/3, boundary class 9/0; ArchitectureTests 28/0; all named fitness invariants green). Fixed 2 MEDIUM findings — reverted the out-of-scope `Hexalith.Tenants` submodule bump to baseline `2012fb9`, and corrected stale test counts (+9 / 75 total / 10 new, was +5 / 71 / 6). Status → done. |
 | 2026-06-22 | Story 3.7 implemented: in-process `WebApplicationFactory<Program>` HTTP-boundary no-disclosure proof for the four external magic-link routes (equivalent neutral 403 across the 11-case invalid matrix, sensitive-field absence, non-vacuous 200/202 success contrast, repeated-attempt byte-equivalence). Wired privacy-safe invalid-link outcome-category diagnostics (source-gen `LoggerMessage`, Server-internal enum) and extended `DiagnosticsPrivacyTests`. Added CPM `Microsoft.AspNetCore.Mvc.Testing` 10.0.9, host `ProjectReference`, and the `public partial class Program` shim. All affected lanes green; magic-link + dependency-direction + diagnostics-privacy fitness invariants unchanged. Status → review. |
+
+## Migrated story contract
+
+- v7 acceptance status — in-progress
+- Verify — Exercise the deployed ingress, sidecar, and application boundaries and compare public failures and diagnostics for protected-data disclosure.
+- Epic requirements — R3
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR14, NFR6, NFR12, NFR13
+
+As a security reviewer,
+I want executable HTTP-boundary tests for magic-link invalid states,
+So that service-level no-disclosure behavior is proven at the routes external contributors actually hit.
+
+**Acceptance Criteria:**
+
+**Given** malformed, unknown, expired, used, revoked, unauthorized, cross-tenant, wrong-recipient, wrong-action, stale-catalog, and repeated-token cases
+**When** GET and POST confirm/adjust routes are exercised through the in-process HTTP host
+**Then** status code, content type, ProblemDetails title/body shape, headers, and sensitive-field absence are equivalent
+**And** the response reveals no tenant, Project, Work, Party, Time Entry, duration, comment, Activity Type, approval state, token existence, expiry reason, or capability state.
+
+**Given** invalid-link telemetry or diagnostics are emitted
+**When** operators inspect authorized logs or audit records
+**Then** only correlation ID, timestamp, safe outcome category, and permitted scoped/hash references are present
+**And** token values, decoded material, comments, command bodies, personal data, target names, and raw EventStore envelopes are absent.
+
+**Given** abuse detection or rate limiting is configured
+**When** repeated invalid attempts occur
+**Then** rate-limited responses remain externally indistinguishable from other invalid-link responses
+**And** operational diagnostics remain privacy-safe.
+
+For deployed acceptance, the Platform and Timesheets owners exercise the four external routes through the designated ingress and sidecar with synthetic links. Compare the public refusals and check the corresponding ingress, sidecar and application diagnostics for disclosure. Retain sanitized outcomes and the identity of each observed boundary in the [launch register](../../../../../docs/launch-readiness.md). Any unobserved boundary stays open.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: 740cc54
+~~~

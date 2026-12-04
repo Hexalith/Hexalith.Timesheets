@@ -1,10 +1,15 @@
 ---
-baseline_commit: d837f80
+ticket: 2
+status: "done"
+type: "feature"
+title: "Enforce Tenant and Resource Authorization Gates"
+v6_key: "1-2-enforce-tenant-and-resource-authorization-gates"
+baseline_revision: "d837f809228079f74e9f2bf6fe97bf1840e0ee20"
 ---
 
 # Story 1.2: Enforce Tenant and Resource Authorization Gates
 
-Status: done
+Archived build-record status: done
 
 ## Story
 
@@ -61,19 +66,19 @@ so that every future Timesheets action fails closed from the first executable sl
 
 ### Source Documents Loaded
 
-- Loaded `{epics_content}` from 1 whole file: `_bmad-output/planning-artifacts/epics.md`.
-- Loaded `{architecture_content}` from 1 whole file: `_bmad-output/planning-artifacts/architecture.md`.
-- Loaded `{prd_content}` from nested PRD files: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md` and `addendum.md`.
-- Loaded `{ux_content}` from nested UX files: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`.
+- Loaded `{epics_content}` from 1 whole file: `_bmad-output/initiative-timesheets/archive-v6/epics.md`.
+- Loaded `{architecture_content}` from 1 whole file: `_bmad-output/initiative-timesheets/architecture/architecture.md`.
+- Loaded `{prd_content}` from nested PRD files: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md` and `addendum.md`.
+- Loaded `{ux_content}` from nested UX files: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`.
 - Loaded persistent project facts from `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Projects`, `Hexalith.Conversations`, and `Hexalith.FrontComposer` project-context files.
-- Loaded previous story intelligence from `_bmad-output/implementation-artifacts/1-1-set-up-initial-timesheets-project-from-hexalith-module-scaffold.md`.
+- Loaded previous story intelligence from `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-set-up-initial-timesheets-project-from-hexalith-module-scaffold-plan.md`.
 
 ### Epic And Story Context
 
-- Epic 1 establishes trusted time capture and activity governance. Story 1.2 is the security foundation for later capture, catalog, reporting, export, and magic-link stories. [Source: `_bmad-output/planning-artifacts/epics.md#Epic-1-Trusted-Time-Capture--Activity-Governance`]
-- This story realizes FR2, FR12, FR21, FR22, and FR23: reference validation without ownership, Party attribution without personal data, EventStore persistence, public contracts without server-controlled authority fields, and sibling-boundary integrity. [Source: `_bmad-output/planning-artifacts/epics.md#Story-1-2-Enforce-Tenant-and-Resource-Authorization-Gates`]
-- Authorization gates must run before aggregate load, command dispatch, projection read, export, or magic-link disclosure; JWT tenant claims are evidence, not authority. [Source: `_bmad-output/planning-artifacts/architecture.md#Authentication--Security`; `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#10-Cross-Cutting-NFRs`]
-- Denied, stale, unavailable, ambiguous, disabled, or insufficient authority fails closed and must avoid existence disclosure. [Source: `_bmad-output/planning-artifacts/epics.md#NonFunctional-Requirements`]
+- Epic 1 establishes trusted time capture and activity governance. Story 1.2 is the security foundation for later capture, catalog, reporting, export, and magic-link stories. [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Epic-1-Trusted-Time-Capture--Activity-Governance`]
+- This story realizes FR2, FR12, FR21, FR22, and FR23: reference validation without ownership, Party attribution without personal data, EventStore persistence, public contracts without server-controlled authority fields, and sibling-boundary integrity. [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-1-2-Enforce-Tenant-and-Resource-Authorization-Gates`]
+- Authorization gates must run before aggregate load, command dispatch, projection read, export, or magic-link disclosure; JWT tenant claims are evidence, not authority. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Authentication--Security`; `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#10-Cross-Cutting-NFRs`]
+- Denied, stale, unavailable, ambiguous, disabled, or insufficient authority fails closed and must avoid existence disclosure. [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#NonFunctional-Requirements`]
 
 ### Current Code State To Extend
 
@@ -87,11 +92,11 @@ so that every future Timesheets action fails closed from the first executable sl
 
 ### Architecture Constraints
 
-- Timesheets is a Hexalith domain module, not a generic Aspire app. Preserve `.slnx`, Central Package Management, .NET 10, nullable, implicit usings, warnings-as-errors, file-scoped namespaces, and `Hexalith.Timesheets.*` namespaces. [Source: `_bmad-output/planning-artifacts/architecture.md#Selected-Starter-Internal-Hexalith-Domain-Module-Scaffold`]
+- Timesheets is a Hexalith domain module, not a generic Aspire app. Preserve `.slnx`, Central Package Management, .NET 10, nullable, implicit usings, warnings-as-errors, file-scoped namespaces, and `Hexalith.Timesheets.*` namespaces. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Selected-Starter-Internal-Hexalith-Domain-Module-Scaffold`]
 - Authoritative domain state changes must persist only through `Hexalith.EventStore`; no direct SQL, Redis, Dapr state, broker-backed CRUD, local JSON files, or projection mutation as source of truth. [Source: `docs/boundary-decision-record.md#Durable-Data-Rule`]
 - Aggregates must stay pure. Authorization, tenant lookup, sibling validation, HTTP calls, logging, clocks, filesystem access, and UI shaping stay outside aggregate decisions. [Source: `docs/boundary-decision-record.md#Runtime-Rule`]
-- Contracts must stay infrastructure-free. Server and Projections kernel code must stay free of Dapr runtime, direct persistence clients, ASP.NET hosting, UI, MCP, OpenAPI, OpenAI/SemanticKernel, and raw EventStore server packages unless a later architecture decision changes it. [Source: `_bmad-output/planning-artifacts/architecture.md#Component-Boundaries`]
-- Domain rejections are expected outcomes/events where domain handling exists; transport errors use ProblemDetails. Authorization denials before dispatch should be typed safe outcomes, not opaque exceptions that leak implementation detail. [Source: `_bmad-output/planning-artifacts/architecture.md#API--Communication-Patterns`]
+- Contracts must stay infrastructure-free. Server and Projections kernel code must stay free of Dapr runtime, direct persistence clients, ASP.NET hosting, UI, MCP, OpenAPI, OpenAI/SemanticKernel, and raw EventStore server packages unless a later architecture decision changes it. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Component-Boundaries`]
+- Domain rejections are expected outcomes/events where domain handling exists; transport errors use ProblemDetails. Authorization denials before dispatch should be typed safe outcomes, not opaque exceptions that leak implementation detail. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API--Communication-Patterns`]
 
 ### Sibling Module Context
 
@@ -100,7 +105,7 @@ so that every future Timesheets action fails closed from the first executable sl
 - `Hexalith.Parties` owns Party identity and personal data. Timesheets should validate Party IDs at write boundaries and hydrate display data at read time only where policy allows. Do not persist `DisplayName`, contact data, profile fields, identifiers, or personal-data objects. [Source: `Hexalith.Parties/_bmad-output/project-context.md#Critical-Implementation-Rules`]
 - `Hexalith.Projects` exposes reference states such as `Unauthorized`, `Unavailable`, `Stale`, `Archived`, `Ambiguous`, `TenantMismatch`, `Conflict`, and `InvalidReference`. Use that vocabulary as guidance for Timesheets validation result semantics without copying Projects-owned state. [Source: `Hexalith.Projects/src/Hexalith.Projects.Contracts/Ui/ReferenceState.cs`; `Hexalith.Projects/src/Hexalith.Projects.Contracts/Ui/ProjectVocabularyDescriptors.cs`]
 - `Hexalith.Works` uses Party-based executor bindings and `AuthorityLevel`; exact Work reference validation APIs must be verified before real integration. For this story, define abstractions and fakes rather than assuming Work internals. [Source: `Hexalith.Works/src/Hexalith.Works.Contracts/ValueObjects/ExecutorBinding.cs`]
-- `Hexalith.FrontComposer` requires fail-closed MCP/resource gates, server-controlled fields injected server-side, Fluent UI V5 components, and no raw authority fields in generated command payloads. [Source: `Hexalith.FrontComposer/_bmad-output/project-context.md#MCP-Server-Rules`; `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#Component-Patterns`]
+- `Hexalith.FrontComposer` requires fail-closed MCP/resource gates, server-controlled fields injected server-side, Fluent UI V5 components, and no raw authority fields in generated command payloads. [Source: `Hexalith.FrontComposer/_bmad-output/project-context.md#MCP-Server-Rules`; `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#Component-Patterns`]
 
 ### Previous Story Intelligence
 
@@ -114,7 +119,7 @@ so that every future Timesheets action fails closed from the first executable sl
 
 - Local project pins from `Directory.Packages.props`: Aspire `13.4.5`, CommunityToolkit Aspire Dapr preview `13.4.0-preview.1.260602-0230`, Microsoft.Extensions `10.0.9` / `10.7.0`, OpenTelemetry `1.16.0` / instrumentation `1.15.x`, xUnit v3 `3.2.2`, Shouldly `4.3.0`, NSubstitute `6.0.0-rc.1`.
 - Dapr .NET SDK latest release check found `v1.18.4` on 2026-06-15; release notes include workflow/analyzer and transient-reference fixes. This story should not add or upgrade Dapr packages unless an implementation need is proven. [External source: `https://github.com/dapr/dotnet-sdk/releases`]
-- Microsoft .NET 10 download page currently lists SDK `10.0.300` with .NET Runtime `10.0.8` as the May 12, 2026 security-patch line; local `dotnet --version` previously returned `10.0.301`. Do not change `global.json` or package pins in this story without a separate compatibility decision. [External source: `https://dotnet.microsoft.com/en-us/download/dotnet/10.0`]
+- Microsoft .NET 10 download page currently lists SDK `10.0.300` with .NET Runtime `10.0.8` as the May 12, 2026 security-patch line; local `dotnet --version` previously returned `10.0.301`. Do not change `../../../../../global.json` or package pins in this story without a separate compatibility decision. [External source: `https://dotnet.microsoft.com/en-us/download/dotnet/10.0`]
 - Fluent UI Blazor releases currently show v4 as the general latest line, while Hexalith.FrontComposer pins Fluent UI V5 RC for component usage. Follow Hexalith.FrontComposer's pinned V5 rule and do not add Fluent UI package dependencies in this backend/security story. [External source: `https://github.com/microsoft/fluentui-blazor/releases`; Source: `Hexalith.FrontComposer/_bmad-output/project-context.md#Technology-Stack--Versions`]
 
 ### Testing Standards
@@ -128,8 +133,8 @@ so that every future Timesheets action fails closed from the first executable sl
 ### UX / FrontComposer Guardrails
 
 - No Timesheets UI project exists yet. Do not create one solely for Story 1.2 unless action metadata cannot be expressed safely in existing packages.
-- Future internal surfaces must run inside `FrontComposerShell` and use FrontComposer first, then Blazor Fluent UI V5. No parallel shell, custom portal, custom theme, custom palette, raw HTML-first model, or Fluent UI V4 component dependency. [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#Foundation`]
-- Permission-denied UI states must use safe empty/denied states or `FluentMessageBar`; copy must not disclose protected identifiers or resource existence. [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
+- Future internal surfaces must run inside `FrontComposerShell` and use FrontComposer first, then Blazor Fluent UI V5. No parallel shell, custom portal, custom theme, custom palette, raw HTML-first model, or Fluent UI V4 component dependency. [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#Foundation`]
+- Permission-denied UI states must use safe empty/denied states or `FluentMessageBar`; copy must not disclose protected identifiers or resource existence. [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
 - Magic-link invalid/expired/used/revoked/unauthorized/unknown states all share the same no-disclosure failure surface. Story 1.2 should include operation vocabulary for confirmation disclosure but should not implement magic-link token logic early.
 
 ### Anti-Patterns To Prevent
@@ -151,15 +156,15 @@ so that every future Timesheets action fails closed from the first executable sl
 
 ## References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-1-2-Enforce-Tenant-and-Resource-Authorization-Gates`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Authentication--Security`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-2-Validate-Target-References-without-owning-them`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-12-Attribute-every-Time-Entry-to-a-Party`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#10-Cross-Cutting-NFRs`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Components`]
-- [Source: `_bmad-output/implementation-artifacts/1-1-set-up-initial-timesheets-project-from-hexalith-module-scaffold.md#Previous-Story-Intelligence`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-1-2-Enforce-Tenant-and-Resource-Authorization-Gates`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Authentication--Security`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-2-Validate-Target-References-without-owning-them`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-12-Attribute-every-Time-Entry-to-a-Party`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#10-Cross-Cutting-NFRs`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Components`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-set-up-initial-timesheets-project-from-hexalith-module-scaffold-plan.md#Previous-Story-Intelligence`]
 - [Source: `docs/boundary-decision-record.md`]
 - [Source: `src/Hexalith.Timesheets.Server/Authorization/ITimesheetsAuthorizationGate.cs`]
 - [Source: `src/Hexalith.Timesheets.Server/References/ReferenceValidationResult.cs`]
@@ -204,8 +209,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/1-2-enforce-tenant-and-resource-authorization-gates.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-enforce-tenant-and-resource-authorization-gates-plan.md`
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 - `src/Hexalith.Timesheets.Server/Authorization/DenyAllTimesheetsPolicyEvaluator.cs`
 - `src/Hexalith.Timesheets.Server/Authorization/DenyAllTimesheetsTenantAccessValidator.cs`
 - `src/Hexalith.Timesheets.Server/Authorization/ITimesheetsAccessGuard.cs`
@@ -262,3 +267,48 @@ GPT-5 Codex
 - 2026-06-19 - Created Story 1.2 developer context for tenant/resource authorization gates; status set to ready-for-dev.
 - 2026-06-19 - Implemented Story 1.2 tenant/resource authorization gates, fail-closed adapter semantics, safe UI action policy outcomes, and guardrail tests; status set to review.
 - 2026-06-19 - Adversarial code review: wired AC5 UI-action evaluation path (`EvaluateUiActionAsync` + `FromDecision`), added positive dispatch-seam and DI-composed fail-closed tests (Server.Tests 48 → 57). Build clean; all fast lanes pass; status set to done.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Exercise authorized requests and adversarial tenant, resource, forged-context, stale, and unavailable authority cases, checking refusal before state access or effects.
+- Epic requirements — R2, R6, R8, R9, R10
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR2, FR12, FR21, FR22, FR23
+
+As a Hexalith security implementer,
+I want tenant and resource authorization gates in place before feature commands and queries expand,
+So that every future Timesheets action fails closed from the first executable slice.
+
+**Acceptance Criteria:**
+
+**Given** an executable Timesheets path exists in the current story scope
+**When** tenant, user, Project, Work, or Party authority cannot be resolved for that path
+**Then** the request fails closed before aggregate load, command dispatch, projection disclosure, export, or magic-link disclosure
+**And** every later story that introduces a new command, query, projection read, export, or confirmation path must add path-specific authorization tests for that path.
+
+**Given** a caller supplies tenant, user, or authorization context in a request body
+**When** authorization is evaluated
+**Then** caller-supplied server-controlled fields are treated as untrusted input
+**And** authority comes from host/server policy, Tenants, Projects, Works, Parties, and Timesheets policy sources.
+
+**Given** tenant/resource authorization tests run
+**When** they cover missing tenant, disabled tenant, unknown user, non-member, insufficient role, cross-tenant target IDs, stale projections, and unavailable sibling authority
+**Then** all unauthorized, stale, ambiguous, or unavailable cases fail closed.
+
+**Given** a write command is authorized
+**When** the command reaches domain handling
+**Then** EventStore remains the only persistence authority
+**And** the command does not copy Party personal data, Project state, Work lifecycle state, or Tenant membership state into Timesheets.
+
+**Given** UI actions are rendered for a user
+**When** the user lacks authority for capture, catalog changes, approval, correction, confirmation, report, ledger, or export actions
+**Then** FrontComposer/Fluent UI V5 surfaces hide or disable the action according to policy
+**And** copy remains specific enough to guide action without protected detail disclosure.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: d837f80
+~~~

@@ -1,10 +1,14 @@
 ---
-baseline_commit: 5200265db2a47ec7372cb8598c26da1341f4e5c6
+ticket: 1
+status: "done"
+type: "feature"
+title: "Expose External Contributor Confirmation API"
+v6_key: "3-1-expose-external-contributor-confirmation-api"
 ---
 
 # Story 3.1: Expose External Contributor Confirmation API
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -70,12 +74,12 @@ so that external effort can enter the same approval workflow without granting fu
 
 ### Source Documents Loaded
 
-- Loaded `{epics_content}` from `_bmad-output/planning-artifacts/epics.md`, especially Epic 3 and Story 3.1.
-- Loaded `{architecture_content}` from `_bmad-output/planning-artifacts/architecture.md`, especially EventStore-first persistence, authentication/security, API communication patterns, external submission API, magic-link communication boundaries, validation patterns, project structure, and testing expectations.
-- Loaded PRD context from `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md` and addendum, especially FR12, FR13, FR14 adjacency, NFR1, NFR3, NFR6, NFR8, NFR9, NFR12, and the external contributor journey.
-- Loaded UX context from `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially Magic-Link Confirmation boundaries, no-disclosure states, factual copy, evidence/audit semantics, and the rule that v1 has no full external portal.
+- Loaded `{epics_content}` from `_bmad-output/initiative-timesheets/archive-v6/epics.md`, especially Epic 3 and Story 3.1.
+- Loaded `{architecture_content}` from `_bmad-output/initiative-timesheets/architecture/architecture.md`, especially EventStore-first persistence, authentication/security, API communication patterns, external submission API, magic-link communication boundaries, validation patterns, project structure, and testing expectations.
+- Loaded PRD context from `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md` and addendum, especially FR12, FR13, FR14 adjacency, NFR1, NFR3, NFR6, NFR8, NFR9, NFR12, and the external contributor journey.
+- Loaded UX context from `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially Magic-Link Confirmation boundaries, no-disclosure states, factual copy, evidence/audit semantics, and the rule that v1 has no full external portal.
 - Loaded persistent project facts from `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Projects`, `Hexalith.Conversations`, and `Hexalith.FrontComposer` project-context files. No `Hexalith.Works/_bmad-output/project-context.md` file was present.
-- Loaded previous implementation intelligence from `_bmad-output/implementation-artifacts/2-8-approve-or-reject-timesheet-periods.md` and `_bmad-output/implementation-artifacts/epic-2-retro-2026-06-19.md`.
+- Loaded previous implementation intelligence from `_bmad-output/initiative-timesheets/tickets/epic-submission-approval-period-review-and-corrections/tickets/story-approve-or-reject-timesheet-periods-plan.md` and `_bmad-output/initiative-timesheets/archive-v6/epic-2-retro-2026-06-19.md`.
 - Read current Timesheets record/submission contracts, Time Entry aggregate/state/services, authorization/reference validation, projection/read model, host `Program.cs`, client abstraction, metadata catalog, package pins, README test instructions, and representative tests listed in References.
 
 ### Epic And Story Context
@@ -102,15 +106,15 @@ so that external effort can enter the same approval workflow without granting fu
 
 ### Architecture Constraints
 
-- Domain state changes persist only through Hexalith.EventStore. Do not add SQL, Redis, Dapr state, local JSON, broker-backed CRUD, or direct projection mutation for external submission/confirmation state. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- External-party API submission uses the same command/query boundary as internal flows. It cannot bypass tenant gates, reference validation, approval, correction, locking, or audit rules. [Source: `_bmad-output/planning-artifacts/architecture.md#API--Communication-Patterns`]
-- Public/internal command contracts live in `Contracts`; host/API endpoints call server application services; server dispatches authoritative changes through EventStore. [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- Public command/query contracts must hide EventStore envelope mechanics and must not accept server-controlled tenant/user/correlation/authorization context from request bodies. [Source: `_bmad-output/planning-artifacts/architecture.md#API--Communication-Patterns`]
-- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- Reference validation against Projects, Works, Parties, and Tenants happens before trust-bearing writes. [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- Magic-Link Confirmation uses a narrow web/API surface for a single scoped capability and must not expose generic Timesheets browsing APIs or internal navigation. [Source: `_bmad-output/planning-artifacts/architecture.md#Magic-link-communication`]
-- Query/read APIs return typed DTOs/read models with projection freshness/trust metadata, not raw EventStore envelopes. [Source: `_bmad-output/planning-artifacts/architecture.md#API-Response-Formats`]
-- Comments, token values, personal data, command payloads, event payloads, target names, and protected identifiers must not be logged or included in diagnostics. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Exchange-Formats`]
+- Domain state changes persist only through Hexalith.EventStore. Do not add SQL, Redis, Dapr state, local JSON, broker-backed CRUD, or direct projection mutation for external submission/confirmation state. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- External-party API submission uses the same command/query boundary as internal flows. It cannot bypass tenant gates, reference validation, approval, correction, locking, or audit rules. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API--Communication-Patterns`]
+- Public/internal command contracts live in `Contracts`; host/API endpoints call server application services; server dispatches authoritative changes through EventStore. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- Public command/query contracts must hide EventStore envelope mechanics and must not accept server-controlled tenant/user/correlation/authorization context from request bodies. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API--Communication-Patterns`]
+- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- Reference validation against Projects, Works, Parties, and Tenants happens before trust-bearing writes. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- Magic-Link Confirmation uses a narrow web/API surface for a single scoped capability and must not expose generic Timesheets browsing APIs or internal navigation. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Magic-link-communication`]
+- Query/read APIs return typed DTOs/read models with projection freshness/trust metadata, not raw EventStore envelopes. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API-Response-Formats`]
+- Comments, token values, personal data, command payloads, event payloads, target names, and protected identifiers must not be logged or included in diagnostics. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Exchange-Formats`]
 
 ### External API Semantics
 
@@ -183,22 +187,22 @@ so that external effort can enter the same approval workflow without granting fu
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-3-1-Expose-External-Contributor-Confirmation-API`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#Epic-3-External-Contributor-Confirmation`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-12-Attribute-every-Time-Entry-to-a-Party`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-13-Support-external-party-API-submission`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-14-Support-Magic-Link-Confirmation`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Authentication--Security`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#API--Communication-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#UJ-3-Simon-confirms-supplier-time-through-Magic-Link-Confirmation`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Components`]
-- [Source: `_bmad-output/implementation-artifacts/2-8-approve-or-reject-timesheet-periods.md#Previous-Story-Intelligence`]
-- [Source: `_bmad-output/implementation-artifacts/epic-2-retro-2026-06-19.md#Epic-3-Preview`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-3-1-Expose-External-Contributor-Confirmation-API`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Epic-3-External-Contributor-Confirmation`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-12-Attribute-every-Time-Entry-to-a-Party`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-13-Support-external-party-API-submission`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-14-Support-Magic-Link-Confirmation`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Authentication--Security`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API--Communication-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#UJ-3-Simon-confirms-supplier-time-through-Magic-Link-Confirmation`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Components`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-submission-approval-period-review-and-corrections/tickets/story-approve-or-reject-timesheet-periods-plan.md#Previous-Story-Intelligence`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epic-2-retro-2026-06-19.md#Epic-3-Preview`]
 - [Source: `Directory.Packages.props`]
-- [Source: `README.md#Build-and-Test`]
+- [Source: `../../../../../README.md#Build-and-Test`]
 - [Source: `src/Hexalith.Timesheets/Program.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Commands/TimeEntries/RecordTimeEntry.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Commands/TimeEntries/SubmitTimeEntriesForApproval.cs`]
@@ -259,8 +263,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/3-1-expose-external-contributor-confirmation-api.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-timesheets/tickets/epic-external-contributor-confirmation/tickets/story-expose-external-contributor-confirmation-api-plan.md`
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 - `src/Hexalith.Timesheets.Client/ITimesheetsClient.cs`
 - `src/Hexalith.Timesheets.Contracts/Commands/ExternalContributions/ConfirmExternalTimeEntry.cs`
 - `src/Hexalith.Timesheets.Contracts/Commands/ExternalContributions/SubmitExternalTimeEntry.cs`
@@ -329,3 +333,54 @@ GPT-5 Codex
 ### CRITICAL/HIGH issues
 
 None. No task marked `[x]` was found incomplete; no AC was missing or only partially implemented.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Exercise authorized external submission with tenant and Party verification and check that invalid callers obtain no protected evidence or accepted write.
+- Epic requirements — R1, R2
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR12, FR13
+
+As an external contributor integration,
+I want to submit or confirm Time Entries through an API-only surface,
+So that external effort can enter the same approval workflow without granting full internal access.
+
+**Acceptance Criteria:**
+
+**Given** an external contributor API caller has tenant-scoped authorization and a valid Contributor Party reference
+**When** they submit or confirm a Time Entry with required capture fields
+**Then** the entry is persisted through the same EventStore-backed Time Entry flow as internal entries
+**And** it enters the configured Draft or Submitted workflow state according to policy.
+
+**Given** an external API request lacks tenant authority, uses an invalid Party reference, or references unverifiable Project/Work data for a trust-bearing write
+**When** the command is handled
+**Then** it fails closed
+**And** no entry, projection update, or protected target/contributor detail is disclosed.
+
+**Given** an external API-created entry enters review
+**When** approvers inspect it
+**Then** the entry shows external contributor category, source metadata, Party ID, target reference, Activity Type, billable flag, and approval state
+**And** it follows the same approval, rejection, correction, locking, and audit rules as internal entries.
+
+**Given** an external contributor confirms time through the API
+**When** the confirmation is accepted
+**Then** confirmation is recorded as contributor evidence, not approval
+**And** approval still requires the configured Timesheets approval workflow.
+
+**Given** external API requests are retried or duplicated
+**When** idempotency context matches a prior accepted command
+**Then** the system avoids duplicate Time Entries or duplicate submitted evidence
+**And** projection replay remains idempotent.
+
+**Given** telemetry is emitted for external submission
+**When** requests succeed or fail
+**Then** logs contain correlation-safe outcome metadata only
+**And** comments, command bodies, personal data, token values, target names, and protected identifiers are not logged.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: 5200265db2a47ec7372cb8598c26da1341f4e5c6
+~~~

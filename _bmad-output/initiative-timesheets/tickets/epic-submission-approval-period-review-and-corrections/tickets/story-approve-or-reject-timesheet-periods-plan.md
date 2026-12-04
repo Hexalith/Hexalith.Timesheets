@@ -1,10 +1,15 @@
 ---
-baseline_commit: e4c79ebb380e10780178843e23ab41eae94fe111
+ticket: 8
+status: "done"
+type: "feature"
+title: "Approve or Reject Timesheet Periods"
+v6_key: "2-8-approve-or-reject-timesheet-periods"
+baseline_revision: "e4c79ebb380e10780178843e23ab41eae94fe111"
 ---
 
 # Story 2.8: Approve or Reject Timesheet Periods
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -70,12 +75,12 @@ so that grouped review evidence does not flatten mixed entry states.
 
 ### Source Documents Loaded
 
-- Loaded `{epics_content}` from `_bmad-output/planning-artifacts/epics.md`, especially Epic 2 and Story 2.8.
-- Loaded `{architecture_content}` from `_bmad-output/planning-artifacts/architecture.md`, especially EventStore-first persistence, `TimesheetPeriod` aggregate boundary, approval authority, projection model, API patterns, FrontComposer/Fluent UI patterns, validation patterns, and project structure.
-- Loaded PRD context from `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md` and addendum, especially FR5, FR7, FR8, FR9, NFR1, NFR2, NFR8, NFR9, and NFR15.
-- Loaded UX context from `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially Approvals Queue, Period Approval Detail, approval/rejection dialogs, mixed entry states, projection freshness, and evidence/audit semantics.
+- Loaded `{epics_content}` from `_bmad-output/initiative-timesheets/archive-v6/epics.md`, especially Epic 2 and Story 2.8.
+- Loaded `{architecture_content}` from `_bmad-output/initiative-timesheets/architecture/architecture.md`, especially EventStore-first persistence, `TimesheetPeriod` aggregate boundary, approval authority, projection model, API patterns, FrontComposer/Fluent UI patterns, validation patterns, and project structure.
+- Loaded PRD context from `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md` and addendum, especially FR5, FR7, FR8, FR9, NFR1, NFR2, NFR8, NFR9, and NFR15.
+- Loaded UX context from `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially Approvals Queue, Period Approval Detail, approval/rejection dialogs, mixed entry states, projection freshness, and evidence/audit semantics.
 - Loaded persistent project facts from `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Projects`, `Hexalith.Conversations`, and `Hexalith.FrontComposer` project-context files. No `Hexalith.Works/_bmad-output/project-context.md` file was present.
-- Loaded previous story intelligence from `_bmad-output/implementation-artifacts/2-7-submit-timesheet-periods.md`.
+- Loaded previous story intelligence from `_bmad-output/initiative-timesheets/tickets/epic-submission-approval-period-review-and-corrections/tickets/story-submit-timesheet-periods-plan.md`.
 - Read current Timesheets period submission, entry approval, approval authority, projection, metadata, README, package pins, and tests listed in References.
 - Reviewed recent git history through `e4c79eb feat(story-2.7): Submit Timesheet Periods`, `0d66912 feat(story-2.6): Add Approved Entry Corrections`, `501187e chore: update FrontComposer subproject commit`, `2c5c611 chore: update subproject commits for Hexalith.AI.Tools and Hexalith.FrontComposer`, and `a28ae41 docs(story-2.5): update review findings`.
 
@@ -101,14 +106,14 @@ so that grouped review evidence does not flatten mixed entry states.
 
 ### Architecture Constraints
 
-- Domain state changes persist only through Hexalith.EventStore. Do not add SQL, Redis, Dapr state, local JSON, broker-backed CRUD, or direct projection mutation for period approval state. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- `TimesheetPeriod` is grouped review evidence. It must not become authoritative for individual entry Approval State, correction state, lock state, or effective entry values. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- Operational views, Timesheet Period views, approval queues, reports, and ledgers are rebuildable projections with freshness/degraded/rebuilding states. [Source: `_bmad-output/planning-artifacts/architecture.md#Projection-model`]
-- Submission, approval, export, correction, and magic-link confirmation fail closed when required references or authority cannot be resolved. [Source: `_bmad-output/planning-artifacts/architecture.md#Reference-validation-model`]
-- Public command/query contracts hide EventStore envelope mechanics and must not accept server-controlled tenant/user/correlation/authorization context. [Source: `_bmad-output/planning-artifacts/architecture.md#API--Communication-Patterns`]
-- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. [Source: `_bmad-output/planning-artifacts/architecture.md#Authentication--Security`]
-- Commands/events live in `Contracts`; aggregate decisions, command services, policies, validation orchestration, and authority resolution live in `Server`; read-model handlers live in `Projections`; tests live under focused `tests/Hexalith.Timesheets.*` projects. [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- Internal UI uses FrontComposer first and Blazor Fluent UI V5 where explicit composition is needed. This story should add/adjust contracts metadata and read models, not build a parallel UI shell. [Source: `_bmad-output/planning-artifacts/architecture.md#Frontend-Architecture`]
+- Domain state changes persist only through Hexalith.EventStore. Do not add SQL, Redis, Dapr state, local JSON, broker-backed CRUD, or direct projection mutation for period approval state. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- `TimesheetPeriod` is grouped review evidence. It must not become authoritative for individual entry Approval State, correction state, lock state, or effective entry values. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- Operational views, Timesheet Period views, approval queues, reports, and ledgers are rebuildable projections with freshness/degraded/rebuilding states. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Projection-model`]
+- Submission, approval, export, correction, and magic-link confirmation fail closed when required references or authority cannot be resolved. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Reference-validation-model`]
+- Public command/query contracts hide EventStore envelope mechanics and must not accept server-controlled tenant/user/correlation/authorization context. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API--Communication-Patterns`]
+- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Authentication--Security`]
+- Commands/events live in `Contracts`; aggregate decisions, command services, policies, validation orchestration, and authority resolution live in `Server`; read-model handlers live in `Projections`; tests live under focused `tests/Hexalith.Timesheets.*` projects. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- Internal UI uses FrontComposer first and Blazor Fluent UI V5 where explicit composition is needed. This story should add/adjust contracts metadata and read models, not build a parallel UI shell. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Frontend-Architecture`]
 
 ### Period Approval Semantics
 
@@ -180,23 +185,23 @@ so that grouped review evidence does not flatten mixed entry states.
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-2-8-Approve-or-Reject-Timesheet-Periods`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#Epic-2-Submission-Approval-Period-Review--Corrections`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-5-Approve-or-reject-individual-Time-Entries`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-7-Submit-and-approve-Timesheet-Periods`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-8-Reconcile-entry-level-and-period-level-approval`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-9-Resolve-approver-authority`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Authentication--Security`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#API--Communication-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Frontend-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#Key-Flows`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Components`]
-- [Source: `_bmad-output/implementation-artifacts/2-7-submit-timesheet-periods.md#Previous-Story-Intelligence`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-2-8-Approve-or-Reject-Timesheet-Periods`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Epic-2-Submission-Approval-Period-Review--Corrections`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-5-Approve-or-reject-individual-Time-Entries`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-7-Submit-and-approve-Timesheet-Periods`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-8-Reconcile-entry-level-and-period-level-approval`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-9-Resolve-approver-authority`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Authentication--Security`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API--Communication-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Frontend-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#Key-Flows`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Components`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-submission-approval-period-review-and-corrections/tickets/story-submit-timesheet-periods-plan.md#Previous-Story-Intelligence`]
 - [Source: `Directory.Packages.props`]
-- [Source: `README.md#Build-and-Test`]
+- [Source: `../../../../../README.md#Build-and-Test`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Commands/TimeEntries/ApproveTimeEntry.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Commands/TimeEntries/RejectTimeEntry.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Commands/TimesheetPeriods/SubmitTimesheetPeriod.cs`]
@@ -257,8 +262,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/2-8-approve-or-reject-timesheet-periods.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-timesheets/tickets/epic-submission-approval-period-review-and-corrections/tickets/story-approve-or-reject-timesheet-periods-plan.md`
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 - `src/Hexalith.Timesheets.Contracts/Commands/TimesheetPeriods/ApproveTimesheetPeriod.cs`
 - `src/Hexalith.Timesheets.Contracts/Commands/TimesheetPeriods/RejectTimesheetPeriod.cs`
 - `src/Hexalith.Timesheets.Contracts/Events/TimesheetPeriods/TimesheetPeriodApproved.cs`
@@ -313,3 +318,49 @@ GPT-5 Codex
 - **[MEDIUM] [Fixed]** The test subtask claimed coverage for "stale/unavailable entry evidence", "self-approval denial for period approval", and "cross-tenant entries", but three branches in `TimesheetPeriodApprovalCommandService` were untested: the per-entry-summary freshness branch in `HasFreshProjection`, the entry-level authorization-denial branch in `ValidateApprovalEntryAsync`, and the contributor/action forwarding to the authority resolver. Added three tests to `tests/Hexalith.Timesheets.Server.Tests/TimesheetPeriodAuthorizationTests.cs` covering all three.
 - **[LOW] [Accepted, no change]** `TimesheetPeriod.ValidatePeriodRejectionReason`/`ValidateEntryRejectionReason` contain `blank`/`too-long` branches that are unreachable because the `TimesheetPeriodRejectionReason`/`TimeEntryRejectionReason` value-object constructors already throw for those cases. Harmless defensive depth; left in place.
 - **[LOW] [Follow-up recommended]** During period approval, an included entry already in a non-`Submitted` terminal state (e.g. individually `Approved`) is blocked with guidance text "Entry needs correction.", which is inaccurate for an already-approved entry and prevents period approval of a period containing any pre-approved entry. The story spec leaves carrying already-approved entries to an unspecified future policy ("may be carried as existing evidence only when policy allows"), so the fail-closed behavior is spec-compliant; recommend a follow-up to decide the carry-existing-approval policy and correct the guidance copy. Behavior intentionally not changed in this review to avoid an unscoped policy/UX decision.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Approve and reject a selected period and verify the period and entry decisions, membership, reasons, and refusal paths remain distinct.
+- Epic requirements — R3, R5, R6, R7
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR5, FR7, FR8, FR9
+
+As an approver,
+I want to approve or reject a submitted Timesheet Period while preserving entry-level decisions,
+So that grouped review evidence does not flatten mixed entry states.
+
+**Acceptance Criteria:**
+
+**Given** a submitted Timesheet Period and an approver with resolved authority
+**When** the approver approves the period
+**Then** the period approval is recorded through EventStore-backed events
+**And** included approved entries become locked from direct edit without erasing entry-level states.
+
+**Given** a submitted Timesheet Period contains entries needing rejection
+**When** the approver rejects the period or selected entries with required reasons
+**Then** rejection evidence is recorded with approver, timestamp, reason, affected entries, and period scope
+**And** rejected entries retain a correction path for the contributor.
+
+**Given** a period contains mixed Approved, Rejected, Corrected, or Superseded entries
+**When** the Period Approval Detail is queried or displayed
+**Then** the UI shows period state and entry states separately
+**And** no single period badge hides mixed entry evidence.
+
+**Given** approver authority cannot be resolved or projection state is stale beyond trust policy
+**When** period approval is attempted
+**Then** approval fails closed
+**And** the UI explains unresolved authority or stale evidence without exposing protected identifiers.
+
+**Given** period approval events replay into projections
+**When** projections rebuild
+**Then** period summary, entry state, and lock state remain consistent and idempotent
+**And** rebuilding/freshness status is available to approval and review surfaces.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: e4c79ebb380e10780178843e23ab41eae94fe111
+~~~

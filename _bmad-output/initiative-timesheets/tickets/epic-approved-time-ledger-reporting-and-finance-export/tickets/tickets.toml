@@ -1,0 +1,121 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Query Time Entries from Rebuildable Read Models"
+description = "Query Time Entries by contributor, target, period, Activity Type, billable flag, approval state, and source type."
+verify = "Query the supported dimensions and verify tenant and result-level authorization, non-current filtering, and freshness."
+covers = ["R2"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-1-query-time-entries-from-rebuildable-read-models"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Project Approved Time Ledger from Domain Events"
+description = "Project Approved Time Ledger from Domain Events."
+verify = "Replay canonical events and compare authorized ledger rows, correction lineage, and policy-governed comment disclosure."
+covers = ["R4", "R5"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-2-project-approved-time-ledger-from-domain-events"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Produce Project and Work Actual-Time Reports"
+description = "Produce Project and Work Actual-Time Reports."
+verify = "Compare Project and Work actuals and filters with the underlying authorized entries, without copying sibling-owned hierarchy or lifecycle facts."
+covers = ["R2", "R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-3-produce-project-and-work-actual-time-reports"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Surface AI Effort Reporting"
+description = "Surface AI Effort Reporting."
+verify = "Filter and report AI effort in distinct units, including unavailable provider metrics and mixed human and AI scenarios."
+covers = ["R1", "R6"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-4-surface-ai-effort-reporting"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Generate Finance Export from Approved Ledger"
+description = "Export approved billable time with stable IDs and correction lineage."
+verify = "Reconcile authorized approved billable export rows and lineage across filters and verify refused or redacted data remains private."
+covers = ["R4", "R5"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-5-generate-finance-export-from-approved-ledger"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Verify Finance Export Evidence and Audit Trail"
+description = "Verify Finance Export Evidence and Audit Trail."
+verify = "Verify export reconciliation from stable IDs and audit evidence, preserving correction lineage and finance boundaries."
+covers = ["R4", "R5"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-6-verify-finance-export-evidence-and-audit-trail"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Surface Timesheets Dashboard Overview"
+description = "Surface Timesheets Dashboard Overview."
+verify = "Verify dashboard contracts and composer metadata for operational workflows, leaving rendering and browser acceptance with the consuming host."
+covers = ["R2", "R4", "R6"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-7-surface-timesheets-dashboard-overview"
+references = ["design — _bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md", "experience — _bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md"]
+
+[[entry]]
+id = 8
+type = "story"
+title = "Implement Works Planned-Effort Reporting Adapter"
+description = "Implement Works Planned-Effort Reporting Adapter."
+verify = "Compare planned effort supplied by Works with authorized actuals and distinguish unavailable plans without copying Works-owned state."
+covers = ["R3", "R6", "R8"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-8-implement-works-planned-effort-reporting-adapter"
+
+[[entry]]
+id = 9
+type = "story"
+title = "Resolve and Implement Approved Export Preview Behavior"
+description = "Resolve and Implement Approved Export Preview Behavior."
+verify = "Verify the preview query shows authorization, readiness, freshness, and effective policy without rows, comments, files, or export audit effects."
+covers = ["R4", "R5", "R7"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-9-resolve-and-implement-approved-export-preview-behavior"
+references = ["design — _bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md", "experience — _bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md"]
+
+[[entry]]
+id = 10
+type = "story"
+title = "Add Report, Export, and Dashboard Performance Evidence"
+description = "Add Report, Export, and Dashboard Performance Evidence."
+verify = "Measure seeded report, export, and dashboard workloads, recording p95 and the separately evidenced transport scope."
+covers = ["R2", "R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-10-add-report-export-and-dashboard-performance-evidence"

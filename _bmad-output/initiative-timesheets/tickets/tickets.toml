@@ -1,0 +1,35 @@
+[[epic]]
+id = 1
+slug = "epic-trusted-time-capture-and-activity-governance"
+title = "Trusted Time Capture & Activity Governance"
+covers = ["R1", "R2", "R3", "R10", "R11", "R12", "R15", "R21", "R22", "R23"]
+
+[[epic]]
+id = 2
+slug = "epic-submission-approval-period-review-and-corrections"
+title = "Submission, Approval, Period Review & Corrections"
+covers = ["R3", "R4", "R5", "R6", "R7", "R8", "R9"]
+
+[[epic]]
+id = 3
+slug = "epic-external-contributor-confirmation"
+title = "External Contributor Confirmation"
+covers = ["R12", "R13", "R14", "R21", "R22"]
+
+[[epic]]
+id = 4
+slug = "epic-approved-time-ledger-reporting-and-finance-export"
+title = "Approved Time Ledger, Reporting & Finance Export"
+covers = ["R15", "R16", "R17", "R18", "R19", "R20", "R22", "R23"]
+
+[[epic]]
+id = 5
+slug = "epic-release-readiness-verification"
+title = "Release Readiness Verification"
+covers = ["R21", "R22", "R23"]
+
+[[epic]]
+id = 6
+slug = "epic-qualify-project-time-and-finance-evidence"
+title = "Qualify Project Time and Finance Evidence"
+covers = ["R1", "R2", "R4", "R5", "R6", "R7", "R8", "R9", "R12", "R13", "R18", "R19", "R21", "R22", "R23"]

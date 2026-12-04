@@ -1,16 +1,13 @@
 ---
-title: '6.9 Reduce repeated ledger folds while preserving evidence'
-type: 'refactor'
-created: '2026-11-29'
-status: 'done'
-route: 'dispatch'
-review_loop_iteration: 0
-baseline_commit: '5538628b97d2dc311d787f4bba6bd2524f21f91a'
-context:
-  - '{project-root}/AGENTS.md'
-  - '{project-root}/references/Hexalith.AI.Tools/hexalith-llm-instructions.md'
-  - '{project-root}/references/Hexalith.AI.Tools/hexalith-state-instructions.md'
+ticket: 9
+status: "in-review"
+type: "refactor"
+title: "Reduce repeated ledger folds while preserving evidence"
+v6_key: "6-9-reduce-repeated-ledger-folds-while-preserving-evidence"
+baseline_revision: "5538628b97d2dc311d787f4bba6bd2524f21f91a"
 ---
+
+# Story 6.9 — Reduce repeated ledger folds while preserving evidence
 
 <frozen-after-approval reason="human-owned intent">
 
@@ -58,7 +55,7 @@ Given the approved representative workload and budgets, when the same comparison
 
 - Pre-change AppHost inspection completed using Aspire CLI 17.0.0 in isolated mode. Aspire reported the Timesheets resource healthy and the EventStore resources finished. The session was stopped before the local builds.
 - The matrix is covered by the Project/Work correction golden integration test and the ledger tests for mismatched checkpoints, invalid interleaved histories, stable retained duplicates, and empty or terminal-only history. These passed before and after the change.
-- The revised Debug/source build completed with no warnings or errors. The focused lanes passed 98 projection tests, 34 finance and ledger integration tests, and all three performance cases. The [measurement record](../../docs/performance-evidence.md#story-69--approved-time-ledger-supplied-history-page) includes the fixture, configuration, results, and pending reporting-owner qualification.
+- The revised Debug/source build completed with no warnings or errors. The focused lanes passed 98 projection tests, 34 finance and ledger integration tests, and all three performance cases. The [measurement record](../../../../../docs/performance-evidence.md#story-69--approved-time-ledger-supplied-history-page) includes the fixture, configuration, results, and pending reporting-owner qualification.
 - Review restored whole-history envelope validation before payload tenant checks. Added regression tests for the compound tenant fault, an orphaned Work lifecycle, contradictory terminal-only delivery, and wrapped magic-link adjustment and confirmation.
 - The final Debug/source solution build passed with zero warnings and errors. The final focused runs passed 130 projection tests and 103 integration tests. Architecture, Contracts, Server, and Works passed 95, 109, 1,080, and 76 tests respectively. All three benchmark cases passed for each variant in the paired run at one-minute load averages of 17.02 to 15.90.
 - The unfiltered Integration run was stopped at the review-fix handoff after more than 16 minutes without a summary. The unfiltered Projections executable reported `MagicLinkV6MigrationTests.ExplicitMigrationPreservesAmbiguityAndEveryTenantAcrossRepeatedSourceScans` failing its retired-shard cleanup assertion and was stopped later. The same method passed in isolation on both the revised and baseline builds.
@@ -87,3 +84,34 @@ Given the approved representative workload and budgets, when the same comparison
 - Run the Projections ledger and evidence tests and the Integration finance export tests against the revised Debug/source graph.
 - Run the same filtered ledger fold executable with `TIMESHEETS_PERF=1` before and after. Verify the golden test passes on both variants.
 - Broad verification used `run-with-temp tests/Hexalith.Timesheets.IntegrationTests/bin/Debug/net11.0/Hexalith.Timesheets.IntegrationTests` (interrupted without a summary) and `run-with-temp tests/Hexalith.Timesheets.Projections.Tests/bin/Debug/net11.0/Hexalith.Timesheets.Projections.Tests` (one retired-shard cleanup assertion failed before termination, exit 143). The focused check with `-method Hexalith.Timesheets.Projections.Tests.MagicLinkV6MigrationTests.ExplicitMigrationPreservesAmbiguityAndEveryTenantAcrossRepeatedSourceScans` passed on both variants.
+
+## Migrated story contract
+
+- v7 acceptance status — in-review
+- Verify — Compare golden rows and CSV bytes and repeat warmed 60, 240 and 960-entry performance measurements. Evaluate a representative size against an agreed owner budget.
+- Epic requirements — R11, R12
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+As a reporting operator, I want a ledger page to avoid repeatedly processing unrelated entries’ histories.
+
+**Acceptance criteria**
+
+- Normalize the supplied history once and fold canonical events by owner. Preserve tenant checks, invalid sequence handling, duplicates, replay ordering, effective rows and superseded correction lineage. Compare rows and exported CSV bytes with golden cases.
+- Run the 60, 240 and 960 entry series with three lifecycle events per entry, a 50-row page and five warmed measurements per size. Record configuration, median elapsed time and calling-thread allocations before and after under comparable load.
+- Agree a representative tenant size and budget with the reporting owner and evaluate it. Consider materialization only if the measured fold still misses that budget.
+
+## Original build metadata
+
+~~~yaml
+title: '6.9 Reduce repeated ledger folds while preserving evidence'
+type: 'refactor'
+created: '2026-11-29'
+status: 'done'
+route: 'dispatch'
+review_loop_iteration: 0
+baseline_commit: '5538628b97d2dc311d787f4bba6bd2524f21f91a'
+context:
+  - '{project-root}/AGENTS.md'
+  - '{project-root}/references/Hexalith.AI.Tools/hexalith-llm-instructions.md'
+  - '{project-root}/references/Hexalith.AI.Tools/hexalith-state-instructions.md'
+~~~

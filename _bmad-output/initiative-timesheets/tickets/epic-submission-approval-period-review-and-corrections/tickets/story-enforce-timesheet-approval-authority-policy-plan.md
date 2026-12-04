@@ -1,10 +1,15 @@
 ---
-baseline_commit: 8a7364568c7921a3fef30d765978be87e8936dda
+ticket: 2
+status: "done"
+type: "feature"
+title: "Enforce Timesheet Approval Authority Policy"
+v6_key: "2-2-enforce-timesheet-approval-authority-policy"
+baseline_revision: "8a7364568c7921a3fef30d765978be87e8936dda"
 ---
 
 # Story 2.2: Enforce Timesheet Approval Authority Policy
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -66,12 +71,12 @@ so that approval decisions fail closed and follow a clear policy rather than ad 
 
 ### Source Documents Loaded
 
-- Loaded `{epics_content}` from `_bmad-output/planning-artifacts/epics.md`, especially Epic 2 and Story 2.2.
-- Loaded `{prd_content}` from `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md` and `addendum.md`, especially FR5, FR7, FR9, the self-approval assumption, and the open approver-precedence question.
-- Loaded `{architecture_content}` from `_bmad-output/planning-artifacts/architecture.md`, especially Authentication & Security, Validation Patterns, API/Communication Patterns, Data Architecture, Frontend Architecture, and Enforcement Guidelines.
-- Loaded `{ux_content}` from `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially Approvals Queue, unresolved authority state, `FluentMessageBar`, disabled/hidden controls, and FrontComposer/Fluent UI rules.
+- Loaded `{epics_content}` from `_bmad-output/initiative-timesheets/archive-v6/epics.md`, especially Epic 2 and Story 2.2.
+- Loaded `{prd_content}` from `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md` and `addendum.md`, especially FR5, FR7, FR9, the self-approval assumption, and the open approver-precedence question.
+- Loaded `{architecture_content}` from `_bmad-output/initiative-timesheets/architecture/architecture.md`, especially Authentication & Security, Validation Patterns, API/Communication Patterns, Data Architecture, Frontend Architecture, and Enforcement Guidelines.
+- Loaded `{ux_content}` from `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially Approvals Queue, unresolved authority state, `FluentMessageBar`, disabled/hidden controls, and FrontComposer/Fluent UI rules.
 - Loaded persistent project facts from `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Projects`, `Hexalith.Conversations`, and `Hexalith.FrontComposer` project-context files. No `Hexalith.Works/_bmad-output/project-context.md` file was present.
-- Loaded previous story intelligence from `_bmad-output/implementation-artifacts/2-1-submit-draft-time-entries-for-approval.md`.
+- Loaded previous story intelligence from `_bmad-output/initiative-timesheets/tickets/epic-submission-approval-period-review-and-corrections/tickets/story-submit-draft-time-entries-for-approval-plan.md`.
 - Read current Timesheets authorization, policy, Time Entry, submission, projection, metadata, package, and test files listed in References.
 - Reviewed recent git history through `8a73645 feat(story-2.1): Submit Draft Time Entries for Approval`.
 
@@ -95,13 +100,13 @@ so that approval decisions fail closed and follow a clear policy rather than ad 
 
 ### Architecture Constraints
 
-- Domain state changes persist only through Hexalith.EventStore. Story 2.2 should add policy/resolution code and metadata; it must not introduce SQL, Redis, Dapr state, local JSON, direct projection mutation, or broker-backed CRUD as authority. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. Approval authority resolution must preserve this ordering. [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- JWT tenant/user claims are request evidence, not authority. Use `TimesheetsRequestContext` and server-side adapters/policy sources, never public command fields, to resolve authority. [Source: `_bmad-output/planning-artifacts/architecture.md#Authentication--Security`]
-- Commands and events live in `Contracts`; aggregate decisions, command services, policies, validation orchestration, and authority resolution live in `Server`; read-model handlers live in `Projections`; tests live under focused `tests/Hexalith.Timesheets.*` projects. [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- Public contracts hide EventStore envelope mechanics and must not accept server-controlled tenant/user/correlation/authorization context. [Source: `_bmad-output/planning-artifacts/architecture.md#API--Communication-Patterns`]
-- Denied, unknown, stale, ambiguous, or unavailable authorization outcomes fail closed and avoid existence disclosure. [Source: `_bmad-output/planning-artifacts/architecture.md#Authentication--Security`]
-- Internal UI uses FrontComposer first and Blazor Fluent UI V5 where explicit composition is needed. This story should add metadata and safe state outcomes, not bespoke UI. [Source: `_bmad-output/planning-artifacts/architecture.md#Frontend-Architecture`]
+- Domain state changes persist only through Hexalith.EventStore. Story 2.2 should add policy/resolution code and metadata; it must not introduce SQL, Redis, Dapr state, local JSON, direct projection mutation, or broker-backed CRUD as authority. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. Approval authority resolution must preserve this ordering. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- JWT tenant/user claims are request evidence, not authority. Use `TimesheetsRequestContext` and server-side adapters/policy sources, never public command fields, to resolve authority. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Authentication--Security`]
+- Commands and events live in `Contracts`; aggregate decisions, command services, policies, validation orchestration, and authority resolution live in `Server`; read-model handlers live in `Projections`; tests live under focused `tests/Hexalith.Timesheets.*` projects. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- Public contracts hide EventStore envelope mechanics and must not accept server-controlled tenant/user/correlation/authorization context. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API--Communication-Patterns`]
+- Denied, unknown, stale, ambiguous, or unavailable authorization outcomes fail closed and avoid existence disclosure. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Authentication--Security`]
+- Internal UI uses FrontComposer first and Blazor Fluent UI V5 where explicit composition is needed. This story should add metadata and safe state outcomes, not bespoke UI. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Frontend-Architecture`]
 
 ### Approval Authority Semantics
 
@@ -180,20 +185,20 @@ so that approval decisions fail closed and follow a clear policy rather than ad 
 
 ## References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-2-2-Enforce-Timesheet-Approval-Authority-Policy`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#Epic-2-Submission-Approval-Period-Review--Corrections`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-5-Approve-Or-Reject-Individual-Time-Entries`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-7-Submit-And-Approve-Timesheet-Periods`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-9-Resolve-Approver-Authority`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/addendum.md#Candidate-Event-Catalog-For-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Authentication--Security`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Frontend-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Components`]
-- [Source: `_bmad-output/implementation-artifacts/2-1-submit-draft-time-entries-for-approval.md#Previous-Story-Intelligence`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-2-2-Enforce-Timesheet-Approval-Authority-Policy`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Epic-2-Submission-Approval-Period-Review--Corrections`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-5-Approve-Or-Reject-Individual-Time-Entries`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-7-Submit-And-Approve-Timesheet-Periods`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-9-Resolve-Approver-Authority`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/addendum.md#Candidate-Event-Catalog-For-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Authentication--Security`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Frontend-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Components`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-submission-approval-period-review-and-corrections/tickets/story-submit-draft-time-entries-for-approval-plan.md#Previous-Story-Intelligence`]
 - [Source: `Directory.Packages.props`]
-- [Source: `README.md#Build-and-Test`]
+- [Source: `../../../../../README.md#Build-and-Test`]
 - [Source: `src/Hexalith.Timesheets.Server/Authorization/ITimesheetsAccessGuard.cs`]
 - [Source: `src/Hexalith.Timesheets.Server/Authorization/TimesheetsAccessGuard.cs`]
 - [Source: `src/Hexalith.Timesheets.Server/Authorization/TimesheetsAuthorizationRequest.cs`]
@@ -248,8 +253,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/2-2-enforce-timesheet-approval-authority-policy.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-timesheets/tickets/epic-submission-approval-period-review-and-corrections/tickets/story-enforce-timesheet-approval-authority-policy-plan.md`
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 - `src/Hexalith.Timesheets.Contracts/Models/ApprovalAuthoritySourceAttribution.cs`
 - `src/Hexalith.Timesheets.Contracts/TimesheetsMetadataCatalog.cs`
 - `src/Hexalith.Timesheets.Contracts/ValueObjects/TimesheetsEnums.cs`
@@ -303,3 +308,53 @@ GPT-5 Codex
 - **[Medium][Fixed] File List omission.** `tests/Hexalith.Timesheets.IntegrationTests/ApprovalAuthorityPolicyE2ETests.cs` (new) and `tests/Hexalith.Timesheets.IntegrationTests/Hexalith.Timesheets.IntegrationTests.csproj` (modified) were changed in git but missing from the Dev Agent Record File List — the same class of omission flagged in the Story 2.1 review. File List corrected.
 - **[Low][Follow-up] Precedence short-circuit on `Unavailable`.** See Review Follow-ups (AI). Intentional and fail-closed-safe for this story; not changed to avoid weakening the fail-closed posture and contradicting deliberate tests.
 - **[Low][Follow-up] Self-approval contributor source.** See Review Follow-ups (AI). Latent footgun only under inconsistent caller population; current callers are consistent.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Verify tenant and scope approval precedence, conflicts and unavailable evidence, with self-approval denied unless explicitly allowed.
+- Epic requirements — R3, R5, R7
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR5, FR7, FR9
+
+As a tenant or project governance owner,
+I want Timesheets to resolve who can approve which entries and periods before review actions occur,
+So that approval decisions fail closed and follow a clear policy rather than ad hoc role checks.
+
+**Acceptance Criteria:**
+
+**Given** tenant admins, project managers, work owners, finance reviewers, and contributors may overlap
+**When** approver authority is evaluated
+**Then** Timesheets applies an explicit authority policy with precedence rules for entry approval, period approval, rejection, correction, and export eligibility
+**And** the authority source used for a decision is recorded where approval evidence requires it.
+
+**Given** self-approval is denied by default
+**When** a contributor attempts to approve their own entry or period
+**Then** the command is rejected unless policy explicitly allows self-approval for that context
+**And** the rejection is auditable without leaking protected cross-tenant detail.
+
+**Given** Tenants, Project, or Work authority projections are stale, unavailable, ambiguous, or contradictory
+**When** a trust-bearing approval decision is attempted
+**Then** the decision fails closed
+**And** the UI exposes unresolved authority or stale evidence as a blocking state.
+
+**Given** approver authority policy changes
+**When** the policy is configured or updated
+**Then** future approval decisions use the new policy
+**And** previously recorded approval evidence remains attributable to the policy/source in effect at decision time.
+
+**Given** approval surfaces display available actions
+**When** the current user lacks authority
+**Then** approve/reject controls are disabled or hidden according to policy
+**And** copy is specific enough to guide action without exposing protected identifiers or sibling-owned state.
+
+**Given** authority resolution tests run
+**When** they cover tenant admin, project approver, work owner, finance reviewer, contributor self-approval, missing user, disabled tenant, stale projection, and cross-tenant attempts
+**Then** all unauthorized, stale, or ambiguous cases fail closed.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: 8a7364568c7921a3fef30d765978be87e8936dda
+~~~

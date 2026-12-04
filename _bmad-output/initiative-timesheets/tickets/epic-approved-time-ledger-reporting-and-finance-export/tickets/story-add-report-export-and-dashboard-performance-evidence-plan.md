@@ -1,10 +1,15 @@
 ---
-baseline_commit: 24c6e23f55d987578ab9765f3389d59624fd4de9
+ticket: 10
+status: "done"
+type: "chore"
+title: "Add Report, Export, and Dashboard Performance Evidence"
+v6_key: "4-10-add-report-export-and-dashboard-performance-evidence"
+baseline_revision: "24c6e23f55d987578ab9765f3389d59624fd4de9"
 ---
 
 # Story 4.10: Add Report, Export, and Dashboard Performance Evidence
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -58,7 +63,7 @@ design a new one. Concretely:
    **Then** the new report/export/dashboard lane is gated behind the existing `TIMESHEETS_PERF=1` env-var opt-in and
    dynamically `Assert.Skip`s when unset (so it never enters the fast baseline and cannot make it slow or flaky), the
    reserved EventStore placeholders stay untouched, any latency assertion is a **generous sanity bound behind the
-   gate** (not a brittle hard CI gate), **and** `docs/performance-evidence.md` + `README.md` explain exactly how to
+   gate** (not a brittle hard CI gate), **and** `docs/performance-evidence.md` + `../../../../../README.md` explain exactly how to
    run the lane.
 
 4. **Verdict + waiver discipline; Epic 5 only aggregates (NFR11 launch readiness).**
@@ -102,7 +107,7 @@ design a new one. Concretely:
   - [x] Add a new `## NFR11 — Report, export, and dashboard query latency evidence` section to `docs/performance-evidence.md` (after the NFR10 section), mirroring the NFR10 layout: a `### Measured run` block (Test name, `TIMESHEETS_PERF=1` opt-in, `100 warm-up (discarded) + 500 measured per scenario; p95 via sorted nearest-rank`, machine/runtime), the per-scenario results table, a worst-case line, a `### NFR11 comparison and verdict` block, and a `### Scope and honesty constraint` block.
   - [x] Classify each path's verdict (`pass / concern / fail / waived`) vs `2s p95` (AC2/AC4). Record the **in-process** report/ledger/export/preview/dashboard/Works paths with their measured verdict, and record the **EventStore-backed wire path** as **`Verdict: waived (deferred)`** with owner (Story 4.10 → Epic 5 aggregates), risk, and revisit condition (needs runtime EventStore-backed persisted fixtures) — do not overstate the in-process number as proving the wire path.
   - [x] **Preserve every existing fitness literal** already asserted in the doc — `500 ms p95`, `2s p95`, `EventStore-backed write path`, `read models`, `fast unit baseline`, `NFR10`, `command acknowledgement`, `pass / concern / fail / waived`, `Verdict: pass`, `waived`, `How to run the performance lane`, `TIMESHEETS_PERF=1`, `skipped by default` ([PerformanceEvidenceTests.cs:12-16, 41-45, 82-84]). Extend the "How to run" block with the new lane's `-class "Hexalith.Timesheets.IntegrationTests.ReportExportDashboardQueryPerformanceLaneTests"` invocation.
-  - [x] Extend `README.md` "Build and Test" ([README.md:29-39]) with an NFR11 paragraph mirroring the existing NFR10 `TIMESHEETS_PERF=1` block and run command; keep the line pointing readers to `docs/performance-evidence.md`.
+  - [x] Extend `../../../../../README.md` "Build and Test" ([README.md:29-39]) with an NFR11 paragraph mirroring the existing NFR10 `TIMESHEETS_PERF=1` block and run command; keep the line pointing readers to `docs/performance-evidence.md`.
 
 - [x] **Task 5 — Extend the fitness guards (AC: 3, 4)**
   - [x] In `tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/PerformanceEvidenceTests.cs`, **add** assertions (do not weaken existing ones): the evidence doc contains the NFR11 verdict vocabulary/section markers (e.g. `NFR11`, a report/export/dashboard `Verdict:` line, `waived (deferred)`), and the integration source contains the new lane class name `ReportExportDashboardQueryPerformanceLaneTests`. The existing `TIMESHEETS_PERF` / `Assert.Skip` source checks already cover the new lane's gate (combined-source scan), but add a focused assertion if it sharpens intent.
@@ -259,7 +264,7 @@ their arrange blocks; do not re-derive seeding from scratch.
 
 ### Latest tech information
 
-- .NET 10 / C# 14, SDK pinned `10.0.301` (`global.json`, rollForward latestPatch), `.slnx` only, Central Package
+- .NET 10 / C# 14, SDK pinned `10.0.301` (`../../../../../global.json`, rollForward latestPatch), `.slnx` only, Central Package
   Management (no inline versions), nullable + implicit usings, file-scoped namespaces, Allman braces, `_camelCase`
   private fields, `Async` suffix, `ConfigureAwait(false)` on awaited production calls, `-warnaserror`. Measurement
   uses BCL `System.Diagnostics.Stopwatch` only — no BenchmarkDotNet, no new packages.
@@ -268,17 +273,17 @@ their arrange blocks; do not re-derive seeding from scratch.
 
 ### Project context reference
 
-Follow `Hexalith.AI.Tools/hexalith-llm-instructions.md` and the root `CLAUDE.md`. Read-only, infra-free test story:
+Follow `Hexalith.AI.Tools/hexalith-llm-instructions.md` and the root `../../../../../CLAUDE.md`. Read-only, infra-free test story:
 persist nothing, add no infrastructure, reuse the existing lane machine and integration seeds rather than
 duplicating. Sibling `project-context.md` files exist for EventStore/Tenants/Parties/Conversations/Projects/
 FrontComposer; do **not** initialize nested submodules.
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics.md#Story-4.10] (lines 1639-1662) — ACs; requirement NFR11.
-- [Source: _bmad-output/planning-artifacts/epics.md#Story-1.11] (lines 755-778) — NFR10 twin; "Epic 5 only aggregates this evidence instead of creating the first measurement path".
-- [Source: _bmad-output/planning-artifacts/epics.md] (line 269) — NFR11 = "Report query <=2 s p95"; primary 4.10. (line 405) — "measured NFR10/NFR11 evidence is owned by Story 1.11 … and Story 4.10 for report/export/dashboard paths".
-- [Source: _bmad-output/planning-artifacts/architecture.md] (line 61) — "common report queries target 2 seconds p95 for tenant/project/period filters". (line 983) — `TIMESHEETS_PERF=1` opt-in lane, in-process vs EventStore-backed wire path, Story 4.10 ownership, `docs/performance-evidence.md`. (line 444) — five typed query contract surfaces. (lines 892-899, 943-948) — module boundaries + reporting/export test ownership.
+- [Source: _bmad-output/initiative-timesheets/archive-v6/epics.md#Story-4.10] (lines 1639-1662) — ACs; requirement NFR11.
+- [Source: _bmad-output/initiative-timesheets/archive-v6/epics.md#Story-1.11] (lines 755-778) — NFR10 twin; "Epic 5 only aggregates this evidence instead of creating the first measurement path".
+- [Source: _bmad-output/initiative-timesheets/archive-v6/epics.md] (line 269) — NFR11 = "Report query <=2 s p95"; primary 4.10. (line 405) — "measured NFR10/NFR11 evidence is owned by Story 1.11 … and Story 4.10 for report/export/dashboard paths".
+- [Source: _bmad-output/initiative-timesheets/architecture/architecture.md] (line 61) — "common report queries target 2 seconds p95 for tenant/project/period filters". (line 983) — `TIMESHEETS_PERF=1` opt-in lane, in-process vs EventStore-backed wire path, Story 4.10 ownership, `docs/performance-evidence.md`. (line 444) — five typed query contract surfaces. (lines 892-899, 943-948) — module boundaries + reporting/export test ownership.
 - [Source: docs/performance-evidence.md] — the evidence doc to extend (NFR11 target already on line 6; reserved report/query measurements on lines 58-59). Preserve all fitness literals.
 - [Source: tests/Hexalith.Timesheets.IntegrationTests/CaptureAndGovernanceCommandPerformanceLaneTests.cs] — the lane template to mirror. [PerformanceStatistics.cs] / [PerformanceStatisticsTests.cs] — reuse the p95 math. [PerformanceEvidenceLaneTests.cs] / [InfrastructureLaneTests.cs] — reserved placeholders, do not touch.
 - [Source: tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/PerformanceEvidenceTests.cs] — fitness guard to extend (existing literals lines 12-16, 41-45, 82-84; lane-name + gate checks lines 30-32, 54, 71-72).
@@ -333,18 +338,18 @@ GPT-5 Codex
 - Added per-iteration correctness assertions for disclosure/readiness, expected row counts, freshness, export scope, rows-free preview semantics, and dashboard section counts.
 - Extended NFR11 evidence in `docs/performance-evidence.md` with measured p95/min/median/max, pass verdicts, data-volume and functional-correctness notes, and the EventStore-backed `waived (deferred)` path.
 - Added README instructions for running the NFR11 lane and Architecture fitness guards for NFR11 section/verdict/waiver presence plus the new opt-in class.
-- Follow-up `bmad-qa-generate-e2e-tests` run added `ReportExportDashboardReadJourneyE2ETests` (6 fast-baseline facts covering the report/ledger/export/preview/dashboard composition plus a fail-closed denied-authorization case for NFR8) and 2 extra `PerformanceEvidenceTests` fitness facts (AC5/NFR12 privacy-safe emission guard; AC3 fast-baseline functional-coverage guard). These run by default (no opt-in) and raised the suite counts to IntegrationTests 87 / ArchitectureTests 33 (see Debug Log review re-run); the summary lives in `_bmad-output/implementation-artifacts/tests/4-10-test-summary.md`.
+- Follow-up `bmad-qa-generate-e2e-tests` run added `ReportExportDashboardReadJourneyE2ETests` (6 fast-baseline facts covering the report/ledger/export/preview/dashboard composition plus a fail-closed denied-authorization case for NFR8) and 2 extra `PerformanceEvidenceTests` fitness facts (AC5/NFR12 privacy-safe emission guard; AC3 fast-baseline functional-coverage guard). These run by default (no opt-in) and raised the suite counts to IntegrationTests 87 / ArchitectureTests 33 (see Debug Log review re-run); the summary lives in `_bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tests/4-10-test-summary.md`.
 
 ### File List
 
 - README.md
-- _bmad-output/implementation-artifacts/4-10-add-report-export-and-dashboard-performance-evidence.md
-- _bmad-output/implementation-artifacts/sprint-status.yaml
+- _bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tickets/story-add-report-export-and-dashboard-performance-evidence-plan.md
+- _bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml
 - docs/performance-evidence.md
 - tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/PerformanceEvidenceTests.cs
 - tests/Hexalith.Timesheets.IntegrationTests/ReportExportDashboardQueryPerformanceLaneTests.cs
 - tests/Hexalith.Timesheets.IntegrationTests/ReportExportDashboardReadJourneyE2ETests.cs
-- _bmad-output/implementation-artifacts/tests/4-10-test-summary.md
+- _bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tests/4-10-test-summary.md
 
 ### Senior Developer Review (AI)
 
@@ -356,7 +361,7 @@ GPT-5 Codex
 
 **Findings (auto-fixed under non-interactive review):**
 - HIGH — Dev Agent Record reported stale suite counts (Integration 81 / Architecture 31) after the `bmad-qa-generate-e2e-tests` follow-up added 6 E2E facts + 2 fitness facts. Corrected to the authoritative built-executable counts: Integration **87** (83 pass + 4 skip), Architecture **33**. (Enforced count-discipline gate.)
-- MEDIUM — File List omitted `ReportExportDashboardReadJourneyE2ETests.cs` and `tests/4-10-test-summary.md`; both added.
+- MEDIUM — File List omitted `ReportExportDashboardReadJourneyE2ETests.cs` and `_bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tests/4-10-test-summary.md`; both added.
 - LOW — Completion Notes did not disclose the QA-added E2E suite/fitness facts; documented.
 - LOW (not changed, by convention) — Helper/fixture duplication between the two test files; the story sanctioned the clone-the-arrange-block pattern and every existing integration test in this project builds its own fixture, so a shared base would diverge from the surrounding convention.
 
@@ -369,3 +374,39 @@ No CRITICAL issues remain after fixes → status set to **done**.
 | 2026-06-22 | 1.1 | Senior Developer Review (AI): verified AC1–AC5 against git reality and built-executable runs; auto-fixed stale suite counts (Integration 87, Architecture 33), completed the File List (E2E suite + test summary), and documented the QA-added coverage. 0 critical issues; Status → done. |
 | 2026-06-22 | 1.0 | Implemented NFR11 report/export/dashboard performance lane, recorded measured evidence and waiver, extended README and fitness guards, and validated restore/build/test gates. Status → review. |
 | 2026-06-22 | 0.1 | Story 4.10 drafted via create-story: NFR11 report/export/dashboard performance-evidence lane extending the Story 1.11 `TIMESHEETS_PERF=1` machine; measures in-process report/ledger/export/preview/dashboard/Works-planned-effort paths over seeded fixtures vs `2s p95`, records per-path verdicts + `waived (deferred)` EventStore wire path in `docs/performance-evidence.md`, extends fitness guards + README. Status → ready-for-dev. |
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Measure seeded report, export, and dashboard workloads, recording p95 and the separately evidenced transport scope.
+- Epic requirements — R2, R3
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** NFR11
+
+As a quality owner,
+I want launch-scope performance evidence over realistic report, export, and dashboard fixtures,
+So that query latency claims are measured where the report behavior is introduced rather than only at the final release gate.
+
+**Acceptance Criteria:**
+
+**Given** realistic tenant, contributor, Project, Work, Activity Type, period, approval, ledger, report, export, and dashboard fixtures exist
+**When** performance tests run in the isolated performance lane
+**Then** common report queries target `2 seconds p95` for tenant, project, and period filters
+**And** deviations are recorded as explicit launch-readiness evidence.
+
+**Given** report, ledger, export, dashboard, and Works planned-effort paths are measured
+**When** results are produced
+**Then** evidence distinguishes functional correctness, infrastructure availability, data volume, p95 latency, and launch waiver status
+**And** skipped or unavailable lanes are visible rather than hidden in final release notes.
+
+**Given** the fast unit/architecture baseline runs
+**When** performance fixtures are unavailable or intentionally skipped
+**Then** skipped performance tests remain isolated and do not make the fast baseline slow or flaky
+**And** docs explain exactly how to run the performance lane.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: 24c6e23f55d987578ab9765f3389d59624fd4de9
+~~~

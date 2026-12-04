@@ -1,10 +1,15 @@
 ---
-baseline_commit: c4a9183249a22117e9eeeb6e6d92953255559b92
+ticket: 8
+status: "done"
+type: "feature"
+title: "Implement Works Planned-Effort Reporting Adapter"
+v6_key: "4-8-implement-works-planned-effort-reporting-adapter"
+baseline_revision: "c4a9183249a22117e9eeeb6e6d92953255559b92"
 ---
 
 # Story 4.8: Implement Works Planned-Effort Reporting Adapter
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -68,7 +73,7 @@ so that Work reports do not imply planned-effort integration that does not exist
   - [x] **Composed-service proof (mandatory):** resolve `ActualTimeReportQueryService` from a `ServiceCollection` with `AddTimesheetsServerKernel()` + `AddTimesheetsWorksPlannedEffortReporting()` + faked `IWorksQueryChannel`; run a Work report and assert the disclosed Work row's `WorkPlannedEffort.Availability == Supplied` and `SourceModuleName == "Works"`, and that the channel was invoked. Also assert that **without** the extension the row keeps the kernel default's `Unavailable` state. (Mirror `WorksReferenceValidationCompositionTests`.)
   - [x] Adapter-registration-wins test in both call orders relative to `AddTimesheetsServerKernel`.
 - [x] **Task 6 — Behavior note & launch-policy doc (AC: 4)**
-  - [x] Write `_bmad-output/implementation-artifacts/4-8-works-planned-effort-reporting-adapter-behavior.md` (mirror `1-10-works-reference-validation-adapter-behavior.md`): chosen path, state-mapping table, freshness limitation, tenant scoping, host-binding recipe, and the explicit launch posture (unavailable/waived/post-v1).
+  - [x] Write `_bmad-output/initiative-timesheets/archive-v6/4-8-works-planned-effort-reporting-adapter-behavior.md` (mirror `../../../archive-v6/1-10-works-reference-validation-adapter-behavior.md`): chosen path, state-mapping table, freshness limitation, tenant scoping, host-binding recipe, and the explicit launch posture (unavailable/waived/post-v1).
   - [x] Verify report metadata/UI copy for the Work actual-time report marks planned-vs-actual as unavailable/waived until the host composes both `IWorksQueryChannel` and the new extension; introduce no finance-ownership language.
 - [x] **Task 7 — Build, test, verify, report (AC: 1, 2, 3)**
   - [x] Build `-warnaserror` (expect 0/0). Run the affected suites via the built xUnit v3 executables (VSTest socket is blocked in the sandbox).
@@ -212,12 +217,12 @@ Recent commits confirm the cadence and current state: `c4a9183 docs(epic-3): com
 
 ### Project Context Reference
 
-Follow `Hexalith.AI.Tools/hexalith-llm-instructions.md` and the root `CLAUDE.md`. Domain-module rules: domain-centric, persist only via Hexalith.EventStore (this story is read-only — no persistence), reuse platform technical modules instead of duplicating. Sibling `project-context.md` files exist for EventStore/Parties/Tenants/Conversations/Projects/FrontComposer; `Hexalith.Works` is a root submodule (its contracts are referenced via `$(HexalithWorksRoot)`). Do not initialize nested submodules.
+Follow `Hexalith.AI.Tools/hexalith-llm-instructions.md` and the root `../../../../../CLAUDE.md`. Domain-module rules: domain-centric, persist only via Hexalith.EventStore (this story is read-only — no persistence), reuse platform technical modules instead of duplicating. Sibling `project-context.md` files exist for EventStore/Parties/Tenants/Conversations/Projects/FrontComposer; `Hexalith.Works` is a root submodule (its contracts are referenced via `$(HexalithWorksRoot)`). Do not initialize nested submodules.
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics.md#Story-4.8] — ACs, requirements FR17/FR20/FR23/NFR1/NFR3/NFR8/NFR9.
-- [Source: _bmad-output/planning-artifacts/epics.md#Story-4.3] — the consuming Work actual-time report; planned-effort ownership deferred to 4.8.
+- [Source: _bmad-output/initiative-timesheets/archive-v6/epics.md#Story-4.8] — ACs, requirements FR17/FR20/FR23/NFR1/NFR3/NFR8/NFR9.
+- [Source: _bmad-output/initiative-timesheets/archive-v6/epics.md#Story-4.3] — the consuming Work actual-time report; planned-effort ownership deferred to 4.8.
 - [Source: src/Hexalith.Timesheets.Server/OperationalReports/IWorkPlannedEffortProvider.cs] · [UnavailableWorkPlannedEffortProvider.cs] · [ActualTimeReportQueryService.cs]
 - [Source: src/Hexalith.Timesheets.Contracts/Models/WorkPlannedEffortReadModel.cs] · [ActualTimeReferenceStateMetadata.cs] · [ProjectionFreshnessMetadata.cs] · [ValueObjects/TimesheetsEnums.cs#WorkPlannedEffortAvailability]
 - [Source: src/Hexalith.Timesheets.Works/WorksQueryWorkReferenceValidator.cs] · [IWorksQueryChannel.cs] · [WorksReferenceValidationServiceCollectionExtensions.cs] · [Hexalith.Timesheets.Works.csproj]
@@ -226,7 +231,7 @@ Follow `Hexalith.AI.Tools/hexalith-llm-instructions.md` and the root `CLAUDE.md`
 - [Source: tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/DiagnosticsPrivacyTests.cs#Works_reference_adapter_does_not_log_serialize_or_copy_works_owned_state] · [DependencyDirectionTests.cs#Contracts_take_no_works_or_eventstore_reference_and_server_takes_no_works_reference]
 - [Source: tests/Hexalith.Timesheets.Works.Tests/WorksReferenceValidationCompositionTests.cs] · [WorksQueryTestData.cs]
 - [Source: tests/Hexalith.Timesheets.Server.Tests/ActualTimeReportAuthorizationTests.cs] · [tests/Hexalith.Timesheets.Contracts.Tests/ActualTimeReportContractTests.cs] · [tests/Hexalith.Timesheets.IntegrationTests/ActualTimeReportQueryServiceIntegrationTests.cs]
-- [Source: _bmad-output/implementation-artifacts/1-10-works-reference-validation-adapter-behavior.md] — behavior-note template to mirror.
+- [Source: _bmad-output/initiative-timesheets/archive-v6/1-10-works-reference-validation-adapter-behavior.md] — behavior-note template to mirror.
 
 ### Open Questions (recommended defaults applied; confirm with policy owner — a change is a one-line switch arm + matching test)
 
@@ -252,7 +257,7 @@ claude-opus-4-8[1m] (Opus 4.8, 1M context)
 - **Task 3 (DI).** `AddTimesheetsWorksPlannedEffortReporting()` uses `services.Replace(...)` (wins in either call order); kernel default `UnavailableWorkPlannedEffortProvider` left unchanged; host `Program.cs` left on the fail-closed default for v1 (Q-D).
 - **Task 4 (fitness test).** Scoped the `.Estimated`/`.Done`/`.Remaining`/`.Unit` prohibition to `WorksQueryWorkReferenceValidator.cs` only; kept logging/`JsonSerializer.Serialize`/`SerializeToElement`/`SerializeToUtf8Bytes`/`.OwnEffort`/`.Parent` forbidden project-wide; added a positive assertion that the provider exposes effort only via its typed `ValueTask<WorkPlannedEffortReadModel>` return. `DependencyDirectionTests` stays green (no Works refs added to `.Server`/`.Contracts`).
 - **Task 5 (tests).** 37 new test cases across 3 files (full state matrix, determinism/replay, edge cases, mandatory composed-service proof both with/without the extension, registration-wins both orders); `WorksQueryTestData.FoundView(...)` extended with optional effort params. (27 authored in dev-story; a subsequent QA-automation pass added 10 more — 6 facts + one 4-case theory — covering reference-state metadata on the Supplied/Unauthorized/Unavailable paths, zero-estimate and null Done/Remaining sub-cases, a parametrized rebuilt-sequence cursor, and caller-token forwarding.)
-- **Task 6 (behavior note).** Wrote `4-8-works-planned-effort-reporting-adapter-behavior.md`. Verified the existing report metadata catalog already renders `plannedEffortAvailability` via the `WorkPlannedEffortAvailability` enum (so the kernel default renders `Unavailable` until the host composes the adapter) and contains no finance-ownership language — no copy change required.
+- **Task 6 (behavior note).** Wrote `../../../archive-v6/4-8-works-planned-effort-reporting-adapter-behavior.md`. Verified the existing report metadata catalog already renders `plannedEffortAvailability` via the `WorkPlannedEffortAvailability` enum (so the kernel default renders `Unavailable` until the host composes the adapter) and contains no finance-ownership language — no copy change required.
 - **Task 7 (verify).** Build 0/0. Suites: **Works.Tests 76** (39 baseline + 37 new), **ArchitectureTests 28**, **Server.Tests 403**, **Contracts.Tests 86**, **IntegrationTests 75** (0 failed, 3 pre-existing skips) — all green, no regressions. The orthogonal-freshness lock (`ActualTimeReportAuthorizationTests`) stays green.
 
 ### File List
@@ -275,12 +280,12 @@ claude-opus-4-8[1m] (Opus 4.8, 1M context)
 
 **New — docs / planning:**
 
-- `_bmad-output/implementation-artifacts/4-8-works-planned-effort-reporting-adapter-behavior.md`
+- `_bmad-output/initiative-timesheets/archive-v6/4-8-works-planned-effort-reporting-adapter-behavior.md`
 
 **Modified — planning / tracking:**
 
-- `_bmad-output/implementation-artifacts/4-8-implement-works-planned-effort-reporting-adapter.md` (this story file: frontmatter `baseline_commit`, task checkboxes, Dev Agent Record, Status)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (status → in-progress → review)
+- `_bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tickets/story-implement-works-planned-effort-reporting-adapter-plan.md` (this story file: frontmatter `baseline_commit`, task checkboxes, Dev Agent Record, Status)
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml` (status → in-progress → review)
 
 ### Change Log
 
@@ -331,3 +336,243 @@ and each affected suite run from its built xUnit v3 executable.
 
 No CRITICAL or HIGH findings. No code changes were required to the provider, DI extension, fitness test,
 or test suite — the implementation matches its claims.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Compare planned effort supplied by Works with authorized actuals and distinguish unavailable plans without copying Works-owned state.
+- Epic requirements — R3, R6, R8
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR17, FR20, FR23, NFR1, NFR3, NFR8, NFR9
+
+As a work reviewer,
+I want planned-vs-actual comparison backed by a concrete Works adapter or explicit unavailable launch policy,
+So that Work reports do not imply planned-effort integration that does not exist.
+
+**Acceptance Criteria:**
+
+**Given** Work planned or estimated effort is available through a Works-owned query or approved adapter bridge
+**When** Work actual-time reports are queried
+**Then** `IWorkPlannedEffortProvider` returns source-attributed planned effort with freshness/reference-state metadata
+**And** planned-vs-actual comparisons identify Works as the source without converting AI token/runtime evidence into human duration.
+
+**Given** Works authority or planned-effort state is unavailable, stale, cross-tenant, ambiguous, disabled, unauthorized, or missing
+**When** a Work report is rendered
+**Then** planned effort is marked unavailable or the report fails closed according to policy
+**And** no Work lifecycle state, names, descriptions, ownership details, or protected identifiers are copied or leaked.
+
+**Given** the adapter receives duplicate, replayed, or rebuilt Works projection data
+**When** report queries and validation paths run
+**Then** outputs are deterministic, freshness-aware, and covered by negative-path tests.
+
+**Given** Work planned-effort reporting is not concrete at launch
+**When** documentation and UI are reviewed
+**Then** Work actuals remain available where authorized
+**And** planned-vs-actual claims are explicitly marked unavailable, waived, or post-v1.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: c4a9183249a22117e9eeeb6e6d92953255559b92
+~~~
+
+## Prior builds
+
+These records document individual build increments. Their historical statuses do not override the story status above.
+
+### 4-8-works-planned-effort-reporting-adapter-behavior.md
+
+[Unchanged original record](../../../archive-v6/4-8-works-planned-effort-reporting-adapter-behavior.md)
+
+<details>
+<summary>Original build record</summary>
+
+# Works Planned-Effort Reporting Adapter — Behavior Note (Story 4.8)
+
+Status: implemented 2026-06-22. Makes the planned-vs-actual seam concrete behind a fail-closed default,
+without claiming launch-time planned-effort integration that the host has not composed.
+
+## Chosen integration path
+
+**Consume the Hexalith.Works `get-work-item` consumer query** (domain `work`, query type `get-work-item`)
+over the EventStore domain-service query channel, reusing the **existing** `Hexalith.Timesheets.Works`
+adapter project and its `IWorksQueryChannel` light-port (built by Story 1.10 explicitly "reusable by Story
+4.8's planned-effort provider"). No parallel Works client, no new project, and no new freshness type were
+created. The provider reads the consumer view's planned/estimated effort — `Estimated`/`Done`/`Remaining`/
+`Unit` — which is the legitimate payload of this read-reporting story (unlike the Story 1.10 authority gate,
+which must not read effort).
+
+## Where the code lives (no new project, no new references)
+
+All new production code is in the existing `src/Hexalith.Timesheets.Works` project (namespace
+`Hexalith.Timesheets.Works`), which already references `.Server` (the seam + `TimesheetsRequestContext`),
+`Hexalith.Works.Contracts` (`WorkItemView`, `Unit`), and `Hexalith.EventStore.Contracts` (`QueryEnvelope`,
+`QueryResult`) — **no new project references**.
+
+- `WorksQueryWorkPlannedEffortProvider` — the concrete `IWorkPlannedEffortProvider`, cloned from
+  `WorksQueryWorkReferenceValidator` (same `IWorksQueryChannel` injection, hardcoded
+  `WorkDomainName = "work"` / `GetWorkItemQueryType = "get-work-item"`, `BuildEnvelope`, the
+  `result.Success` / undefined-payload / `Deserialize<WorkItemView>` flow, the
+  `catch (OperationCanceledException) throw;` + `CA1031` fail-closed catch, and the defensive cross-tenant
+  re-check).
+- `WorksPlannedEffortReportingServiceCollectionExtensions.AddTimesheetsWorksPlannedEffortReporting()`.
+
+The seam (`IWorkPlannedEffortProvider`) and the fail-closed kernel default
+(`UnavailableWorkPlannedEffortProvider`, from Story 4.3) stay in
+`src/Hexalith.Timesheets.Server/OperationalReports/` — **unchanged**. Because all new code stays in `.Works`,
+no `DependencyDirectionTests` change was needed: contracts stay infrastructure-free and `.Server` takes no
+Works reference.
+
+### Why `IWorksQueryChannel` instead of injecting `IDomainQueryInvoker` directly
+
+`Hexalith.EventStore.Queries.IDomainQueryInvoker` lives in the EventStore web host; referencing it from this
+light adapter library drags in the full ASP.NET/Dapr/Redis/JWT closure and produces unresolvable transitive
+assembly-version conflicts (MSB3277) under `-warnaserror`. The provider therefore depends on the narrow port
+`IWorksQueryChannel` (signature mirrors `IDomainQueryInvoker` exactly:
+`Task<QueryResult> InvokeAsync(QueryEnvelope, CancellationToken)`), and the composed host supplies the
+implementation with a small `DomainQueryInvokerWorksQueryChannel` pass-through defined in the host. This is the
+same binding Story 1.10's validator uses; both adapters share the one port.
+
+## Registration (fail-closed by default)
+
+`AddTimesheetsServerKernel` keeps `TryAddSingleton<IWorkPlannedEffortProvider, UnavailableWorkPlannedEffortProvider>()`
+(unchanged). `AddTimesheetsWorksPlannedEffortReporting()` uses `services.Replace(...)` so the concrete provider
+wins regardless of call order relative to `AddTimesheetsServerKernel`. When the extension is **not** invoked,
+the kernel default keeps reporting Work planned effort as `Unavailable`, so no report implies a planned-effort
+integration that does not exist.
+
+## State mapping (fail-closed)
+
+Tenant authority is taken from `TimesheetsRequestContext.Tenant` (request authority), never from a
+caller-supplied field. The `QueryEnvelope` is built with `TenantId = context.Tenant`, `Domain = "work"`,
+`QueryType = "get-work-item"`, `AggregateId = work.WorkId`, and `UserId = actor PartyId ?? correlationId`.
+
+| `WorkItemView` / call condition | `WorkPlannedEffortReadModel` |
+|---|---|
+| `context.Tenant is null` | `Unavailable()` *(no Works call is issued)* |
+| non-success `QueryResult`, undefined payload, deserialize failure, `view is null` | `Unavailable()` (never throw except `OperationCanceledException`) |
+| `view.TenantId` ≠ request tenant | `Unauthorized()` |
+| `Found == false` | `NotSupplied()` *(Q-A default; the row is already authorized, so an absent estimate is "not supplied", not an authority failure)* |
+| `Found && (Estimated is null OR Unit is null)` | `NotSupplied()` |
+| `Found && Estimated is not null && Unit is not null` | `Supplied(Estimated, Done, Remaining, Unit.Value, Fresh@cursor)` |
+| `OperationCanceledException` | propagate (caller intent; never converted to a result) |
+
+`Supplied` freshness is `new ProjectionFreshnessMetadata(Fresh, cursor: LatestAcceptedSourceSequence, asOfUtc: null, detail: null)`,
+recording the monotonic Works source sequence as the cursor. `SourceModuleName` is hardcoded `"Works"` by the
+factories; both `plannedSourceReferenceState` and `plannedSourceFreshness` are populated by the read model.
+
+Unlike the validator, there is **no lifecycle-status write-gate** (Q-B default): a completed or cancelled Work
+can still carry a planned estimate worth comparing against logged time, so the estimate is supplied for any
+`Found` work that has one, regardless of `Status`.
+
+## No unit conversion (FR20)
+
+The Works `Unit.Value` string is passed through unchanged. The provider never converts Works effort into
+minutes/hours or any Timesheets unit, never collapses it with human/external duration, AI runtime, or token
+metrics, and never derives a finance/duration value from it. A unit-pass-through test asserts a non-time unit
+(`"story-points"`) survives verbatim.
+
+## Source attribution & no-leak (AC2 — NFR3, FR23)
+
+Planned values surface **only** through the typed `WorkPlannedEffortReadModel` (`SourceModuleName == "Works"`).
+The provider never logs, never serializes Works state (or the raw `QueryResult` payload) outward, and never
+copies Works `Status`, names, descriptions, ownership, `Parent`, or internal roll-up (`OwnEffort`) into
+Timesheets events, state, projections, contracts, metadata, or logs. Only the stable `WorkId` (already captured
+on the Time Entry) crosses the boundary inbound.
+
+### Privacy fitness-test update (Task 4)
+
+`DiagnosticsPrivacyTests.Works_reference_adapter_does_not_log_serialize_or_copy_works_owned_state` was
+refactored: the `.Estimated`/`.Done`/`.Remaining`/`.Unit` prohibition now applies to the
+**validator file only** (`WorksQueryWorkReferenceValidator.cs` — an authority gate that must not read effort),
+while `ILogger`/`logger`/`Log*`/`JsonSerializer.Serialize`/`SerializeToElement`/`SerializeToUtf8Bytes` and
+`.OwnEffort`/`.Parent` stay forbidden across the **entire** `.Works` project. A positive assertion confirms the
+new provider exposes effort only via its typed `ValueTask<WorkPlannedEffortReadModel>` return.
+
+## Orthogonal freshness (Epic 4 retro)
+
+Planned-effort source state (`WorkPlannedEffort.SourceFreshness` / `SourceReferenceState`) is separate from the
+report's actual-time projection freshness. An unavailable/not-supplied Works call does not degrade the row's
+actual-time freshness, and vice-versa (the read model carries its own freshness; the consumer overwrites only
+`row.WorkPlannedEffort`). The existing
+`ActualTimeReportAuthorizationTests.Work_report_preserves_planned_effort_state_separately_from_actual_projection_freshness`
+keeps this locked.
+
+## Freshness limitation (Q-C)
+
+`WorkItemView` exposes only `LatestAcceptedSourceSequence` (a monotonic sequence) and **no** degraded/rebuilding
+flag or as-of timestamp. The provider therefore cannot positively detect a stale/rebuilding Works projection
+from the consumer view, so it never fabricates a `Stale` result; it returns `Supplied` with `Fresh` freshness
+carrying the source sequence as the cursor, and fails closed to `Unavailable` only on transport/deserialize
+failure. Positive staleness would require a Works-side consumer-view extension (out of scope, needs Works
+approval). The `WorkPlannedEffortReadModel.Stale(...)` factory stays unused by this adapter. (Mirrors Story 1.10
+Q3.)
+
+## Launch posture (AC4 — Q-D)
+
+**Default applied: ship the tested adapter + `AddTimesheetsWorksPlannedEffortReporting()` extension, but keep
+`src/Hexalith.Timesheets/Program.cs` on the kernel fail-closed default for v1** (consistent with Story 1.10
+leaving the validator unwired). Until a host composes **both** `IWorksQueryChannel` (bound to the EventStore
+domain-service query channel via the host's `DomainQueryInvokerWorksQueryChannel` pass-through) **and** the new
+extension, every Work actual-time report renders planned effort as **unavailable**.
+
+Planned-vs-actual is therefore **post-v1 / unavailable-until-composed**, not waived away and not falsely claimed.
+The report metadata already represents this honestly and needs no copy change: the Work actual-time report row
+exposes `plannedEffortAvailability` typed as `WorkPlannedEffortAvailability`
+(`Unknown`/`Supplied`/`NotSupplied`/`Unavailable`/`Unauthorized`/`Stale`), the catalog copy attributes Works as
+the source **only** "when planned values are supplied," and contains **no** finance-ownership language
+(no invoice/payroll/rate/tax/revenue). On the kernel default the availability renders `Unavailable`; once the
+host composes the adapter it renders `Supplied`/`NotSupplied` from real Works data.
+
+### Host-binding recipe (to go live for v1, if the launch owner approves)
+
+```csharp
+// In the Timesheets host composition:
+services.AddTimesheetsServerKernel();
+services.AddTimesheetsWorksPlannedEffortReporting();              // wins via Replace, either order
+services.AddSingleton<IWorksQueryChannel, DomainQueryInvokerWorksQueryChannel>(); // host pass-through
+
+internal sealed class DomainQueryInvokerWorksQueryChannel(IDomainQueryInvoker invoker) : IWorksQueryChannel
+{
+    public Task<QueryResult> InvokeAsync(QueryEnvelope query, CancellationToken cancellationToken)
+        => invoker.InvokeAsync(query, cancellationToken);
+}
+```
+
+This is the same pass-through Story 1.10 documented for the validator; the validator and provider share the one
+`IWorksQueryChannel` binding.
+
+## Open Questions — resolved defaults applied
+
+- **Q-A `Found == false` → `NotSupplied()`.** The row is already authorized; absent estimate is "not supplied".
+- **Q-B no lifecycle-status gate.** Supply the estimate for any `Found` work that has one, regardless of `Status`.
+- **Q-C never fabricate `Stale`.** Documented limitation above.
+- **Q-D ship adapter + extension, host stays on kernel default for v1.** Planned-vs-actual is unavailable until
+  the host composes `IWorksQueryChannel` + the extension.
+
+Each is a one-line switch arm + matching test to change if a policy owner decides otherwise.
+
+## Test evidence
+
+- `tests/Hexalith.Timesheets.Works.Tests/WorksQueryWorkPlannedEffortProviderTests.cs` — supplied-with-estimate
+  (values + `Works` attribution), source-sequence-as-freshness-cursor, unit pass-through (no conversion),
+  found-without-estimate → `NotSupplied`, found-with-estimate-but-no-unit → `NotSupplied`, not-found →
+  `NotSupplied`, supply-regardless-of-lifecycle-status (Created/Completed/Cancelled/Expired), cross-tenant →
+  `Unauthorized`, non-success `QueryResult` → `Unavailable`, and repeated-invocation determinism.
+- `tests/Hexalith.Timesheets.Works.Tests/WorksQueryWorkPlannedEffortProviderEdgeCaseTests.cs` — missing tenant →
+  `Unavailable` with no Works call, undefined payload → `Unavailable`, deserialize failure → `Unavailable`,
+  `OperationCanceledException` propagation, tenant-scoped `get-work-item` envelope assertion, correlation-id
+  fallback for `UserId` when the actor is missing, case-insensitive tenant match, and the null-argument
+  fast-fail contract (null channel/context/work).
+- `tests/Hexalith.Timesheets.Works.Tests/WorksPlannedEffortReportingCompositionTests.cs` — composed-service
+  proof: a DI-resolved `ActualTimeReportQueryService` (kernel + extension + faked `IWorksQueryChannel`) discloses
+  a Work row whose `WorkPlannedEffort.Availability == Supplied` and `SourceModuleName == "Works"`, and the
+  channel is invoked; **without** the extension the same row keeps the kernel default's `Unavailable`. Adapter
+  registration wins in both call orders relative to `AddTimesheetsServerKernel`.
+- `tests/Hexalith.Timesheets.Works.Tests/WorksQueryTestData.cs` — `FoundView(...)` extended to populate
+  `Estimated`/`Done`/`Remaining`/`Unit`.
+- Full solution builds with `-warnaserror` (0 warnings, 0 errors). Suites run green via the built xUnit v3
+  executables (VSTest socket is blocked in the sandbox, per Stories 1.1–1.10).
+
+</details>

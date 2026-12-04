@@ -1,10 +1,15 @@
 ---
-baseline_commit: 735f7e1f274e3a0389db913aed19f75314d90044
+ticket: 1
+status: "done"
+type: "feature"
+title: "Query Time Entries from Rebuildable Read Models"
+v6_key: "4-1-query-time-entries-from-rebuildable-read-models"
+baseline_revision: "735f7e1f274e3a0389db913aed19f75314d90044"
 ---
 
 # Story 4.1: Query Time Entries from Rebuildable Read Models
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -68,12 +73,12 @@ so that I can find and review the effort evidence relevant to my work.
 
 ### Source Documents Loaded
 
-- Loaded `_bmad-output/planning-artifacts/epics.md`, especially Epic 4 and Story 4.1.
-- Loaded `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md` and addendum, especially FR16, FR18 context, NFR security/reliability/performance, SM-4, and SM-7.
-- Loaded `_bmad-output/planning-artifacts/architecture.md`, especially data architecture, projection model, API response formats, component boundaries, project structure, read model naming, and query/freshness requirements.
-- Loaded UX context from `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially `FrontComposerProjectionView`, `FluentDataGrid`, `FilterBar`, `StatusBadge`, and stale/rebuilding/unavailable projection state patterns.
+- Loaded `_bmad-output/initiative-timesheets/archive-v6/epics.md`, especially Epic 4 and Story 4.1.
+- Loaded `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md` and addendum, especially FR16, FR18 context, NFR security/reliability/performance, SM-4, and SM-7.
+- Loaded `_bmad-output/initiative-timesheets/architecture/architecture.md`, especially data architecture, projection model, API response formats, component boundaries, project structure, read model naming, and query/freshness requirements.
+- Loaded UX context from `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially `FrontComposerProjectionView`, `FluentDataGrid`, `FilterBar`, `StatusBadge`, and stale/rebuilding/unavailable projection state patterns.
 - Loaded persistent project facts from `Hexalith.EventStore`, `Hexalith.FrontComposer`, `Hexalith.Projects`, `Hexalith.Tenants`, `Hexalith.Conversations`, and `Hexalith.Parties` project-context files. No current Timesheets `project-context.md` file was present.
-- Loaded previous completed story intelligence from `_bmad-output/implementation-artifacts/3-5-reject-invalid-confirmation-links-without-resource-disclosure.md`.
+- Loaded previous completed story intelligence from `_bmad-output/initiative-timesheets/tickets/epic-external-contributor-confirmation/tickets/story-reject-invalid-confirmation-links-without-resource-disclosure-plan.md`.
 
 ### Epic And Story Context
 
@@ -131,7 +136,7 @@ so that I can find and review the effort evidence relevant to my work.
 ### Library And Framework Requirements
 
 - Use the existing pinned local stack. Do not upgrade dependencies for this story.
-- Current local SDK is pinned in `global.json` to .NET `10.0.301` with `rollForward: latestPatch`.
+- Current local SDK is pinned in `../../../../../global.json` to .NET `10.0.301` with `rollForward: latestPatch`.
 - Keep package versions centralized in `Directory.Packages.props`; do not add inline package versions to `.csproj`.
 - Use xUnit v3, Shouldly, and NSubstitute in tests. Run test projects individually rather than solution-level `dotnet test`.
 - Use `ConfigureAwait(false)` on every awaited call. Warnings are treated as errors.
@@ -171,16 +176,16 @@ so that I can find and review the effort evidence relevant to my work.
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-4-1-Query-Time-Entries-from-Rebuildable-Read-Models`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-16-Query-Time-Entries-by-operational-dimensions`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#10-Cross-Cutting-NFRs`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Projection-model`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Format-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Component-Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Structure-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#Component-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Components`]
-- [Source: `_bmad-output/implementation-artifacts/3-5-reject-invalid-confirmation-links-without-resource-disclosure.md#Previous-Story-Intelligence`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-4-1-Query-Time-Entries-from-Rebuildable-Read-Models`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-16-Query-Time-Entries-by-operational-dimensions`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#10-Cross-Cutting-NFRs`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Projection-model`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Format-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Component-Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Structure-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#Component-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Components`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-external-contributor-confirmation/tickets/story-reject-invalid-confirmation-links-without-resource-disclosure-plan.md#Previous-Story-Intelligence`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Queries/TimeEntries/ReadTimeEntryEvidence.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Models/TimeEntryEvidenceReadModel.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Models/ProjectionFreshnessMetadata.cs`]
@@ -193,7 +198,7 @@ so that I can find and review the effort evidence relevant to my work.
 - [Source: `tests/Hexalith.Timesheets.Server.Tests/TimeEntryAuthorizationTests.cs`]
 - [Source: `tests/Hexalith.Timesheets.Projections.Tests/TimeEntryEvidenceProjectionTests.cs`]
 - [Source: `tests/Hexalith.Timesheets.Contracts.Tests/TimeCaptureContractTests.cs`]
-- [Source: `README.md#Build-and-Test`]
+- [Source: `../../../../../README.md#Build-and-Test`]
 
 ## Story Context Completion Status
 
@@ -227,8 +232,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/4-1-query-time-entries-from-rebuildable-read-models.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tickets/story-query-time-entries-from-rebuildable-read-models-plan.md`
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 - `docs/performance-evidence.md`
 - `src/Hexalith.Timesheets.Contracts/Models/ProjectionFreshnessMetadata.cs`
 - `src/Hexalith.Timesheets.Contracts/Models/TimeEntryQueryReadModel.cs`
@@ -315,3 +320,49 @@ dev-recorded counts were captured before the final test additions.)
 - **[LOW] List projection re-folds full event stream per candidate (O(N×M)).** Acceptable for this story — the
   production reader is the fail-closed `Unavailable` default, and `docs/performance-evidence.md` documents the bounded
   tenant/project/period path the future storage-backed reader must take.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Query the supported dimensions and verify tenant and result-level authorization, non-current filtering, and freshness.
+- Epic requirements — R2
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR16
+
+As an authorized operational user,
+I want to query Time Entries by contributor, target, period, Activity Type, billable flag, approval state, and source type,
+So that I can find and review the effort evidence relevant to my work.
+
+**Acceptance Criteria:**
+
+**Given** an authorized user queries Time Entries within a tenant
+**When** they filter by Contributor, Project Reference, Work Reference, period, Activity Type, Billable Flag, Approval State, or source type
+**Then** Timesheets returns matching read models with stable IDs and projection freshness metadata
+**And** result-level authorization is enforced.
+
+**Given** a query includes Draft, Rejected, Corrected, Superseded, or Approved state options
+**When** results are returned
+**Then** each entry state is explicit
+**And** users can include or exclude non-current states according to query options.
+
+**Given** a query crosses tenant boundaries or requests unauthorized target data
+**When** it is handled
+**Then** it fails closed or filters results according to policy
+**And** no protected Party, Project, Work, or Time Entry details are disclosed.
+
+**Given** projection state is stale, rebuilding, degraded, or unavailable
+**When** query results are shown
+**Then** freshness/trust metadata is visible in the API and UI
+**And** stale data is not presented as fresh decision authority.
+
+**Given** the operational query UI is displayed
+**When** users filter, sort, page, drill into detail, and navigate back
+**Then** it uses FrontComposerProjectionView or FluentDataGrid, preserves filters, provides keyboard traversal, and shows status badges with text.
+**And** it does not expose raw EventStore stream browsing as a Timesheets UI path.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: 735f7e1f274e3a0389db913aed19f75314d90044
+~~~

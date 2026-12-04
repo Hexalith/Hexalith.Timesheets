@@ -1,10 +1,15 @@
 ---
-baseline_commit: 0d66912
+ticket: 7
+status: "done"
+type: "feature"
+title: "Submit Timesheet Periods"
+v6_key: "2-7-submit-timesheet-periods"
+baseline_revision: "0d66912864d87bcb4c6091420a42ce9a13ac6e1d"
 ---
 
 # Story 2.7: Submit Timesheet Periods
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -70,12 +75,12 @@ so that my work can be reviewed as a coherent period without losing entry-level 
 
 ### Source Documents Loaded
 
-- Loaded `{epics_content}` from `_bmad-output/planning-artifacts/epics.md`, especially Epic 2 and Story 2.7.
-- Loaded `{architecture_content}` from `_bmad-output/planning-artifacts/architecture.md`, especially EventStore-first persistence, `TimesheetPeriod` aggregate boundary, projection model, API patterns, FrontComposer/Fluent UI patterns, validation patterns, and project structure.
-- Loaded PRD context from `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md`, especially FR4, FR7, FR8, NFR1, NFR8, NFR9, and NFR15.
-- Loaded UX context from `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially My Timesheet Period, submitted period with mixed entries, invalid entry submission, projection freshness, and evidence/audit semantics.
+- Loaded `{epics_content}` from `_bmad-output/initiative-timesheets/archive-v6/epics.md`, especially Epic 2 and Story 2.7.
+- Loaded `{architecture_content}` from `_bmad-output/initiative-timesheets/architecture/architecture.md`, especially EventStore-first persistence, `TimesheetPeriod` aggregate boundary, projection model, API patterns, FrontComposer/Fluent UI patterns, validation patterns, and project structure.
+- Loaded PRD context from `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md`, especially FR4, FR7, FR8, NFR1, NFR8, NFR9, and NFR15.
+- Loaded UX context from `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially My Timesheet Period, submitted period with mixed entries, invalid entry submission, projection freshness, and evidence/audit semantics.
 - Loaded persistent project facts from `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Projects`, `Hexalith.Conversations`, and `Hexalith.FrontComposer` project-context files. No `Hexalith.Works/_bmad-output/project-context.md` file was present.
-- Loaded previous story intelligence from `_bmad-output/implementation-artifacts/2-6-add-approved-entry-corrections.md`.
+- Loaded previous story intelligence from `_bmad-output/initiative-timesheets/tickets/epic-submission-approval-period-review-and-corrections/tickets/story-add-approved-entry-corrections-plan.md`.
 - Read current Timesheets contracts, aggregate, submission/approval services, state, metadata, README, package pins, and tests listed in References.
 - Reviewed recent git history through `0d66912 feat(story-2.6): Add Approved Entry Corrections`, `4e175ec feat(story-2.5): Enforce Approved Entry Locking`, `35b1119 feat(story-2.4): Correct Rejected Entries for Resubmission`, `8e43aaa feat: Implement time entry approval and rejection commands, events, and service`, and `31ea687 feat(story-2.2): Enforce Timesheet Approval Authority Policy`.
 
@@ -101,14 +106,14 @@ so that my work can be reviewed as a coherent period without losing entry-level 
 
 ### Architecture Constraints
 
-- Domain state changes persist only through Hexalith.EventStore. Do not add SQL, Redis, Dapr state, local JSON, broker-backed CRUD, or direct projection mutation for period state. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- `TimesheetPeriod` is the aggregate boundary for contributor/tenant/period submission and grouped review evidence. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- Operational views, Timesheet Period views, approval queues, reports, and ledgers are rebuildable projections with freshness/degraded/rebuilding states. [Source: `_bmad-output/planning-artifacts/architecture.md#Projection-model`]
-- Draft creation may tolerate stale display hydration only where policy allows; submission is trust-bearing and fails closed when required references or authority cannot be resolved. [Source: `_bmad-output/planning-artifacts/architecture.md#Reference-validation-model`]
-- Public command/query contracts hide EventStore envelope mechanics and must not accept server-controlled tenant/user/correlation/authorization context. [Source: `_bmad-output/planning-artifacts/architecture.md#API--Communication-Patterns`]
-- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. [Source: `_bmad-output/planning-artifacts/architecture.md#Authentication--Security`]
-- Commands/events live in `Contracts`; aggregate decisions, command services, policies, validation orchestration, and authority resolution live in `Server`; read-model handlers live in `Projections`; tests live under focused `tests/Hexalith.Timesheets.*` projects. [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- Internal UI uses FrontComposer first and Blazor Fluent UI V5 where explicit composition is needed. This story should add/adjust contracts metadata and read models, not build a parallel UI shell. [Source: `_bmad-output/planning-artifacts/architecture.md#Frontend-Architecture`]
+- Domain state changes persist only through Hexalith.EventStore. Do not add SQL, Redis, Dapr state, local JSON, broker-backed CRUD, or direct projection mutation for period state. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- `TimesheetPeriod` is the aggregate boundary for contributor/tenant/period submission and grouped review evidence. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- Operational views, Timesheet Period views, approval queues, reports, and ledgers are rebuildable projections with freshness/degraded/rebuilding states. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Projection-model`]
+- Draft creation may tolerate stale display hydration only where policy allows; submission is trust-bearing and fails closed when required references or authority cannot be resolved. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Reference-validation-model`]
+- Public command/query contracts hide EventStore envelope mechanics and must not accept server-controlled tenant/user/correlation/authorization context. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API--Communication-Patterns`]
+- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Authentication--Security`]
+- Commands/events live in `Contracts`; aggregate decisions, command services, policies, validation orchestration, and authority resolution live in `Server`; read-model handlers live in `Projections`; tests live under focused `tests/Hexalith.Timesheets.*` projects. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- Internal UI uses FrontComposer first and Blazor Fluent UI V5 where explicit composition is needed. This story should add/adjust contracts metadata and read models, not build a parallel UI shell. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Frontend-Architecture`]
 
 ### Timesheet Period Semantics
 
@@ -180,22 +185,22 @@ so that my work can be reviewed as a coherent period without losing entry-level 
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-2-7-Submit-Timesheet-Periods`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#Epic-2-Submission-Approval-Period-Review--Corrections`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-4-Submit-Time-Entries-for-approval`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-7-Submit-and-approve-Timesheet-Periods`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-8-Reconcile-entry-level-and-period-level-approval`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Authentication--Security`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#API--Communication-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Frontend-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#Key-Flows`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Components`]
-- [Source: `_bmad-output/implementation-artifacts/2-6-add-approved-entry-corrections.md#Previous-Story-Intelligence`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-2-7-Submit-Timesheet-Periods`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Epic-2-Submission-Approval-Period-Review--Corrections`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-4-Submit-Time-Entries-for-approval`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-7-Submit-and-approve-Timesheet-Periods`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-8-Reconcile-entry-level-and-period-level-approval`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Authentication--Security`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API--Communication-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Frontend-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#Key-Flows`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Components`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-submission-approval-period-review-and-corrections/tickets/story-add-approved-entry-corrections-plan.md#Previous-Story-Intelligence`]
 - [Source: `Directory.Packages.props`]
-- [Source: `README.md#Build-and-Test`]
+- [Source: `../../../../../README.md#Build-and-Test`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Commands/TimeEntries/SubmitTimeEntriesForApproval.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Events/TimeEntries/TimeEntrySubmitted.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/TimesheetsMetadataCatalog.cs`]
@@ -243,8 +248,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/2-7-submit-timesheet-periods.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-timesheets/tickets/epic-submission-approval-period-review-and-corrections/tickets/story-submit-timesheet-periods-plan.md`
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 - `src/Hexalith.Timesheets.Contracts/Commands/TimesheetPeriods/SubmitTimesheetPeriod.cs`
 - `src/Hexalith.Timesheets.Contracts/Events/TimesheetPeriods/TimesheetPeriodSubmitted.cs`
 - `src/Hexalith.Timesheets.Contracts/Models/TimesheetPeriodBlockingEntryGuidance.cs`
@@ -312,3 +317,51 @@ GPT-5 Codex
 
 - The entry-dispatch path passes the entry's stored `ActivityTypeScope` rather than the freshly catalog-resolved scope used by `TimeEntrySubmissionCommandService`. This is inert today (the submitted event does not carry scope and `TimeEntry.Handle` only checks for `Unknown`), so it was left as-is to avoid churn; worth aligning if the per-entry path's scope handling evolves.
 - `TryResolveActivityTypeScope` uses `SingleOrDefault` over catalog items, which would throw on a duplicated `ActivityTypeId`. This mirrors the pre-existing `TimeEntrySubmissionCommandService` pattern and is not introduced by this story.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Submit valid weekly and monthly periods with exact members, then verify invalid and mixed-entry handling and timezone boundaries.
+- Epic requirements — R2, R5, R6
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR4, FR7, FR8
+
+> **Policy (ratified 2026-06-19):** canonical period policy = **tenant time zone** (UTC audit instants + tenant-local period keys); DST/period-boundary cases are launch gates proven by golden files (PRD §10 / §14 Q1, NFR15).
+
+As a contributor,
+I want to submit a weekly or monthly Timesheet Period containing my entries,
+So that my work can be reviewed as a coherent period without losing entry-level evidence.
+
+**Acceptance Criteria:**
+
+**Given** a contributor has draft or submitted entries within a tenant-policy period boundary
+**When** they submit a Timesheet Period
+**Then** the period is scoped to one Contributor, one Tenant, and one weekly or monthly period
+**And** the included Time Entry IDs and period boundary are recorded through EventStore-backed events.
+
+**Given** period boundaries are calculated
+**When** a Timesheet Period is created or submitted
+**Then** the calculation uses the configured tenant time-zone/period policy
+**And** UTC audit instants remain separate from tenant-local period keys.
+
+**Given** one or more included entries are invalid for submission
+**When** the contributor submits the period
+**Then** blocking entries are identified with correction guidance
+**And** valid entries and review context are not silently discarded.
+
+**Given** a contributor attempts to submit a period for another contributor or tenant without authority
+**When** the command is handled
+**Then** it fails closed
+**And** no period submission event or cross-tenant details are produced.
+
+**Given** the contributor reviews My Timesheet Period in the UI
+**When** the period contains Draft, Submitted, Rejected, Corrected, or Superseded entries
+**Then** period state is shown separately from entry states
+**And** status badges, filters, required-field markers, and keyboard navigation remain accessible.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: 0d66912
+~~~

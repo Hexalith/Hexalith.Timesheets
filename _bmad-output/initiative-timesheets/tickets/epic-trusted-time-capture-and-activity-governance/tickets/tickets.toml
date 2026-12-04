@@ -1,0 +1,133 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Set Up Initial Timesheets Project from Hexalith Module Scaffold"
+description = "Set Up Initial Timesheets Project from Hexalith Module Scaffold."
+verify = "Build the .slnx in the approved modes and run architecture and unit checks for module boundaries, package conventions, reference-only data, and fail-closed placeholders."
+covers = ["R8", "R9", "R10"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-1-set-up-initial-timesheets-project-from-hexalith-module-scaff"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Enforce Tenant and Resource Authorization Gates"
+description = "Enforce Tenant and Resource Authorization Gates."
+verify = "Exercise authorized requests and adversarial tenant, resource, forged-context, stale, and unavailable authority cases, checking refusal before state access or effects."
+covers = ["R2", "R6", "R8", "R9", "R10"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-2-enforce-tenant-and-resource-authorization-gates"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Publish Time Capture API Contracts and FrontComposer Metadata"
+description = "Publish Time Capture API Contracts and FrontComposer Metadata."
+verify = "Verify REST and SDK shapes, FrontComposer metadata, additive serialization, and rejection of caller-controlled authority or leaked implementation details."
+covers = ["R1", "R4", "R5", "R7", "R8", "R9", "R10"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-3-publish-time-capture-api-contracts-and-frontcomposer-metadat"
+references = ["design — _bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md", "experience — _bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md"]
+
+[[entry]]
+id = 4
+type = "story"
+title = "Establish Evidence Retention and Comment Sensitivity Policy"
+description = "Establish Evidence Retention and Comment Sensitivity Policy."
+verify = "Check that tenant policy governs comment and retention handling and that diagnostics exclude protected values."
+covers = ["R3", "R8", "R10"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-4-establish-evidence-retention-and-comment-sensitivity-policy"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Configure Tenant Activity Types"
+description = "Define and maintain tenant-level Activity Types."
+verify = "Manage a tenant activity type with authorization and isolation, then verify renamed and deactivated types retain stable historical evidence."
+covers = ["R4"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-5-configure-tenant-activity-types"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Configure Project Activity Types"
+description = "Define project-scoped Activity Types."
+verify = "Manage a Project activity type within its tenant and verify configured restrictions, inherited availability, and stable report IDs."
+covers = ["R2", "R5"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-6-configure-project-activity-types"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Record Draft Time Entry Against Project or Work"
+description = "Record draft time against exactly one Project or Work reference."
+verify = "Record a draft through an authorized Project or Work path and verify one durable event and queryable row, plus refusal on invalid or unconfirmed targets."
+covers = ["R1", "R2", "R6", "R8"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-7-record-draft-time-entry-against-project-or-work"
+references = ["design — _bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md", "experience — _bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md"]
+
+[[entry]]
+id = 8
+type = "story"
+title = "Display Time Entry Evidence from Read Models"
+description = "View recorded Time Entry evidence and how it was produced."
+verify = "Replay events into the read model and verify visibility, effective state, identifiers, and freshness without exposing sibling-owned data."
+covers = ["R3", "R6", "R8", "R10"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-8-display-time-entry-evidence-from-read-models"
+
+[[entry]]
+id = 9
+type = "story"
+title = "Project AI-Assisted Time Capture Metrics"
+description = "Project AI-Assisted Time Capture Metrics."
+verify = "Record AI effort and check that units remain distinct and missing provider metrics are unavailable, never zero."
+covers = ["R6", "R7"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-9-project-ai-assisted-time-capture-metrics"
+
+[[entry]]
+id = 10
+type = "story"
+title = "Implement Work Reference Validation Adapter"
+description = "Implement Work Reference Validation Adapter."
+verify = "Validate authorized and rejected Work references through the owner boundary, including missing and unavailable lookups, without copying Work-owned facts."
+covers = ["R2", "R10"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-10-implement-work-reference-validation-adapter"
+
+[[entry]]
+id = 11
+type = "story"
+title = "Add Command Performance Evidence for Capture and Governance Paths"
+description = "Add Command Performance Evidence for Capture and Governance Paths."
+verify = "Measure the approved command scenarios and record p95, setup, and the distinction between local in-process and persisted wire-path evidence."
+covers = ["R1", "R8"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-11-add-command-performance-evidence-for-capture-and-governance"

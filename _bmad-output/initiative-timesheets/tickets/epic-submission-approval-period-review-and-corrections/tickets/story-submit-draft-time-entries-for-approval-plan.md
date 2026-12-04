@@ -1,10 +1,15 @@
 ---
-baseline_commit: 9c00c009766b1d4db454ec0155e09c4646608ba7
+ticket: 1
+status: "done"
+type: "feature"
+title: "Submit Draft Time Entries for Approval"
+v6_key: "2-1-submit-draft-time-entries-for-approval"
+baseline_revision: "9c00c009766b1d4db454ec0155e09c4646608ba7"
 ---
 
 # Story 2.1: Submit Draft Time Entries for Approval
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -56,18 +61,18 @@ so that recorded effort can move from private capture into reviewable evidence.
   - [x] Run `DOTNET_CLI_HOME=/tmp/dotnet-cli-home dotnet restore Hexalith.Timesheets.slnx -m:1 /nr:false`.
   - [x] Run `DOTNET_CLI_HOME=/tmp/dotnet-cli-home dotnet build Hexalith.Timesheets.slnx --no-restore -warnaserror -m:1 /nr:false`.
   - [x] Run affected test projects individually: Contracts.Tests, Server.Tests, Projections.Tests, ArchitectureTests, and IntegrationTests only if static host/OpenAPI/metadata endpoint behavior changes.
-  - [x] If `dotnet test` is blocked by VSTest socket permissions in this sandbox, use the direct xUnit v3 executable fallback documented in `README.md` and record the reason.
+  - [x] If `dotnet test` is blocked by VSTest socket permissions in this sandbox, use the direct xUnit v3 executable fallback documented in `../../../../../README.md` and record the reason.
 
 ## Dev Notes
 
 ### Source Documents Loaded
 
-- Loaded `{epics_content}` from `_bmad-output/planning-artifacts/epics.md`, especially Epic 2 and Story 2.1.
-- Loaded `{prd_content}` from `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md` and `addendum.md`, especially FR4, FR5-FR9 context, FR21-FR23, NFR1-NFR15, candidate event catalog, and architecture handoff notes.
-- Loaded `{architecture_content}` from `_bmad-output/planning-artifacts/architecture.md`, especially EventStore-first persistence, aggregate boundaries, API/query patterns, frontend architecture, validation patterns, project structure, and enforcement guidance.
-- Loaded `{ux_content}` from `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially My Timesheet Period, submission state patterns, FrontComposer/Fluent UI component rules, and persistent message-bar guidance.
+- Loaded `{epics_content}` from `_bmad-output/initiative-timesheets/archive-v6/epics.md`, especially Epic 2 and Story 2.1.
+- Loaded `{prd_content}` from `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md` and `addendum.md`, especially FR4, FR5-FR9 context, FR21-FR23, NFR1-NFR15, candidate event catalog, and architecture handoff notes.
+- Loaded `{architecture_content}` from `_bmad-output/initiative-timesheets/architecture/architecture.md`, especially EventStore-first persistence, aggregate boundaries, API/query patterns, frontend architecture, validation patterns, project structure, and enforcement guidance.
+- Loaded `{ux_content}` from `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially My Timesheet Period, submission state patterns, FrontComposer/Fluent UI component rules, and persistent message-bar guidance.
 - Loaded persistent project facts from `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Projects`, `Hexalith.Conversations`, and `Hexalith.FrontComposer` project-context files. No `Hexalith.Works/_bmad-output/project-context.md` file was present.
-- Loaded Epic 1 retrospective from `_bmad-output/implementation-artifacts/epic-1-retro-2026-06-19.md` and previous implementation intelligence from `_bmad-output/implementation-artifacts/1-9-project-ai-assisted-time-capture-metrics.md`.
+- Loaded Epic 1 retrospective from `_bmad-output/initiative-timesheets/archive-v6/epic-1-retro-2026-06-19.md` and previous implementation intelligence from `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-project-ai-assisted-time-capture-metrics-plan.md`.
 - Read current Timesheets contracts, server, projection, metadata, OpenAPI/test-adjacent source files listed in References.
 - Reviewed recent git history through `9c00c00 feat(story-1.9): Project AI-Assisted Time Capture Metrics`.
 
@@ -92,13 +97,13 @@ so that recorded effort can move from private capture into reviewable evidence.
 
 ### Architecture Constraints
 
-- Domain state changes persist only through Hexalith.EventStore. Do not add SQL, Redis, Dapr state, local JSON, broker-backed CRUD, or direct projection mutation for submission state. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- Commands and events live in `Contracts`; aggregate decisions, command services, policies, and validation orchestration live in `Server`; read-model handlers live in `Projections`; tests live under `tests/Hexalith.Timesheets.*`. [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- Command/query contracts hide EventStore envelope mechanics and must not accept server-controlled tenant/user/correlation/authorization context. [Source: `_bmad-output/planning-artifacts/architecture.md#API-Communication-Patterns`]
-- Events are additive and immutable. Do not rename or remove existing event fields. Prefer optional fields or new event types/value objects for evolution. [Source: `_bmad-output/planning-artifacts/architecture.md#Communication-Patterns`]
-- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- Projection handlers must tolerate at-least-once delivery, duplicate messages, replay, and rebuild. Projection reads expose freshness/degradation and remain non-authoritative for writes. [Source: `_bmad-output/planning-artifacts/architecture.md#Communication-Patterns`]
-- Internal UI uses FrontComposer first and Blazor Fluent UI V5 only where generated surfaces need explicit composition. This story should add metadata, not a bespoke UI. [Source: `_bmad-output/planning-artifacts/architecture.md#Frontend-Architecture`]
+- Domain state changes persist only through Hexalith.EventStore. Do not add SQL, Redis, Dapr state, local JSON, broker-backed CRUD, or direct projection mutation for submission state. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- Commands and events live in `Contracts`; aggregate decisions, command services, policies, and validation orchestration live in `Server`; read-model handlers live in `Projections`; tests live under `tests/Hexalith.Timesheets.*`. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- Command/query contracts hide EventStore envelope mechanics and must not accept server-controlled tenant/user/correlation/authorization context. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API-Communication-Patterns`]
+- Events are additive and immutable. Do not rename or remove existing event fields. Prefer optional fields or new event types/value objects for evolution. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Communication-Patterns`]
+- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- Projection handlers must tolerate at-least-once delivery, duplicate messages, replay, and rebuild. Projection reads expose freshness/degradation and remain non-authoritative for writes. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Communication-Patterns`]
+- Internal UI uses FrontComposer first and Blazor Fluent UI V5 only where generated surfaces need explicit composition. This story should add metadata, not a bespoke UI. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Frontend-Architecture`]
 
 ### Submission Semantics
 
@@ -178,20 +183,20 @@ so that recorded effort can move from private capture into reviewable evidence.
 
 ## References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-2-1-Submit-Draft-Time-Entries-For-Approval`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#Epic-2-Submission-Approval-Period-Review--Corrections`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-4-Submit-Time-Entries-For-Approval`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/addendum.md#Candidate-Event-Catalog-For-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Frontend-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Components`]
-- [Source: `_bmad-output/implementation-artifacts/epic-1-retro-2026-06-19.md#Epic-2-Preview`]
-- [Source: `_bmad-output/implementation-artifacts/1-9-project-ai-assisted-time-capture-metrics.md#Previous-Story-Intelligence`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-2-1-Submit-Draft-Time-Entries-For-Approval`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Epic-2-Submission-Approval-Period-Review--Corrections`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-4-Submit-Time-Entries-For-Approval`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/addendum.md#Candidate-Event-Catalog-For-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Frontend-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Components`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epic-1-retro-2026-06-19.md#Epic-2-Preview`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-project-ai-assisted-time-capture-metrics-plan.md#Previous-Story-Intelligence`]
 - [Source: `Directory.Packages.props`]
-- [Source: `README.md#Build-and-Test`]
+- [Source: `../../../../../README.md#Build-and-Test`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Commands/TimeEntries/RecordTimeEntry.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Events/TimeEntries/TimeEntryRecorded.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/ValueObjects/TimesheetsEnums.cs`]
@@ -248,8 +253,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/2-1-submit-draft-time-entries-for-approval.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-timesheets/tickets/epic-submission-approval-period-review-and-corrections/tickets/story-submit-draft-time-entries-for-approval-plan.md`
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 - `src/Hexalith.Timesheets.Contracts/Commands/TimeEntries/SubmitTimeEntriesForApproval.cs`
 - `src/Hexalith.Timesheets.Contracts/Events/TimeEntries/TimeEntrySubmitted.cs`
 - `src/Hexalith.Timesheets.Contracts/TimesheetsMetadataCatalog.cs`
@@ -313,3 +318,49 @@ No CRITICAL issues remain; story moved to `done`.
 
 - 2026-06-19: Implemented Story 2.1 submit-draft-time-entries workflow and moved story to review.
 - 2026-06-19: Senior Developer Review (AI) — auto-fixed within-batch duplicate-id idempotency gap (AC4) and File List omissions; verified build and all affected test lanes; moved story to done.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Exercise selected-entry and whole-period submission, authorization, idempotency, and policy-specific failure without unintended writes.
+- Epic requirements — R2
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR4
+
+As a contributor,
+I want to submit draft Time Entries for approval,
+So that recorded effort can move from private capture into reviewable evidence.
+
+**Acceptance Criteria:**
+
+**Given** a contributor owns or is authorized to submit one or more Draft Time Entries in a tenant
+**When** they submit the entries for approval
+**Then** each valid entry transitions from Draft to Submitted through EventStore-backed domain events
+**And** submitter, timestamp, tenant scope, and submission scope are recorded.
+
+**Given** a Draft Time Entry is missing required fields, an active Activity Type, required comments, or a valid trust-bearing Project/Work reference
+**When** the contributor attempts submission
+**Then** only the invalid entry is blocked where policy allows partial submission
+**And** field-level correction information is returned without mutating valid entries.
+
+**Given** tenant or resource authority cannot be resolved
+**When** a submission command is handled
+**Then** the command fails closed
+**And** no Submitted event or projection update is produced.
+
+**Given** a submission command is retried with the same idempotency context
+**When** the command is processed more than once
+**Then** the resulting state remains a single Submitted transition
+**And** duplicate events or duplicate projection rows are not created.
+
+**Given** the contributor uses the internal UI to submit entries
+**When** validation fails or succeeds
+**Then** FrontComposer/Fluent UI V5 surfaces show entry status, blocking fields, projection freshness, and persistent message-bar state where needed
+**And** entered values and filters remain available after an interrupted command.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: 9c00c009766b1d4db454ec0155e09c4646608ba7
+~~~

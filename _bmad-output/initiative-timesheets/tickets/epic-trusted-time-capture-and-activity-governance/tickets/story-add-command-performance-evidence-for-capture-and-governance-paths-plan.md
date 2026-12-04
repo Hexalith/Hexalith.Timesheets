@@ -1,10 +1,14 @@
 ---
-baseline_commit: 3731140
+ticket: 11
+status: "done"
+type: "chore"
+title: "Add Command Performance Evidence for Capture and Governance Paths"
+v6_key: "1-11-add-command-performance-evidence-for-capture-and-governance"
 ---
 
 # Story 1.11: Add Command Performance Evidence for Capture and Governance Paths
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -40,7 +44,7 @@ so that NFR10 is measured where hot command behavior is introduced rather than o
 - [x] Extend the performance fitness test to assert the new evidence exists (AC: 2, 3)
   - [x] In `tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/PerformanceEvidenceTests.cs`, add assertions that `docs/performance-evidence.md` now contains the capture/governance command verdict vocabulary (e.g. a pass/concern/fail/waived marker and a "command acknowledgement" / NFR10 reference) and that the new performance lane test name is present in the integration source — so the evidence cannot silently regress to a pure placeholder. Keep the existing assertions intact.
 - [x] Document the lane in the README and keep the fast baseline clean (AC: 2)
-  - [x] Update `README.md` (Build and Test section) to mention the opt-in `TIMESHEETS_PERF=1` command performance lane and that it is skipped by default, mirroring the existing fallback-command style.
+  - [x] Update `../../../../../README.md` (Build and Test section) to mention the opt-in `TIMESHEETS_PERF=1` command performance lane and that it is skipped by default, mirroring the existing fallback-command style.
 - [x] Verify build and focused test lanes (AC: 1-3)
   - [x] `DOTNET_CLI_HOME=/tmp/dotnet-cli-home dotnet restore Hexalith.Timesheets.slnx -m:1`
   - [x] `DOTNET_CLI_HOME=/tmp/dotnet-cli-home dotnet build Hexalith.Timesheets.slnx --no-restore -warnaserror -m:1` (expect 0 warnings, 0 errors)
@@ -52,9 +56,9 @@ so that NFR10 is measured where hot command behavior is introduced rather than o
 
 ### Source Documents Loaded
 
-- Loaded `{epics_content}` from `_bmad-output/planning-artifacts/epics.md` (Story 1.11, Story 1.1 performance-scaffold AC, NFR inventory NFR10/NFR11, FR/NFR coverage maps).
-- Loaded `{architecture_content}` from `_bmad-output/planning-artifacts/architecture.md` (Integration Points "Readiness repair 2026-06-20" performance-ownership note, Test Organization, performance-target decisions, build/test workflow).
-- Loaded previous-story intelligence from `1-10-implement-work-reference-validation-adapter.md` and `epic-1-retro-2026-06-19.md` (verification-depth lesson, sandbox test-execution constraints).
+- Loaded `{epics_content}` from `_bmad-output/initiative-timesheets/archive-v6/epics.md` (Story 1.11, Story 1.1 performance-scaffold AC, NFR inventory NFR10/NFR11, FR/NFR coverage maps).
+- Loaded `{architecture_content}` from `_bmad-output/initiative-timesheets/architecture/architecture.md` (Integration Points "Readiness repair 2026-06-20" performance-ownership note, Test Organization, performance-target decisions, build/test workflow).
+- Loaded previous-story intelligence from `story-implement-work-reference-validation-adapter-plan.md` and `../../../archive-v6/epic-1-retro-2026-06-19.md` (verification-depth lesson, sandbox test-execution constraints).
 - Read the live source for the existing reserved performance/infrastructure lanes, the performance fitness test, the performance-evidence doc, the in-process command E2E harness, and the capture/governance command services + result types (paths cited in References).
 
 ### Epic And Story Context
@@ -187,19 +191,19 @@ Notes:
 - Reserved markers stay in place: `PerformanceEvidenceLaneTests.cs`, `InfrastructureLaneTests.cs`.
 - Evidence doc: `docs/performance-evidence.md` (updated with measured numbers + verdict + run instructions).
 - Fitness extension: `tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/PerformanceEvidenceTests.cs`.
-- README: `README.md` Build and Test section (opt-in lane note).
+- README: `../../../../../README.md` Build and Test section (opt-in lane note).
 - No `.slnx` change is expected (no new project). If you do add a project, register it in `Hexalith.Timesheets.slnx` and honor CPM/warnings-as-errors.
 
 ## References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-1-11-Add-Command-Performance-Evidence-for-Capture-and-Governance-Paths`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-1-1` (performance-evidence scaffold AC: "isolated place for future performance evidence"; NFR10/NFR11 ownership split 1.11 vs 4.10)]
-- [Source: `_bmad-output/planning-artifacts/epics.md#NonFunctional-Requirements` (NFR10 command ack ≤500 ms p95; NFR11 report query ≤2 s p95)]
-- [Source: `_bmad-output/planning-artifacts/epics.md#NFR-Coverage-Map` (NFR10 Primary = 1.11, also 1.1; NFR11 Primary = 4.10)]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Integration-Points` ("Readiness repair (approved 2026-06-20)" — 1.11 owns capture/governance command evidence; Epic 5 aggregates)]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Test-Organization` and `#Development-Workflow-Integration` (infra-free fast lanes; build/test through `.slnx`)]
-- [Source: `_bmad-output/implementation-artifacts/epic-1-retro-2026-06-19.md` (verification-depth lesson; File-List honesty; sandbox xUnit fallback; `docs/performance-evidence.md` still-reserved status at end of Epic 1)]
-- [Source: `_bmad-output/implementation-artifacts/1-10-implement-work-reference-validation-adapter.md` (sandbox build/test commands; documented-limitation discipline; honest test-count reporting)]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-1-11-Add-Command-Performance-Evidence-for-Capture-and-Governance-Paths`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-1-1` (performance-evidence scaffold AC: "isolated place for future performance evidence"; NFR10/NFR11 ownership split 1.11 vs 4.10)]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#NonFunctional-Requirements` (NFR10 command ack ≤500 ms p95; NFR11 report query ≤2 s p95)]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#NFR-Coverage-Map` (NFR10 Primary = 1.11, also 1.1; NFR11 Primary = 4.10)]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Integration-Points` ("Readiness repair (approved 2026-06-20)" — 1.11 owns capture/governance command evidence; Epic 5 aggregates)]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Test-Organization` and `#Development-Workflow-Integration` (infra-free fast lanes; build/test through `.slnx`)]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epic-1-retro-2026-06-19.md` (verification-depth lesson; File-List honesty; sandbox xUnit fallback; `docs/performance-evidence.md` still-reserved status at end of Epic 1)]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-implement-work-reference-validation-adapter-plan.md` (sandbox build/test commands; documented-limitation discipline; honest test-count reporting)]
 - [Source: `tests/Hexalith.Timesheets.IntegrationTests/PerformanceEvidenceLaneTests.cs`]
 - [Source: `tests/Hexalith.Timesheets.IntegrationTests/InfrastructureLaneTests.cs`]
 - [Source: `tests/Hexalith.Timesheets.IntegrationTests/SubmitTimeEntriesForApprovalE2ETests.cs` (AllowAllAccessGuard + in-process command construction pattern)]
@@ -214,7 +218,7 @@ Notes:
 - [Source: `src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodSubmissionCommandService.cs`, `TimesheetPeriodApprovalCommandService.cs`]
 - [Source: `src/Hexalith.Timesheets.Server/ActivityTypes/TenantActivityTypeCommandService.cs`, `ProjectActivityTypeCommandService.cs`, `ActivityTypeCommandResult.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Commands/TimeEntries/*`, `Commands/TimesheetPeriods/*`, `Commands/ActivityTypes/*`]
-- [Source: `README.md` (Build and Test section; sandbox xUnit fallback)]
+- [Source: `../../../../../README.md` (Build and Test section; sandbox xUnit fallback)]
 
 ## Open Questions
 
@@ -258,15 +262,15 @@ claude-opus-4-8[1m] (Claude Opus 4.8, 1M context)
 - `tests/Hexalith.Timesheets.IntegrationTests/PerformanceStatisticsTests.cs` (added — 11 fast unit tests for the percentile math, run in the default baseline)
 - `tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/PerformanceEvidenceTests.cs` (modified — +3 fitness facts)
 - `docs/performance-evidence.md` (modified)
-- `README.md` (modified)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (modified — story status tracking)
-- `_bmad-output/implementation-artifacts/tests/1-11-test-summary.md` (added — QA test-generation summary)
+- `../../../../../README.md` (modified)
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml` (modified — story status tracking)
+- `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tests/1-11-test-summary.md` (added — QA test-generation summary)
 
 ## Change Log
 
 | Date | Change |
 |---|---|
-| 2026-06-22 | Implemented Story 1.11: added opt-in `TIMESHEETS_PERF` capture/governance command-acknowledgement performance lane, recorded measured NFR10 p95 evidence + pass/waived verdict in `docs/performance-evidence.md`, extended `PerformanceEvidenceTests` fitness assertions, documented the lane in `README.md`. All in-scope builds 0/0; full Timesheets test suite green (perf lane skipped by default). Status → review. |
+| 2026-06-22 | Implemented Story 1.11: added opt-in `TIMESHEETS_PERF` capture/governance command-acknowledgement performance lane, recorded measured NFR10 p95 evidence + pass/waived verdict in `docs/performance-evidence.md`, extended `PerformanceEvidenceTests` fitness assertions, documented the lane in `../../../../../README.md`. All in-scope builds 0/0; full Timesheets test suite green (perf lane skipped by default). Status → review. |
 | 2026-06-22 | Adversarial review (auto-fix): verified ACs/tasks by building (`-warnaserror` 0/0) and running the default lanes, the architecture fitness lane, and the opt-in `TIMESHEETS_PERF=1` perf lane (worst-case p95 ≈ 0.0059 ms vs NFR10 500 ms — verdict pass holds). Fixed 3 MEDIUM doc-honesty findings: File List omitted `PerformanceStatistics.cs` + `PerformanceStatisticsTests.cs`; Completion Notes carried stale counts (IntegrationTests 55→66, ArchitectureTests 24→26, fitness facts 3→5) and undercounted the fitness extension (1→3 facts) plus the percentile-math extraction. No CRITICAL/HIGH; no source/production changes. Status → done. |
 
 ## Senior Developer Review (AI)
@@ -293,3 +297,39 @@ claude-opus-4-8[1m] (Claude Opus 4.8, 1M context)
 3. Completion Notes undercounted the fitness extension (1 fact) and omitted the percentile-math extraction → documented all three facts and the `PerformanceStatistics` extraction.
 
 No CRITICAL or HIGH issues. No production/source/authorization code was changed by this story or this review; reserved markers and all fitness-asserted literals are intact.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Measure the approved command scenarios and record p95, setup, and the distinction between local in-process and persisted wire-path evidence.
+- Epic requirements — R1, R8
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** NFR10
+
+As a quality owner,
+I want command acknowledgement evidence for capture and governance paths,
+So that NFR10 is measured where hot command behavior is introduced rather than only at the final release gate.
+
+**Acceptance Criteria:**
+
+**Given** realistic tenant, Party, Project, Work, Activity Type, and Time Entry command fixtures exist
+**When** the isolated performance lane runs capture and governance command scenarios
+**Then** common command acknowledgements target `500 ms p95` in a warmed local service
+**And** deviations are recorded as explicit launch-readiness evidence.
+
+**Given** the fast unit and architecture baseline runs
+**When** performance fixtures are unavailable or intentionally skipped
+**Then** skipped performance tests remain isolated and do not slow or destabilize the fast baseline
+**And** docs explain how to run the performance lane.
+
+**Given** performance evidence is reviewed
+**When** capture/governance command results are compared with NFR10
+**Then** the result is marked pass, concern, fail, or waived
+**And** Epic 5 only aggregates this evidence instead of creating the first measurement path.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: 3731140
+~~~

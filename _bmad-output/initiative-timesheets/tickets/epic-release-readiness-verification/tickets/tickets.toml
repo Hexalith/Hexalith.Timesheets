@@ -1,0 +1,35 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Final Launch-Readiness Gate and Documentation Sync"
+description = "Final Launch-Readiness Gate and Documentation Sync."
+verify = "Reconcile the launch register against code, tests, privacy, and performance evidence and preserve a separate evidenced decision for each gate."
+covers = ["R1", "R2", "R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "5-1-final-launch-readiness-gate-and-documentation-sync"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Reconcile Package Currency and Platform Dependency Versions"
+description = "Reconcile Package Currency and Platform Dependency Versions."
+verify = "Check direct and transitive package currency, release-tooling npm applicability, and scoped platform alignment against recorded evidence."
+covers = ["R1", "R2", "R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "5-2-reconcile-package-currency-and-platform-dependency-versions"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Consume the Umbrella-Owned Hexalith.Works Checkout"
+description = "Consume the Umbrella-Owned Hexalith.Works Checkout."
+verify = "Verify umbrella Works ownership, explicit override behavior, references-first lookup, and solution and Works verification without a nested checkout."
+covers = ["R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "5-3-consume-the-umbrella-owned-hexalith-works-checkout"

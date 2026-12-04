@@ -1,0 +1,69 @@
+---
+type: "initiative"
+title: "Timesheets"
+created: "2026-06-18"
+sources: ["_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md"]
+companions: ["_bmad-output/initiative-timesheets/architecture/architecture.md", "_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md", "_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md"]
+---
+
+# Timesheets
+
+## Description
+
+Hexalith Timesheets owns tenant-scoped evidence of effort against a Project or Work item, including capture, review, confirmation, reporting, and finance export.
+
+## Outcome
+
+Contributors and approvers can record and reconcile trusted effort. Authorized finance consumers receive traceable approved evidence without importing sibling-domain state or accounting decisions.
+
+## Requirements
+
+- R1 (FR-1): A Contributor can create a Time Entry with date, positive duration, exactly one Project or Work Target Reference, Activity Type, comment, Billable Flag, Contributor Party ID, and initial Approval State; creation emits a durable event and queryable projection, with human/external durations recorded in whole minutes.
+- R2 (FR-2): Timesheets verifies the Project or Work reference before recording a Draft and again at submission and approval. A protected write, including Draft capture, requires fresh evidence that the target is valid and authorized for this tenant. Store stable IDs and minimal correlation metadata only.
+- R3 (FR-3): Timesheets preserves Time Entry history and correction lineage by emitting events for changes to entry facts or approval state, retaining original/correcting links, and preventing silent overwrite of approved entries.
+- R4 (FR-4): A Contributor can submit Draft Time Entries for approval individually or in a Timesheet Period; submission records submitter, timestamp, scope, validates required fields/reference/activity/comment policy, and supports correction/resubmission of rejected entries without losing rejection history.
+- R5 (FR-5): An Approver can approve or reject submitted Time Entries with policy-governed reasons; approval makes entries eligible for the Approved-Time Ledger, rejection records approver metadata and reason, and self-approval is denied by default unless policy allows it.
+- R6 (FR-6): Approved Time Entries are locked from direct mutation; direct edits are rejected, and changes must be expressed through additive corrections that preserve original approval evidence and can be included or excluded from reporting through query options.
+- R7 (FR-7): A Contributor can submit a weekly or monthly Timesheet Period scoped to one Contributor, one Tenant, and one period; an Approver can approve or reject that period while preserving the included Time Entry IDs and grouped review evidence.
+- R8 (FR-8): Timesheets distinguishes entry Approval State from period Approval State so mixed entry states remain visible, period approval does not flatten entry history, and rejected entries can be corrected/resubmitted without rebuilding the whole period.
+- R9 (FR-9): Timesheets resolves approver authority through fail-closed tenant and Project/Work context, using Tenants membership/roles and Project/Work approver projections with exact role precedence left to architecture/policy.
+- R10 (FR-10): Authorized users can manage tenant-level Activity Types with stable IDs, display labels, active/inactive state, optional billable-default metadata, historical reportability, and no historical fact rewrite when renamed.
+- R11 (FR-11): Authorized users can manage project-level Activity Types scoped to a Project Reference and tenant; tenant-level types remain available unless the project explicitly restricts the catalog, and reports group by stable IDs rather than display labels.
+- R12 (FR-12): Every Time Entry is attributed to a Contributor Party ID and can distinguish internal, external, and AI-agent contribution without storing Party personal data; display data is hydrated at read time.
+- R13 (FR-13): External contributors can submit or confirm Time Entries through an API surface without becoming full internal users, while still using tenant-scoped authorization, valid Party references, and the normal approval/correction/reference-validation/audit workflow.
+- R14 (FR-14): External contributors can confirm or adjust a specific Time Entry through single-use, scoped, expiring Magic-Link Confirmation; invalid, expired, or already-used links reveal no tenant, Project, Work, Party, or Time Entry details.
+- R15 (FR-15): AI-agent Contributors can attach AI Effort Metrics to Time Entries, including wall-clock execution time, model/tool runtime, billable effort, and provider-reported token consumption; missing provider metrics are represented as unavailable/unknown, not zero.
+- R16 (FR-16): Authorized users can query Time Entries by Contributor, Project Reference, Work Reference, period, Activity Type, Billable Flag, Approval State, and source type, with tenant isolation, result-level authorization, inclusion/exclusion of non-current states, and projection freshness metadata.
+- R17 (FR-17): Timesheets produces actual-time reports by Project and Work item, including planned-vs-actual comparison when Works supplies planned/estimated effort, without copying Project hierarchy or Work lifecycle state.
+- R18 (FR-18): Timesheets maintains a rebuildable Approved-Time Ledger. Authorized rows expose time and approval facts and correction lineage. A direct read exposes comments only when the row projection policy explicitly permits them.
+- R19 (FR-19): Authorized finance consumers export approved billable evidence at a single complete ledger version. Comments require both trusted tenant and row policy. Release no CSV bytes or rows without a verified matching durable receipt. Export excludes rates, invoice totals, payroll, taxes, and revenue recognition.
+- R20 (FR-20): Reports show AI-agent effort separately from human/external effort while allowing combined views where meaningful; AI reports include wall-clock time, model/tool runtime, billable effort, token metrics, AI Party filters, and Work Reference filters without implying units are interchangeable.
+- R21 (FR-21): Timesheets persists all Time Entry, Timesheet Period, Activity Type, approval, rejection, and correction state changes through Hexalith.EventStore, with replayable aggregates/projections and domain rejections represented through Hexalith-compatible rejection patterns.
+- R22 (FR-22): Timesheets exposes REST/SDK command and query contracts plus FrontComposer-compatible metadata for internal UI, API clients, automation, and downstream consumers; contracts must not accept server-controlled tenant/user/authorization context or expose EventStore internals. Rendering and browser/accessibility evidence belong to a consuming FrontComposer host; no Timesheets UI project is permitted.
+- R23 (FR-23): Timesheets keeps sibling responsibilities outside its boundary by storing only Project IDs, Work IDs, Party IDs, tenant scope, and approval/correction facts, while excluding project planning, work lifecycle, identity/profile, tenant membership, invoicing, payroll, and rate-card ownership.
+
+## Constraints
+
+- Tenant and resource authorization fails closed. Claims and supplied context are evidence, not authority.
+- Use Hexalith.EventStore for durable authoritative evidence, with replayable projections and only stable sibling-domain identifiers.
+- Keep privacy, retention, explanatory policy, accessibility, and distinct effort units as specified by the PRD. Render only in a consuming FrontComposer host.
+
+## Done when
+
+- Prove trusted capture across internal, external, and AI contributors with the source-specific evidence and authority rules.
+- Verify complete approval and correction lineage, and retain separate grouped period evidence.
+- Rebuild operational views and the ledger to equivalent authorized evidence and reconcile finance exports to one complete ledger version and matching durable receipts.
+- Keep measured performance and launch classifications traceable. Record deployed operations, tenant policy and legal decisions, and product acceptance separately.
+
+## Boundaries
+
+- Projects, Works, Parties, and Tenants retain ownership of their source data. Timesheets does not own invoicing, rates, payroll, or rendered UI.
+- BMad migration status records the planning migration only. The product launch verdict remains FAIL.
+
+## References
+
+- prd — [Timesheets PRD](prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md)
+- architecture — [Timesheets architecture](architecture/architecture.md)
+- design — [DESIGN](ux-timesheets-2026-06-18/DESIGN.md) and [EXPERIENCE](ux-timesheets-2026-06-18/EXPERIENCE.md)
+- tracking — [v6 epic and story sources](archive-v6/epics.md) and [v6 sprint tracking](archive-v6/sprint-status.yaml)
+- release — [launch readiness register](../../docs/launch-readiness.md)

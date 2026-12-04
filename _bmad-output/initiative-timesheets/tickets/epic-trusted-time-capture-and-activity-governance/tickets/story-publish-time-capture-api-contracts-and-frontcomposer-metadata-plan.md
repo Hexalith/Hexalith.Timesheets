@@ -1,10 +1,15 @@
 ---
-baseline_commit: f4365ea9d72c6fbcc48eac555a4d2258421c41b3
+ticket: 3
+status: "done"
+type: "feature"
+title: "Publish Time Capture API Contracts and FrontComposer Metadata"
+v6_key: "1-3-publish-time-capture-api-contracts-and-frontcomposer-metadat"
+baseline_revision: "f4365ea9d72c6fbcc48eac555a4d2258421c41b3"
 ---
 
 # Story 1.3: Publish Time Capture API Contracts and FrontComposer Metadata
 
-Status: done
+Archived build-record status: done
 
 ## Story
 
@@ -64,12 +69,12 @@ so that integrations can record and manage time evidence without learning EventS
 
 ### Source Documents Loaded
 
-- Loaded `{epics_content}` from `_bmad-output/planning-artifacts/epics.md`.
-- Loaded `{architecture_content}` from `_bmad-output/planning-artifacts/architecture.md`.
-- Loaded nested PRD sources: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md` and `addendum.md`.
-- Loaded nested UX sources: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`.
+- Loaded `{epics_content}` from `_bmad-output/initiative-timesheets/archive-v6/epics.md`.
+- Loaded `{architecture_content}` from `_bmad-output/initiative-timesheets/architecture/architecture.md`.
+- Loaded nested PRD sources: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md` and `addendum.md`.
+- Loaded nested UX sources: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`.
 - Loaded persistent project facts from `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Projects`, `Hexalith.Conversations`, and `Hexalith.FrontComposer` project-context files.
-- Loaded previous story intelligence from `_bmad-output/implementation-artifacts/1-2-enforce-tenant-and-resource-authorization-gates.md`.
+- Loaded previous story intelligence from `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-enforce-tenant-and-resource-authorization-gates-plan.md`.
 - Read current contract, host metadata, architecture test, contract test, README, and boundary-decision files listed in the references.
 
 ### Epic And Story Context
@@ -90,12 +95,12 @@ so that integrations can record and manage time evidence without learning EventS
 
 ### Architecture Constraints
 
-- Contracts live in `src/Hexalith.Timesheets.Contracts` and must not reference infrastructure packages. They may contain commands, events, queries, IDs, value objects, UI descriptors, and OpenAPI artifacts only. [Source: `_bmad-output/planning-artifacts/architecture.md#Component-Boundaries`]
-- Public command/query contracts hide EventStore envelope mechanics. Domain business failures are typed domain outcomes/rejections; transport errors use ProblemDetails only where HTTP surfaces exist. [Source: `_bmad-output/planning-artifacts/architecture.md#API--Communication-Patterns`]
-- Event and contract evolution must be additive and serialization-tolerant. Do not remove or rename previously emitted event fields once published. [Source: `_bmad-output/planning-artifacts/epics.md#NonFunctional-Requirements`]
+- Contracts live in `src/Hexalith.Timesheets.Contracts` and must not reference infrastructure packages. They may contain commands, events, queries, IDs, value objects, UI descriptors, and OpenAPI artifacts only. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Component-Boundaries`]
+- Public command/query contracts hide EventStore envelope mechanics. Domain business failures are typed domain outcomes/rejections; transport errors use ProblemDetails only where HTTP surfaces exist. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API--Communication-Patterns`]
+- Event and contract evolution must be additive and serialization-tolerant. Do not remove or rename previously emitted event fields once published. [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#NonFunctional-Requirements`]
 - Store stable references only. Timesheets must not copy Party personal data, Project state, Work lifecycle/planning state, Tenant membership state, rates, invoice data, payroll data, taxes, or revenue-recognition decisions. [Source: `docs/boundary-decision-record.md`]
-- Timesheets durable domain changes persist through Hexalith.EventStore only. This story should define contracts and docs, not direct SQL/Redis/Dapr state/broker-backed CRUD, not local JSON authoritative storage, and not projection mutation as write authority. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- FrontComposer metadata must support generated command/projection surfaces and Fluent UI V5-compatible composition, but Contracts must not take a Fluent UI, FrontComposer runtime, ASP.NET Core, Dapr, or EventStore server dependency. [Source: `_bmad-output/planning-artifacts/architecture.md#Frontend-Architecture`; `Hexalith.FrontComposer/_bmad-output/project-context.md#Critical-Implementation-Rules`]
+- Timesheets durable domain changes persist through Hexalith.EventStore only. This story should define contracts and docs, not direct SQL/Redis/Dapr state/broker-backed CRUD, not local JSON authoritative storage, and not projection mutation as write authority. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- FrontComposer metadata must support generated command/projection surfaces and Fluent UI V5-compatible composition, but Contracts must not take a Fluent UI, FrontComposer runtime, ASP.NET Core, Dapr, or EventStore server dependency. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Frontend-Architecture`; `Hexalith.FrontComposer/_bmad-output/project-context.md#Critical-Implementation-Rules`]
 
 ### Contract Modeling Guidance
 
@@ -125,7 +130,7 @@ so that integrations can record and manage time evidence without learning EventS
 
 - Local package pins remain authoritative for this story: Aspire `13.4.5`, CommunityToolkit Aspire Dapr preview `13.4.0-preview.1.260602-0230`, Microsoft.Extensions `10.0.9` / `10.7.0`, OpenTelemetry `1.16.0` / instrumentation `1.15.x`, xUnit v3 `3.2.2`, Shouldly `4.3.0`, and NSubstitute `6.0.0-rc.1`.
 - Dapr .NET SDK latest release check shows `v1.18.4` on 2026-06-15. This story should not add or upgrade Dapr packages because Contracts must stay infrastructure-free and capture behavior is not being wired yet. [External source: `https://github.com/dapr/dotnet-sdk/releases`]
-- Microsoft .NET 10 download page lists the May 12, 2026 security patch line for .NET Runtime `10.0.8`; the repo uses `global.json` roll-forward to latest patch and Story 1.2 had already observed local `dotnet --version` as `10.0.301`. Do not change `global.json` in this contract story. [External source: `https://dotnet.microsoft.com/en-us/download/dotnet/10.0`]
+- Microsoft .NET 10 download page lists the May 12, 2026 security patch line for .NET Runtime `10.0.8`; the repo uses `../../../../../global.json` roll-forward to latest patch and Story 1.2 had already observed local `dotnet --version` as `10.0.301`. Do not change `../../../../../global.json` in this contract story. [External source: `https://dotnet.microsoft.com/en-us/download/dotnet/10.0`]
 - Fluent UI Blazor release notes show the public latest line around v4, while Hexalith.FrontComposer pins Fluent UI V5 RC for component usage. Story 1.3 should not add Fluent UI dependencies; metadata must remain runtime-neutral and V5-compatible by convention. [External source: `https://github.com/microsoft/fluentui-blazor/releases`; Source: `Hexalith.FrontComposer/_bmad-output/project-context.md#Technology-Stack--Versions`]
 
 ### Testing Standards
@@ -155,21 +160,21 @@ so that integrations can record and manage time evidence without learning EventS
 
 ## References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-1-3-Publish-Time-Capture-API-Contracts-and-FrontComposer-Metadata`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#API--Communication-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Frontend-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-1-Record-a-Time-Entry`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-10-Manage-tenant-level-Activity-Types`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-11-Manage-project-level-Activity-Types`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-15-Record-AI-Effort-Metrics`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-22-Expose-commandquery-contracts-for-UI-and-integration`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/addendum.md#Architecture-Handoff-Notes`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#Component-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Components`]
-- [Source: `_bmad-output/implementation-artifacts/1-2-enforce-tenant-and-resource-authorization-gates.md#Previous-Story-Intelligence`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-1-3-Publish-Time-Capture-API-Contracts-and-FrontComposer-Metadata`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API--Communication-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Frontend-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-1-Record-a-Time-Entry`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-10-Manage-tenant-level-Activity-Types`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-11-Manage-project-level-Activity-Types`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-15-Record-AI-Effort-Metrics`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-22-Expose-commandquery-contracts-for-UI-and-integration`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/addendum.md#Architecture-Handoff-Notes`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#Component-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Components`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-enforce-tenant-and-resource-authorization-gates-plan.md#Previous-Story-Intelligence`]
 - [Source: `docs/boundary-decision-record.md`]
-- [Source: `README.md`]
+- [Source: `../../../../../README.md`]
 - [Source: `src/Hexalith.Timesheets.Contracts/TimesheetsMetadataCatalog.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/TimesheetsMetadataDescriptor.cs`]
 - [Source: `src/Hexalith.Timesheets/Program.cs`]
@@ -216,8 +221,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/1-3-publish-time-capture-api-contracts-and-frontcomposer-metadata.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-publish-time-capture-api-contracts-and-frontcomposer-metadata-plan.md`
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 - `src/Hexalith.Timesheets.Client/ITimesheetsClient.cs`
 - `src/Hexalith.Timesheets.Contracts/Commands/ActivityTypes/CreateProjectActivityType.cs`
 - `src/Hexalith.Timesheets.Contracts/Commands/ActivityTypes/CreateTenantActivityType.cs`
@@ -285,3 +290,53 @@ No CRITICAL issues found; status advanced to `done`.
 - 2026-06-19 - Created Story 1.3 developer context for time capture API contracts and FrontComposer metadata; status set to ready-for-dev.
 - 2026-06-19 - Implemented Story 1.3 contract, metadata, documentation, host smoke, and test foundation; status set to review.
 - 2026-06-19 - Senior Developer Review (AI): removed orphaned duplicate `TimeEntryLifecycleState` enum, added required status-badge metadata test, renamed a stale metadata test; build/tests green; status set to done.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Verify REST and SDK shapes, FrontComposer metadata, additive serialization, and rejection of caller-controlled authority or leaked implementation details.
+- Epic requirements — R1, R4, R5, R7, R8, R9, R10
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR1, FR10, FR11, FR15, FR21, FR22, FR23
+
+As an API, SDK, or UI consumer,
+I want stable Timesheets capture and catalog contracts with generated UI metadata,
+So that integrations can record and manage time evidence without learning EventStore internals.
+
+**Acceptance Criteria:**
+
+**Given** capture and catalog commands, events, queries, value objects, and read models are published
+**When** consumers reference `Hexalith.Timesheets.Contracts`
+**Then** contracts expose Timesheets concepts only
+**And** EventStore envelope mechanics, aggregate internals, projection rebuild mechanics, and infrastructure types are hidden.
+
+**Given** a command or query accepts tenant, user, correlation, or authorization context
+**When** the public contract is reviewed
+**Then** server-controlled context is not accepted as caller authority
+**And** tenant/resource authority is resolved by host/server policy instead.
+
+**Given** API or SDK consumers use Timesheets capture contracts
+**When** they submit commands or queries
+**Then** stable DTOs support Time Entry capture, Activity Type catalog management, AI metrics, and Time Entry evidence reads
+**And** feature-specific metadata can be extended by later stories without breaking additive contract evolution.
+
+**Given** FrontComposer metadata foundations are generated or registered for capture and catalog workflows
+**When** internal UI surfaces are composed
+**Then** they use FrontComposer command/projection patterns and Fluent UI V5-compatible metadata
+**And** feature stories remain responsible for their own detailed UI fields, validation states, and workflow-specific metadata.
+
+**Given** contract and metadata tests run
+**When** package boundary, consumer-driven contract, and UI conformance checks execute
+**Then** they prove Contracts remains infrastructure-free, no inline package versions are added, Fluent UI V4 components are not introduced, and public metadata smoke tests pass.
+
+**Given** API documentation or OpenAPI artifacts are produced
+**When** consumers inspect the public surface
+**Then** docs describe Timesheets commands, queries, states, and validation outcomes
+**And** they do not expose EventStore internals or imply Timesheets owns Party, Project, Work, Tenant, invoice, payroll, rate, or revenue state.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: f4365ea9d72c6fbcc48eac555a4d2258421c41b3
+~~~

@@ -1,10 +1,15 @@
 ---
-baseline_commit: 6349709c9ab4ecf0286017eb2df6202e239664bd
+ticket: 5
+status: "done"
+type: "feature"
+title: "Reject Invalid Confirmation Links Without Resource Disclosure"
+v6_key: "3-5-reject-invalid-confirmation-links-without-resource-disclosur"
+baseline_revision: "6349709c9ab4ecf0286017eb2df6202e239664bd"
 ---
 
 # Story 3.5: Reject Invalid Confirmation Links Without Resource Disclosure
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -73,12 +78,12 @@ These are non-blocking follow-ups raised by the automated senior-developer revie
 
 ### Source Documents Loaded
 
-- Loaded `{epics_content}` from `_bmad-output/planning-artifacts/epics.md`, especially Epic 3 and Story 3.5.
-- Loaded `{architecture_content}` from `_bmad-output/planning-artifacts/architecture.md`, especially magic-link model, authorization, API naming, validation/error handling, data exchange/privacy, project structure, component boundaries, and testing sections.
-- Loaded PRD context from `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md` and addendum, especially FR14, UJ-3, NFR6, NFR8, NFR12, and the explicit v1 decision that secondary identity verification is deferred post-v1.
-- Loaded UX context from `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially Magic-Link Invalid State copy, phone usability, Fluent UI V5, `FluentMessageBar`, and no-disclosure external surfaces.
+- Loaded `{epics_content}` from `_bmad-output/initiative-timesheets/archive-v6/epics.md`, especially Epic 3 and Story 3.5.
+- Loaded `{architecture_content}` from `_bmad-output/initiative-timesheets/architecture/architecture.md`, especially magic-link model, authorization, API naming, validation/error handling, data exchange/privacy, project structure, component boundaries, and testing sections.
+- Loaded PRD context from `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md` and addendum, especially FR14, UJ-3, NFR6, NFR8, NFR12, and the explicit v1 decision that secondary identity verification is deferred post-v1.
+- Loaded UX context from `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially Magic-Link Invalid State copy, phone usability, Fluent UI V5, `FluentMessageBar`, and no-disclosure external surfaces.
 - Loaded persistent project facts from `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Projects`, `Hexalith.Conversations`, and `Hexalith.FrontComposer` project-context files. No current Timesheets `project-context.md` file was present.
-- Loaded previous story intelligence from `_bmad-output/implementation-artifacts/3-4-adjust-time-through-magic-link.md`.
+- Loaded previous story intelligence from `_bmad-output/initiative-timesheets/tickets/epic-external-contributor-confirmation/tickets/story-adjust-time-through-magic-link-plan.md`.
 - Read current Timesheets magic-link contracts/server/projection/endpoints/tests, metadata catalog, OpenAPI artifact, service registration, README test fallback, and package pins listed in References.
 
 ### Epic And Story Context
@@ -104,15 +109,15 @@ These are non-blocking follow-ups raised by the automated senior-developer revie
 
 ### Architecture Constraints
 
-- Domain state changes persist only through Hexalith.EventStore. Do not add SQL, Redis, Dapr state-store writes, local files, broker-backed CRUD, static dictionaries, mutable caches, direct projection mutation, or Data Protection-only tokens as magic-link authority. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- Magic links are scoped capabilities, not login sessions. Store only token hash and safe metadata; token values and decoded material are never logged, projected, exported, stored in comments, or accepted in command bodies. [Source: `_bmad-output/planning-artifacts/architecture.md#Magic-Link-Confirmation-model`]
-- Tenant/resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. [Source: `_bmad-output/planning-artifacts/architecture.md#Authorization-model`]
-- Denied, unknown, stale, and unavailable authorization outcomes fail closed and avoid existence disclosure. [Source: `_bmad-output/planning-artifacts/architecture.md#Security-posture`]
-- Magic-link routes are capability-specific and must never expose a general token inspection endpoint or browse/query API. [Source: `_bmad-output/planning-artifacts/architecture.md#API-Naming-Conventions`]
-- Magic-link invalid, expired, consumed, unauthorized, or unknown states use the same non-disclosing response pattern. [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- Contracts stays infrastructure-free. Server owns aggregate decisions, validation orchestration, and magic-link capability logic. Projections are rebuildable, idempotent, and non-authoritative for writes. [Source: `_bmad-output/planning-artifacts/architecture.md#Component-Boundaries`]
-- Logs/traces must not include comments, tokens, secrets, command bodies, event payloads, magic-link values, personal data, target names, protected identifiers, or EventStore envelopes. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Exchange-Formats`]
-- If UI is introduced, `Hexalith.Timesheets.UI` and `Hexalith.Timesheets.UI.Tests` are added with the first UI-bearing story. Use the documented UI structure and Fluent UI V5-only rule. [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure-Boundaries`]
+- Domain state changes persist only through Hexalith.EventStore. Do not add SQL, Redis, Dapr state-store writes, local files, broker-backed CRUD, static dictionaries, mutable caches, direct projection mutation, or Data Protection-only tokens as magic-link authority. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- Magic links are scoped capabilities, not login sessions. Store only token hash and safe metadata; token values and decoded material are never logged, projected, exported, stored in comments, or accepted in command bodies. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Magic-Link-Confirmation-model`]
+- Tenant/resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Authorization-model`]
+- Denied, unknown, stale, and unavailable authorization outcomes fail closed and avoid existence disclosure. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Security-posture`]
+- Magic-link routes are capability-specific and must never expose a general token inspection endpoint or browse/query API. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API-Naming-Conventions`]
+- Magic-link invalid, expired, consumed, unauthorized, or unknown states use the same non-disclosing response pattern. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- Contracts stays infrastructure-free. Server owns aggregate decisions, validation orchestration, and magic-link capability logic. Projections are rebuildable, idempotent, and non-authoritative for writes. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Component-Boundaries`]
+- Logs/traces must not include comments, tokens, secrets, command bodies, event payloads, magic-link values, personal data, target names, protected identifiers, or EventStore envelopes. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Exchange-Formats`]
+- If UI is introduced, `Hexalith.Timesheets.UI` and `Hexalith.Timesheets.UI.Tests` are added with the first UI-bearing story. Use the documented UI structure and Fluent UI V5-only rule. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure-Boundaries`]
 
 ### UX And External Surface Constraints
 
@@ -140,7 +145,7 @@ These are non-blocking follow-ups raised by the automated senior-developer revie
 ### Library And Framework Requirements
 
 - Use the existing pinned local stack; do not upgrade dependencies for this story.
-- Current local SDK is pinned in `global.json` to `10.0.301` with `rollForward: latestPatch`.
+- Current local SDK is pinned in `../../../../../global.json` to `10.0.301` with `rollForward: latestPatch`.
 - Central package versions include Aspire `13.4.5`, CommunityToolkit Aspire Dapr `13.4.0-preview.1.260602-0230`, Microsoft.Extensions `10.0.9` or `10.7.0`, OpenTelemetry packages `1.15.x`/`1.16.0`, xUnit v3 `3.2.2`, Shouldly `4.3.0`, NSubstitute `6.0.0-rc.1`, and Microsoft.NET.Test.Sdk `18.6.0`.
 - Keep package versions centralized in `Directory.Packages.props`; do not add inline package versions to `.csproj`.
 - Use xUnit v3, Shouldly, and NSubstitute in tests. Run test projects individually, not solution-level `dotnet test`.
@@ -175,19 +180,19 @@ These are non-blocking follow-ups raised by the automated senior-developer revie
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-3-5-Reject-Invalid-Confirmation-Links-Without-Resource-Disclosure`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#Epic-3-External-Contributor-Confirmation`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-14-Support-Magic-Link-Confirmation`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#UJ-3-Simon-confirms-supplier-time-through-Magic-Link-Confirmation`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#UJ-3-Simon-confirms-supplier-time-through-Magic-Link-Confirmation`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Components`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Magic-Link-Confirmation-model`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#API-Naming-Conventions`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Component-Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Exchange-Formats`]
-- [Source: `_bmad-output/implementation-artifacts/3-4-adjust-time-through-magic-link.md#Senior-Developer-Review-AI`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-3-5-Reject-Invalid-Confirmation-Links-Without-Resource-Disclosure`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Epic-3-External-Contributor-Confirmation`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-14-Support-Magic-Link-Confirmation`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#UJ-3-Simon-confirms-supplier-time-through-Magic-Link-Confirmation`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#UJ-3-Simon-confirms-supplier-time-through-Magic-Link-Confirmation`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Components`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Magic-Link-Confirmation-model`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API-Naming-Conventions`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Component-Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Exchange-Formats`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-external-contributor-confirmation/tickets/story-adjust-time-through-magic-link-plan.md#Senior-Developer-Review-AI`]
 - [Source: `src/Hexalith.Timesheets/Endpoints/MagicLinks/MagicLinkConfirmationCapabilityEndpoints.cs`]
 - [Source: `src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkConfirmationCapabilityCommandService.cs`]
 - [Source: `src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkConfirmationCapability.cs`]
@@ -201,7 +206,7 @@ These are non-blocking follow-ups raised by the automated senior-developer revie
 - [Source: `tests/Hexalith.Timesheets.IntegrationTests/MagicLinkConfirmationCapabilityEndpointTests.cs`]
 - [Source: `tests/Hexalith.Timesheets.IntegrationTests/MagicLinkConfirmationCapabilityWorkflowE2ETests.cs`]
 - [Source: `tests/Hexalith.Timesheets.ArchitectureTests/FitnessTests/DiagnosticsPrivacyTests.cs`]
-- [Source: `README.md#Build-and-Test`]
+- [Source: `../../../../../README.md#Build-and-Test`]
 - [Source: `Directory.Packages.props`]
 
 ## Story Context Completion Status
@@ -233,8 +238,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/3-5-reject-invalid-confirmation-links-without-resource-disclosure.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-timesheets/tickets/epic-external-contributor-confirmation/tickets/story-reject-invalid-confirmation-links-without-resource-disclosure-plan.md`
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 - `src/Hexalith.Timesheets.Contracts/Models/MagicLinks/MagicLinkInvalidLinkDenial.cs`
 - `src/Hexalith.Timesheets.Contracts/openapi/timesheets-capture-contracts.v1.json`
 - `src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkConfirmationCapability.cs`
@@ -278,3 +283,49 @@ The no-disclosure design is sound and well-tested at the service boundary. `Desc
 ## 2026-09-16 Loader and Timing Clarification
 
 The concrete EventStore-backed loader and in-process HTTP-boundary matrix now resolve the historical loader and HTTP-test follow-ups above. Project-owned Activity Type evidence joins the invalid matrix on all four external routes, which assert equivalent status, content type, headers, normalized body, and raw UTF-8 response length. This is representation equivalence, not constant-time processing: blank or hash-derivation-rejected tokens perform zero read-model and EventStore I/O, while an unknown well-formed hash necessarily performs one token-index lookup. The bounded residual timing risk and revisit triggers are recorded in `docs/launch-readiness.md`.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Compare observable responses and diagnostics across invalid, expired, used, revoked, unauthorized, and unknown link conditions without exposing protected facts.
+- Epic requirements — R3
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR14
+
+As an external contributor or support operator,
+I want invalid, expired, used, revoked, unauthorized, or unknown magic links to reveal nothing sensitive,
+So that external confirmation cannot be used to probe tenant, Project, Work, Party, Time Entry, or duration details.
+
+**Acceptance Criteria:**
+
+**Given** a magic-link token is invalid, expired, used, revoked, unauthorized, malformed, or unknown
+**When** the link is opened
+**Then** the external page returns the same neutral failure state
+**And** it reveals no tenant, Project, Work, Party, Time Entry, duration, comment, Activity Type, or approval details.
+
+**Given** repeated invalid link attempts occur
+**When** abuse detection or rate limiting applies
+**Then** the response remains no-disclosure
+**And** operational telemetry records only correlation-safe outcome categories.
+
+**Given** an invalid-link failure is displayed
+**When** the user reads the page
+**Then** the copy provides one safe recovery path without account-like navigation
+**And** it does not reveal whether the link ever existed or why it failed.
+
+**Given** invalid-link telemetry, support diagnostics, or audit events are reviewed
+**When** operators inspect records
+**Then** token values, decoded token material, comments, command bodies, personal data, and target names are absent
+**And** only hashed/scoped references and outcome categories are available where policy allows.
+
+**Given** no-disclosure behavior is tested
+**When** test cases cover expired, used, revoked, unauthorized, malformed, unknown, cross-tenant, wrong-recipient, repeated-token, and enumeration attempts
+**Then** all cases produce equivalent external disclosure behavior
+**And** only authorized internal audit views can distinguish failure categories.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: 6349709c9ab4ecf0286017eb2df6202e239664bd
+~~~

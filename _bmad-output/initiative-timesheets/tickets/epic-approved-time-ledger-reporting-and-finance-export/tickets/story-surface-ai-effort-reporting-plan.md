@@ -1,10 +1,15 @@
 ---
-baseline_commit: d0bc1766323a3d4ecf62beb44e45a127c4d9e34b
+ticket: 4
+status: "done"
+type: "feature"
+title: "Surface AI Effort Reporting"
+v6_key: "4-4-surface-ai-effort-reporting"
+baseline_revision: "d0bc1766323a3d4ecf62beb44e45a127c4d9e34b"
 ---
 
 # Story 4.4: Surface AI Effort Reporting
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -71,20 +76,20 @@ so that automation cost and runtime are visible without implying all units are i
 
 - Loaded `.agents/skills/bmad-create-story/SKILL.md`, `discover-inputs.md`, `template.md`, and `checklist.md` completely.
 - Loaded `Hexalith.AI.Tools/hexalith-llm-instructions.md`.
-- Loaded `_bmad-output/implementation-artifacts/sprint-status.yaml` completely. Story key `4-4-surface-ai-effort-reporting` was backlog under Epic 4.
-- Loaded `_bmad-output/planning-artifacts/epics.md` sections for Epic 4 and Story 4.4, plus relevant FR/UX traceability context.
-- Loaded `_bmad-output/planning-artifacts/architecture.md` sections covering AI multi-unit evidence, projections, query APIs, FrontComposer surfaces, project structure, and data exchange formats.
-- Loaded PRD context from `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md` and `addendum.md`, especially FR15, FR20, SM-4, SM-6, SM-7, and the AI metrics risk.
-- Loaded UX context from `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially AI Effort Report, Time Entry Detail, unavailable token metrics, and non-promotional AI metric styling.
+- Loaded `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml` completely. Story key `4-4-surface-ai-effort-reporting` was backlog under Epic 4.
+- Loaded `_bmad-output/initiative-timesheets/archive-v6/epics.md` sections for Epic 4 and Story 4.4, plus relevant FR/UX traceability context.
+- Loaded `_bmad-output/initiative-timesheets/architecture/architecture.md` sections covering AI multi-unit evidence, projections, query APIs, FrontComposer surfaces, project structure, and data exchange formats.
+- Loaded PRD context from `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md` and `addendum.md`, especially FR15, FR20, SM-4, SM-6, SM-7, and the AI metrics risk.
+- Loaded UX context from `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially AI Effort Report, Time Entry Detail, unavailable token metrics, and non-promotional AI metric styling.
 - Loaded persistent facts from `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Conversations`, `Hexalith.Projects`, and `Hexalith.FrontComposer` project-context files.
-- Loaded previous completed story intelligence from `_bmad-output/implementation-artifacts/4-3-produce-project-and-work-actual-time-reports.md`.
+- Loaded previous completed story intelligence from `_bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tickets/story-produce-project-and-work-actual-time-reports-plan.md`.
 
 ### Discovery Results
 
-- `{epics_content}` loaded from 1 file: `_bmad-output/planning-artifacts/epics.md`.
-- `{architecture_content}` loaded from 1 file: `_bmad-output/planning-artifacts/architecture.md`.
-- `{prd_content}` loaded from 2 sharded files: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md`, `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/addendum.md`.
-- `{ux_content}` loaded from 2 sharded files: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md`, `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md`.
+- `{epics_content}` loaded from 1 file: `_bmad-output/initiative-timesheets/archive-v6/epics.md`.
+- `{architecture_content}` loaded from 1 file: `_bmad-output/initiative-timesheets/architecture/architecture.md`.
+- `{prd_content}` loaded from 2 sharded files: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md`, `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/addendum.md`.
+- `{ux_content}` loaded from 2 sharded files: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md`, `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md`.
 - Persistent facts loaded from 6 sibling `project-context.md` files.
 
 ### Epic And Story Context
@@ -227,23 +232,23 @@ so that automation cost and runtime are visible without implying all units are i
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-4-4-Surface-AI-Effort-Reporting`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#FR15`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#FR20`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#UX-DR28`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-15-Record-AI-Effort-Metrics`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#12-Success-Metrics`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/addendum.md#AI-Effort-Metrics`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#AI-effort-evidence`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Projection-model`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Query-API-model`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Frontend-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Exchange-Formats`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#Information-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#AI-agent-capture-and-reporting`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Color`]
-- [Source: `_bmad-output/implementation-artifacts/4-3-produce-project-and-work-actual-time-reports.md#Previous-Story-Intelligence`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-4-4-Surface-AI-Effort-Reporting`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#FR15`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#FR20`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#UX-DR28`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-15-Record-AI-Effort-Metrics`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#12-Success-Metrics`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/addendum.md#AI-Effort-Metrics`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#AI-effort-evidence`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Projection-model`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Query-API-model`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Frontend-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Exchange-Formats`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#Information-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#AI-agent-capture-and-reporting`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Color`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tickets/story-produce-project-and-work-actual-time-reports-plan.md#Previous-Story-Intelligence`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Models/AiEffortMetrics.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Models/AiEffortMetricSourceMetadata.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Models/TimeEntryEvidenceReadModel.cs`]
@@ -296,8 +301,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/4-4-surface-ai-effort-reporting.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tickets/story-surface-ai-effort-reporting-plan.md`
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 - `src/Hexalith.Timesheets.Contracts/Models/ActualTimeReportRowReadModel.cs`
 - `src/Hexalith.Timesheets.Contracts/Models/ApprovedTimeLedgerRowReadModel.cs`
 - `src/Hexalith.Timesheets.Contracts/Models/TimeEntryQueryRowReadModel.cs`
@@ -338,3 +343,49 @@ GPT-5 Codex
 - `ActualTimeReportQueryService` was correctly left untouched: AI rows are the row contributor, so existing per-row `ITimesheetsAccessGuard` re-authorization already covers them (confirmed by the added server test). The task's "extend only where needed" was honored.
 - `ActualMinutes` deliberately excludes `AutomatedAgent` rows (AI effort flows only through `AiMetrics`), matching the story's explicit unit-separation requirement.
 - Mixed-availability groups can still surface a partial provider-token sum alongside a `NotReported` badge; left as-is because nulling the partial total would discard genuinely reported counts. The badge now correctly signals incompleteness.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Filter and report AI effort in distinct units, including unavailable provider metrics and mixed human and AI scenarios.
+- Epic requirements — R1, R6
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR15, FR20
+
+As an AI agent operator or project reviewer,
+I want AI effort reported separately from human and external effort,
+So that automation cost and runtime are visible without implying all units are interchangeable.
+
+**Acceptance Criteria:**
+
+**Given** Time Entries include AI effort metrics
+**When** AI effort reports are queried
+**Then** reports include wall-clock time, model/tool runtime, billable effort, and provider-reported token counts where available
+**And** each metric preserves its explicit unit and source metadata.
+
+**Given** AI token metrics are unavailable or not reported by a provider
+**When** AI reports or Time Entry Detail display those fields
+**Then** the UI shows `Unavailable` or `Not reported by provider`
+**And** missing metrics are never displayed or exported as zero.
+
+**Given** combined human, external, and AI effort reports are displayed
+**When** totals are shown
+**Then** human/external duration totals and AI runtime/token metrics remain visually and semantically separated
+**And** no default token-to-hours conversion is performed.
+
+**Given** an AI report is filtered by AI agent Party or Work Reference
+**When** results are returned
+**Then** tenant isolation, result-level authorization, projection freshness, and reference-state metadata are enforced
+**And** Timesheets stores stable references only.
+
+**Given** AI effort reporting UI is displayed
+**When** users inspect metrics and drill into entries
+**Then** FrontComposer/Fluent UI V5 surfaces use clear labels, status badges, accessible tables, and explicit unavailable states
+**And** AI insight is not presented as approval, payroll, invoicing, or finance authority.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: d0bc1766323a3d4ecf62beb44e45a127c4d9e34b
+~~~

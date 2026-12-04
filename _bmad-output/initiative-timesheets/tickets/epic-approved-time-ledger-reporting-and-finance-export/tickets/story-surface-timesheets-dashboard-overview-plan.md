@@ -1,10 +1,15 @@
 ---
-baseline_commit: d55750e
+ticket: 7
+status: "done"
+type: "feature"
+title: "Surface Timesheets Dashboard Overview"
+v6_key: "4-7-surface-timesheets-dashboard-overview"
+baseline_revision: "d55750ea1f7ddbcfd6c332be8e29e2da531e5330"
 ---
 
 # Story 4.7: Surface Timesheets Dashboard Overview
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -67,21 +72,21 @@ Discovery observations below come from the original implementation context. Owne
 ### Source Documents Loaded
 
 - Loaded `.agents/skills/bmad-create-story/SKILL.md`, `discover-inputs.md`, `template.md`, and `checklist.md` completely.
-- Loaded `AGENTS.md`, `Hexalith.AI.Tools/hexalith-llm-instructions.md`, and `Hexalith.AI.Tools/hexalith-ux-instructions.md`.
-- Loaded `_bmad-output/implementation-artifacts/sprint-status.yaml` completely. Story key `4-7-surface-timesheets-dashboard-overview` was backlog under Epic 4.
-- Loaded `_bmad-output/planning-artifacts/epics.md`, especially Epic 4 and Story 4.7 plus FR16, FR18, FR20, NFR13, UX-DR1, UX-DR4, UX-DR11, UX-DR20, UX-DR33, and UX-DR34.
-- Loaded `_bmad-output/planning-artifacts/architecture.md`, especially EventStore-first persistence, query/API patterns, frontend architecture, project structure, UI project timing, projection freshness, and test organization.
-- Loaded PRD context from `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md`, `addendum.md`, and `.decision-log.md`, especially FR16, FR18, FR20, module boundaries, data governance, NFRs, and non-goals.
-- Loaded UX context from `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md`, `DESIGN.md`, and `.decision-log.md`, especially the Timesheets dashboard surface, FrontComposerShell rule, component patterns, state patterns, voice/tone, and accessibility floor.
-- Loaded previous story intelligence from `_bmad-output/implementation-artifacts/4-6-verify-finance-export-evidence-and-audit-trail.md`.
+- Loaded `../../../../../AGENTS.md`, `Hexalith.AI.Tools/hexalith-llm-instructions.md`, and `Hexalith.AI.Tools/hexalith-ux-instructions.md`.
+- Loaded `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml` completely. Story key `4-7-surface-timesheets-dashboard-overview` was backlog under Epic 4.
+- Loaded `_bmad-output/initiative-timesheets/archive-v6/epics.md`, especially Epic 4 and Story 4.7 plus FR16, FR18, FR20, NFR13, UX-DR1, UX-DR4, UX-DR11, UX-DR20, UX-DR33, and UX-DR34.
+- Loaded `_bmad-output/initiative-timesheets/architecture/architecture.md`, especially EventStore-first persistence, query/API patterns, frontend architecture, project structure, UI project timing, projection freshness, and test organization.
+- Loaded PRD context from `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md`, `addendum.md`, and `.decision-log.md`, especially FR16, FR18, FR20, module boundaries, data governance, NFRs, and non-goals.
+- Loaded UX context from `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md`, `DESIGN.md`, and `.decision-log.md`, especially the Timesheets dashboard surface, FrontComposerShell rule, component patterns, state patterns, voice/tone, and accessibility floor.
+- Loaded previous story intelligence from `_bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tickets/story-verify-finance-export-evidence-and-audit-trail-plan.md`.
 - Loaded relevant current code around `TimesheetsMetadataCatalog`, UI metadata descriptors, query contracts/read models, query services, runtime registration, and metadata/test patterns.
 
 ### Discovery Results
 
-- `{epics_content}` loaded from 1 file: `_bmad-output/planning-artifacts/epics.md`.
-- `{architecture_content}` loaded from 1 file: `_bmad-output/planning-artifacts/architecture.md`.
-- `{prd_content}` loaded from 3 sharded files: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md`, `addendum.md`, and `.decision-log.md`.
-- `{ux_content}` loaded from 3 sharded files: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md`, `DESIGN.md`, and `.decision-log.md`.
+- `{epics_content}` loaded from 1 file: `_bmad-output/initiative-timesheets/archive-v6/epics.md`.
+- `{architecture_content}` loaded from 1 file: `_bmad-output/initiative-timesheets/architecture/architecture.md`.
+- `{prd_content}` loaded from 3 sharded files: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md`, `addendum.md`, and `.decision-log.md`.
+- `{ux_content}` loaded from 3 sharded files: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md`, `DESIGN.md`, and `.decision-log.md`.
 - Persistent facts discovered 6 sibling `project-context.md` files under `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Conversations`, `Hexalith.Projects`, and `Hexalith.FrontComposer`; only story-relevant boundary facts are carried here.
 
 ### Epic And Story Context
@@ -206,23 +211,23 @@ For every UPDATE file above, preserve existing behavior:
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-4-7-Surface-Timesheets-Dashboard-Overview`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#Epic-4-Approved-Time-Ledger-Reporting--Finance-Export`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#FR16`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#FR18`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#FR20`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#UX-DR20`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-16-Query-Time-Entries-by-operational-dimensions`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-18-Maintain-the-Approved-Time-Ledger`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-20-Surface-AI-agent-effort-reporting`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#Non-Goals`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Frontend-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Gap-Analysis-Results`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#Information-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#Component-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Brand--Style`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-4-7-Surface-Timesheets-Dashboard-Overview`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Epic-4-Approved-Time-Ledger-Reporting--Finance-Export`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#FR16`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#FR18`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#FR20`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#UX-DR20`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-16-Query-Time-Entries-by-operational-dimensions`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-18-Maintain-the-Approved-Time-Ledger`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-20-Surface-AI-agent-effort-reporting`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#Non-Goals`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Frontend-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Gap-Analysis-Results`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#Information-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#Component-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Brand--Style`]
 - [Source: `Hexalith.AI.Tools/hexalith-ux-instructions.md#Component-sources`]
 - [Source: `src/Hexalith.Timesheets.Contracts/TimesheetsMetadataCatalog.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Ui/TimesheetsMetadataDescriptor.cs`]
@@ -264,8 +269,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/4-7-surface-timesheets-dashboard-overview.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-timesheets/tickets/epic-approved-time-ledger-reporting-and-finance-export/tickets/story-surface-timesheets-dashboard-overview-plan.md`
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 - `src/Hexalith.Timesheets.Contracts/Models/TimesheetsDashboardOverviewReadModel.cs`
 - `src/Hexalith.Timesheets.Contracts/Queries/Reporting/QueryTimesheetsDashboardOverview.cs`
 - `src/Hexalith.Timesheets.Contracts/TimesheetsMetadataCatalog.cs`
@@ -301,3 +306,58 @@ GPT-5 Codex
 
 - **[Low] Counts are computed from a single page (`PageSize` 200 for entries, 50 for reports).** Summary counts (`EntryCount`, `SubmittedEntryCount`, `DisclosedApprovedRowCount`) silently cap at the page size; underlying read models expose no total. Acceptable for a per-operator current-period summary, but a busy approval workload could undercount. Worth a follow-up if a total-count boundary becomes available.
 - The five projection reads run sequentially; they could be parallelized, but the sequential pattern matches sibling query services and is not a correctness issue.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Verify dashboard contracts and composer metadata for operational workflows, leaving rendering and browser acceptance with the consuming host.
+- Epic requirements — R2, R4, R6
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR16, FR18, FR20
+
+As an internal Timesheets user,
+I want a dashboard that summarizes my current period, pending actions, approval workload, and reporting shortcuts,
+So that I can start common capture, review, and finance workflows from one operational surface.
+
+**Acceptance Criteria:**
+
+**Given** an internal user opens the Timesheets module
+**When** the dashboard loads inside `FrontComposerShell`
+**Then** it shows the user's current period status, pending corrections or submissions, approval workload where authorized, and shortcuts to operational reports and the Approved-Time Ledger
+**And** it does not introduce a parallel shell, marketing hero, decorative card-heavy landing page, or custom portal.
+
+**Given** the dashboard depends on projections for counts, period state, approval workload, or ledger freshness
+**When** any projection is stale, rebuilding, degraded, or unavailable
+**Then** the dashboard shows explicit freshness/status messaging
+**And** it does not present stale data as fresh decision authority.
+
+**Given** the dashboard composes status from existing projections
+**When** it renders current period, approval workload, report shortcuts, or ledger shortcuts
+**Then** it remains read-only aggregation over existing read models
+**And** it introduces no new approval logic, finance math, export calculations, or write authority.
+
+**Given** a user lacks approver or finance authority
+**When** the dashboard is rendered
+**Then** approval workload, ledger, and export actions are hidden or disabled according to policy
+**And** no protected tenant, contributor, Project, Work, or Time Entry details are disclosed.
+
+**Given** the dashboard has no current entries, approvals, or exportable ledger data
+**When** empty states are shown
+**Then** the page provides the single most relevant action, such as `Record time`, and avoids misleading finance/export affordances.
+
+**Given** users navigate from dashboard shortcuts to capture, period review, approvals, reports, or ledger
+**When** they drill in and return
+**Then** filters, period context, and projection status are preserved where applicable
+**And** navigation remains keyboard accessible.
+
+**Given** dashboard contracts and metadata are tested in this repository
+**When** conformance checks run
+**Then** status/action/freshness semantics and metadata are verified without claiming rendered component or browser evidence
+**And** a consuming FrontComposer host owns Fluent UI V5 rendering, keyboard/focus/responsive behavior, and WCAG 2.2 AA verification.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: d55750e
+~~~

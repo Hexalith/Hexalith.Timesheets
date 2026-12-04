@@ -1,0 +1,119 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Enforce export comment policy on every representation"
+description = "Enforce export comment policy on every representation."
+verify = "Check tenant and row policy across CSV, returned rows, and original and corrected values. Missing required policy withholds delivery."
+covers = ["R12"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "6-1-enforce-export-comment-policy-on-every-representation"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Require a durable audit before delivering finance output"
+description = "Require a durable audit before delivering finance output."
+verify = "Inject rejection or lost acknowledgement before delivery. Verify no output until a matching durable receipt exists and retries do not duplicate it."
+covers = ["R12", "R13"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "6-2-require-a-durable-audit-before-delivering-finance-output"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Read one complete ledger snapshot per export"
+description = "Read one complete ledger snapshot per export."
+verify = "Change a row between pages and test a later-page caller. Deliver each matching row once at one verified ledger version or withhold all output."
+covers = ["R11", "R12"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "6-3-read-one-complete-ledger-snapshot-per-export"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Persist workload-authenticated external confirmation"
+description = "Persist workload-authenticated external confirmation."
+verify = "Record and confirm through workload-authenticated HTTP with verified Party and target context. Reject missing or forged identities without sharing protected state."
+covers = ["R9", "R10", "R13"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-4-persist-workload-authenticated-external-confirmation"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Bound external recording readback and report uncertainty"
+description = "Distinguish policy refusal from an uncertain post-commit read while callers retain a safe retry path."
+verify = "Force delayed and post-commit responses. Verify cancellation, deadline, restart, and same-identity readback with no public disclosure."
+covers = ["R10", "R13"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-5-bound-external-recording-readback-and-report-uncertainty"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Support independent and composed route discovery"
+description = "Support independent and composed route discovery."
+verify = "Validate clean packed Projections-only and composed consumers. Compare the supported routes and receivers, rejecting missing or duplicate declarations."
+covers = ["R14"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-6-support-independent-and-composed-route-discovery"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Wire one Project capture-to-ledger workflow"
+description = "Review a contributor’s recorded time and see the effective approved evidence after a correction through supported host entry points."
+verify = "Use real owner providers for capture through correction and compare stored events and effective approved evidence. A second tenant or unavailable provider fails closed."
+covers = ["R1", "R2", "R3", "R4", "R5", "R8", "R9", "R11", "R13", "R14", "R15"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-7-wire-one-project-capture-to-ledger-workflow"
+
+[[entry]]
+id = 8
+type = "story"
+title = "Qualify the deployed Project workflow"
+description = "Qualify the deployed Project workflow."
+verify = "Repeat the authorized Project workflow after deployed restart and replay rebuild, compare ledger IDs, effective values and lineage, and run negative cross-tenant checks."
+covers = ["R1", "R2", "R3", "R4", "R5", "R8", "R9", "R11", "R13", "R14", "R15"]
+after = [7]
+hitl = true
+risk = "high"
+v6_key = "6-8-qualify-the-deployed-project-workflow"
+
+[[entry]]
+id = 9
+type = "story"
+title = "Reduce repeated ledger folds while preserving evidence"
+description = "Reduce repeated ledger folds while preserving evidence."
+verify = "Compare golden rows and CSV bytes and repeat warmed 60, 240 and 960-entry performance measurements. Evaluate a representative size against an agreed owner budget."
+covers = ["R11", "R12"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-9-reduce-repeated-ledger-folds-while-preserving-evidence"
+
+[[entry]]
+id = 10
+type = "story"
+title = "Recover interrupted period submissions and reviews"
+description = "Retry an interrupted whole-period operation and see which entry decisions have committed before I rely on the period as complete. This follows up Stories 2.7 and 2.8 under FR7, FR8 and AD-3. [Period decision](architecture.md#ad-3--preserve-entry-and-period-decisions-independently-adopted).\n\nLegacy acceptance contract:\n\nAs a contributor or approver, I want to retry an interrupted whole-period operation and see which entry decisions have committed before I rely on the period as complete. This follows up Stories 2.7 and 2.8 under FR7, FR8 and AD-3. [Period decision](../../../architecture/architecture.md#ad-3--preserve-entry-and-period-decisions-independently-adopted)\n\n**Acceptance criteria**\n\n- For a new review, compare the fresh period and entry summaries with the period owner's full membership. Exercise a missing or stale member outside a selected rejection. Withhold the new decision and every entry effect. A whole-period submission that fails validation also writes zero effects and returns field-specific guidance.\n- Before the first owner effect, persist the admitted intent and expected effects through EventStore. Bind submission to tenant and period, and review also to decision ID. Preserve the original actor, contributor, authority, UTC instant, membership, period boundary, action and reasons by entry. An authorized retry with reordered members recovers the same operation. Conflicting intent under that identity fails closed.\n- Interrupt a two-entry operation between owner writes. Exercise submission, approval and selected rejection. Restart and retry, including after a period no-op and with concurrent matching retries. Verify one durable period decision and exactly one of each required entry transition. Preserve already-submitted entries, unaffected members and original attribution.\n- Until durable owner histories account for every required effect, callers and dependent actions see the period operation as pending. A reader may show individually verified entry states. Prove completion after recovery from the persisted histories and verify that conflicting evidence keeps the operation incomplete."
+verify = "Interrupt period submission, approval, and selective rejection. Restart and retry admitted intent, proving exactly-once owner effects and no whole-period completion before durable reconciliation."
+covers = ["R6", "R7", "R13"]
+after = []
+hitl = false
+risk = "high"
+v6_key = "6-10-recover-interrupted-period-submissions-and-reviews"

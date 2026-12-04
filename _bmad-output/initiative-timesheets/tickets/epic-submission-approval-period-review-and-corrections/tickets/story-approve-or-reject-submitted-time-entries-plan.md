@@ -1,10 +1,14 @@
 ---
-baseline_commit: 31ea687abebf5bb93521bff2fc614a6831bf709e
+ticket: 3
+status: "done"
+type: "feature"
+title: "Approve or Reject Submitted Time Entries"
+v6_key: "2-3-approve-or-reject-submitted-time-entries"
 ---
 
 # Story 2.3: Approve or Reject Submitted Time Entries
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -66,12 +70,12 @@ so that reviewed effort becomes trusted evidence or returns to the contributor f
 
 ### Source Documents Loaded
 
-- Loaded `{epics_content}` from `_bmad-output/planning-artifacts/epics.md`, especially Epic 2 and Story 2.3.
-- Loaded `{prd_content}` from `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md` and `addendum.md`, especially FR5, FR6-FR9 context, the candidate event catalog, success metrics SM-2/SM-3, and the self-approval assumption.
-- Loaded `{architecture_content}` from `_bmad-output/planning-artifacts/architecture.md`, especially EventStore-first persistence, approval/correction aggregate boundaries, API/query patterns, frontend architecture, validation patterns, and project structure.
-- Loaded `{ux_content}` from `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially Approvals Queue, Time Entry Detail, rejection dialogs, status badges, projection freshness, and no hover-only controls.
+- Loaded `{epics_content}` from `_bmad-output/initiative-timesheets/archive-v6/epics.md`, especially Epic 2 and Story 2.3.
+- Loaded `{prd_content}` from `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md` and `addendum.md`, especially FR5, FR6-FR9 context, the candidate event catalog, success metrics SM-2/SM-3, and the self-approval assumption.
+- Loaded `{architecture_content}` from `_bmad-output/initiative-timesheets/architecture/architecture.md`, especially EventStore-first persistence, approval/correction aggregate boundaries, API/query patterns, frontend architecture, validation patterns, and project structure.
+- Loaded `{ux_content}` from `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`, especially Approvals Queue, Time Entry Detail, rejection dialogs, status badges, projection freshness, and no hover-only controls.
 - Loaded persistent project facts from `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Projects`, `Hexalith.Conversations`, and `Hexalith.FrontComposer` project-context files. No `Hexalith.Works/_bmad-output/project-context.md` file was present.
-- Loaded previous story intelligence from `_bmad-output/implementation-artifacts/2-2-enforce-timesheet-approval-authority-policy.md` and `_bmad-output/implementation-artifacts/2-1-submit-draft-time-entries-for-approval.md`.
+- Loaded previous story intelligence from `_bmad-output/initiative-timesheets/tickets/epic-submission-approval-period-review-and-corrections/tickets/story-enforce-timesheet-approval-authority-policy-plan.md` and `_bmad-output/initiative-timesheets/tickets/epic-submission-approval-period-review-and-corrections/tickets/story-submit-draft-time-entries-for-approval-plan.md`.
 - Read current Timesheets contracts, server lifecycle, approval authority, projection, metadata, package, README, and test files listed in References.
 - Reviewed recent git history through `31ea687 feat(story-2.2): Enforce Timesheet Approval Authority Policy`.
 
@@ -96,14 +100,14 @@ so that reviewed effort becomes trusted evidence or returns to the contributor f
 
 ### Architecture Constraints
 
-- Domain state changes persist only through Hexalith.EventStore. Do not add SQL, Redis, Dapr state, local JSON, broker-backed CRUD, or direct projection mutation for approval/rejection state. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- Commands and events live in `Contracts`; aggregate decisions, command services, policies, validation orchestration, and authority resolution live in `Server`; read-model handlers live in `Projections`; tests live under focused `tests/Hexalith.Timesheets.*` projects. [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- Public command/query contracts hide EventStore envelope mechanics and must not accept server-controlled tenant/user/correlation/authorization context. [Source: `_bmad-output/planning-artifacts/architecture.md#API--Communication-Patterns`]
-- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. Approval/rejection must preserve this ordering. [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- JWT tenant/user claims are request evidence, not authority. Use `TimesheetsRequestContext` and server-side adapters/resolver output for authority, never caller-provided command fields. [Source: `_bmad-output/planning-artifacts/architecture.md#Authentication--Security`]
-- Denied, unknown, stale, ambiguous, or unavailable authorization outcomes fail closed and avoid existence disclosure. [Source: `_bmad-output/planning-artifacts/architecture.md#Authentication--Security`]
-- Projection handlers must tolerate at-least-once delivery, duplicate messages, replay, and rebuild. Projection reads expose freshness/degradation and remain non-authoritative for writes. [Source: `_bmad-output/planning-artifacts/architecture.md#Communication-Patterns`]
-- Internal UI uses FrontComposer first and Blazor Fluent UI V5 where explicit composition is needed. This story should add/adjust metadata and read models, not a bespoke UI. [Source: `_bmad-output/planning-artifacts/architecture.md#Frontend-Architecture`]
+- Domain state changes persist only through Hexalith.EventStore. Do not add SQL, Redis, Dapr state, local JSON, broker-backed CRUD, or direct projection mutation for approval/rejection state. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- Commands and events live in `Contracts`; aggregate decisions, command services, policies, validation orchestration, and authority resolution live in `Server`; read-model handlers live in `Projections`; tests live under focused `tests/Hexalith.Timesheets.*` projects. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- Public command/query contracts hide EventStore envelope mechanics and must not accept server-controlled tenant/user/correlation/authorization context. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API--Communication-Patterns`]
+- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. Approval/rejection must preserve this ordering. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- JWT tenant/user claims are request evidence, not authority. Use `TimesheetsRequestContext` and server-side adapters/resolver output for authority, never caller-provided command fields. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Authentication--Security`]
+- Denied, unknown, stale, ambiguous, or unavailable authorization outcomes fail closed and avoid existence disclosure. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Authentication--Security`]
+- Projection handlers must tolerate at-least-once delivery, duplicate messages, replay, and rebuild. Projection reads expose freshness/degradation and remain non-authoritative for writes. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Communication-Patterns`]
+- Internal UI uses FrontComposer first and Blazor Fluent UI V5 where explicit composition is needed. This story should add/adjust metadata and read models, not a bespoke UI. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Frontend-Architecture`]
 
 ### Approval And Rejection Semantics
 
@@ -187,22 +191,22 @@ so that reviewed effort becomes trusted evidence or returns to the contributor f
 
 ## References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-2-3-Approve-Or-Reject-Submitted-Time-Entries`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#Epic-2-Submission-Approval-Period-Review--Corrections`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-5-Approve-Or-Reject-Individual-Time-Entries`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-9-Resolve-Approver-Authority`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/addendum.md#Candidate-Event-Catalog-For-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Authentication--Security`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Frontend-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Components`]
-- [Source: `_bmad-output/implementation-artifacts/2-2-enforce-timesheet-approval-authority-policy.md#Previous-Story-Intelligence`]
-- [Source: `_bmad-output/implementation-artifacts/2-1-submit-draft-time-entries-for-approval.md#Previous-Story-Intelligence`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-2-3-Approve-Or-Reject-Submitted-Time-Entries`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Epic-2-Submission-Approval-Period-Review--Corrections`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-5-Approve-Or-Reject-Individual-Time-Entries`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-9-Resolve-Approver-Authority`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/addendum.md#Candidate-Event-Catalog-For-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Authentication--Security`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Frontend-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#State-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Components`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-submission-approval-period-review-and-corrections/tickets/story-enforce-timesheet-approval-authority-policy-plan.md#Previous-Story-Intelligence`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-submission-approval-period-review-and-corrections/tickets/story-submit-draft-time-entries-for-approval-plan.md#Previous-Story-Intelligence`]
 - [Source: `Directory.Packages.props`]
-- [Source: `README.md#Build-and-Test`]
+- [Source: `../../../../../README.md#Build-and-Test`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Events/TimeEntries/TimeEntrySubmitted.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Models/ApprovalAuthoritySourceAttribution.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Models/TimeEntryEvidenceReadModel.cs`]
@@ -273,8 +277,8 @@ Codex GPT-5
 
 ### File List
 
-- _bmad-output/implementation-artifacts/2-3-approve-or-reject-submitted-time-entries.md
-- _bmad-output/implementation-artifacts/sprint-status.yaml
+- _bmad-output/initiative-timesheets/tickets/epic-submission-approval-period-review-and-corrections/tickets/story-approve-or-reject-submitted-time-entries-plan.md
+- _bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml
 - src/Hexalith.Timesheets.Contracts/Commands/TimeEntries/ApproveTimeEntry.cs
 - src/Hexalith.Timesheets.Contracts/Commands/TimeEntries/RejectTimeEntry.cs
 - src/Hexalith.Timesheets.Contracts/Events/TimeEntries/TimeEntryApproved.cs
@@ -336,3 +340,48 @@ Codex GPT-5
 |------------|---------|-----------------------------------------------------------------------------|--------|
 | 2026-06-19 | 1.0     | Story 2.3 implemented: approve/reject contracts, events, aggregate, command service, projection, metadata, OpenAPI, and tests. | Codex GPT-5 |
 | 2026-06-19 | 1.1     | Senior Developer Review (AI): verified build/tests, fixed File List omission and inaccurate IntegrationTests record; status → done. | Jerome |
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Approve and reject an authorized submitted entry, testing required rejection reasons, refusal paths, and ledger eligibility.
+- Epic requirements — R3, R7
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR5, FR9
+
+As an approver,
+I want to approve or reject submitted Time Entries with policy-governed reasons,
+So that reviewed effort becomes trusted evidence or returns to the contributor for correction.
+
+**Acceptance Criteria:**
+
+**Given** a Submitted Time Entry and an approver with resolved tenant and Project/Work authority
+**When** the approver approves the entry
+**Then** the entry transitions to Approved through an EventStore-backed domain event
+**And** approver, timestamp, authority source, and approval scope are recorded.
+
+**Given** a Submitted Time Entry requires rejection or clarification
+**When** the approver rejects the entry with a required reason
+**Then** the entry transitions to Rejected through an EventStore-backed domain event
+**And** the rejection reason, approver, timestamp, and affected entry ID are preserved for later correction.
+
+**Given** self-approval is not explicitly allowed by policy
+**When** a contributor attempts to approve their own submitted entry
+**Then** the approval command is rejected
+**And** no Approved event or ledger-eligible projection state is produced.
+
+**Given** approver authority cannot be resolved from Tenants, Project, or Work context
+**When** an approval or rejection command is handled
+**Then** the command fails closed
+**And** the UI shows unresolved authority without disclosing protected cross-tenant details.
+
+**Given** approval and rejection states are displayed in an Approvals Queue or Time Entry Detail
+**When** users review the entry
+**Then** status badges include text, projection freshness is visible, dialogs focus required fields, and keyboard users can approve or reject without hover-only controls.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: 31ea687abebf5bb93521bff2fc614a6831bf709e
+~~~

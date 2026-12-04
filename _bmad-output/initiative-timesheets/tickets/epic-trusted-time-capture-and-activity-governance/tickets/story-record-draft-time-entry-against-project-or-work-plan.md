@@ -1,10 +1,15 @@
 ---
-baseline_commit: 2eaf794
+ticket: 7
+status: "done"
+type: "feature"
+title: "Record Draft Time Entry Against Project or Work"
+v6_key: "1-7-record-draft-time-entry-against-project-or-work"
+baseline_revision: "2eaf7941b392deebd63a4316e00013e33ae1e1bc"
 ---
 
 # Story 1.7: Record Draft Time Entry Against Project or Work
 
-Status: done
+Archived build-record status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -72,12 +77,12 @@ so that my work evidence is captured early with the right contributor, activity,
 
 ### Source Documents Loaded
 
-- Loaded `{epics_content}` from `_bmad-output/planning-artifacts/epics.md`.
-- Loaded `{architecture_content}` from `_bmad-output/planning-artifacts/architecture.md`.
-- Loaded PRD content from `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md`.
-- Loaded UX content from `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`.
+- Loaded `{epics_content}` from `_bmad-output/initiative-timesheets/archive-v6/epics.md`.
+- Loaded `{architecture_content}` from `_bmad-output/initiative-timesheets/architecture/architecture.md`.
+- Loaded PRD content from `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md`.
+- Loaded UX content from `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`.
 - Loaded persistent project facts from `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Projects`, `Hexalith.Conversations`, and `Hexalith.FrontComposer` project-context files.
-- Loaded previous story intelligence from `_bmad-output/implementation-artifacts/1-6-configure-project-activity-types.md`.
+- Loaded previous story intelligence from `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-configure-project-activity-types-plan.md`.
 - Read current Timesheets Time Entry contracts, value objects, authorization/reference validators, metadata catalog, OpenAPI artifact, projection patterns, Activity Type selection projection, and focused tests listed in References.
 - Reviewed recent git history through commit `2eaf794 feat(story-1.6): Configure Project Activity Types`.
 
@@ -105,13 +110,13 @@ so that my work evidence is captured early with the right contributor, activity,
 
 ### Architecture Constraints
 
-- Timesheets durable domain state changes persist only through Hexalith.EventStore. Do not introduce SQL, Redis, Dapr state-store, local JSON, broker-backed CRUD, or projection mutation as authoritative storage. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- `TimeEntry` is the aggregate boundary for individual entry lifecycle, target reference, Contributor Party ID, billable flag, Activity Type, comments, approval state, correction lineage, and AI effort evidence attached to that entry. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- Draft creation may tolerate stale display hydration, but submission, approval, export, and magic-link confirmation fail closed when required references or authority cannot be resolved. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. JWT claims and caller payloads are evidence only, not authority. [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- Public contracts evolve additively and remain infrastructure-free. Do not remove or rename existing contract/event/read-model fields from Stories 1.3-1.6. [Source: `_bmad-output/planning-artifacts/architecture.md#Communication-Patterns`]
-- Events are additive and immutable. Event handlers and projections tolerate at-least-once delivery, duplicate messages, rebuild, and replay. [Source: `_bmad-output/planning-artifacts/architecture.md#Communication-Patterns`]
-- Logs and traces must not contain command bodies, event payloads, comments, personal data, tokens, secrets, target names, or copied sibling display state. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Exchange-Formats`]
+- Timesheets durable domain state changes persist only through Hexalith.EventStore. Do not introduce SQL, Redis, Dapr state-store, local JSON, broker-backed CRUD, or projection mutation as authoritative storage. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- `TimeEntry` is the aggregate boundary for individual entry lifecycle, target reference, Contributor Party ID, billable flag, Activity Type, comments, approval state, correction lineage, and AI effort evidence attached to that entry. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- Draft creation may tolerate stale display hydration, but submission, approval, export, and magic-link confirmation fail closed when required references or authority cannot be resolved. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. JWT claims and caller payloads are evidence only, not authority. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- Public contracts evolve additively and remain infrastructure-free. Do not remove or rename existing contract/event/read-model fields from Stories 1.3-1.6. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Communication-Patterns`]
+- Events are additive and immutable. Event handlers and projections tolerate at-least-once delivery, duplicate messages, rebuild, and replay. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Communication-Patterns`]
+- Logs and traces must not contain command bodies, event payloads, comments, personal data, tokens, secrets, target names, or copied sibling display state. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Exchange-Formats`]
 
 ### Time Entry Domain Guidance
 
@@ -205,22 +210,22 @@ so that my work evidence is captured early with the right contributor, activity,
 
 ## References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-1-7-Record-Draft-Time-Entry-Against-Project-Or-Work`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#Functional-Requirements`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#UX-Design-Requirements`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Authentication--Security`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#API--Communication-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Communication-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#5-1-Time-Entry-Ledger`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#5-4-Actor-Neutral-Contributors-External-Parties-And-AI-Agents`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#8-Boundaries-And-Integrations`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#Component-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#Camille-Records-Her-Project-Time-Before-Submitting-The-Week`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Components`]
-- [Source: `_bmad-output/implementation-artifacts/1-6-configure-project-activity-types.md#Previous-Story-Intelligence`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-1-7-Record-Draft-Time-Entry-Against-Project-Or-Work`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Functional-Requirements`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#UX-Design-Requirements`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Authentication--Security`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#API--Communication-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Communication-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#5-1-Time-Entry-Ledger`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#5-4-Actor-Neutral-Contributors-External-Parties-And-AI-Agents`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#8-Boundaries-And-Integrations`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#Component-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#Camille-Records-Her-Project-Time-Before-Submitting-The-Week`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Components`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-configure-project-activity-types-plan.md#Previous-Story-Intelligence`]
 - [Source: `Directory.Packages.props`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Commands/TimeEntries/RecordTimeEntry.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Events/TimeEntries/TimeEntryRecorded.cs`]
@@ -280,8 +285,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/1-7-record-draft-time-entry-against-project-or-work.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-record-draft-time-entry-against-project-or-work-plan.md`
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 - `src/Hexalith.Timesheets.Contracts/TimesheetsMetadataCatalog.cs`
 - `src/Hexalith.Timesheets.Contracts/openapi/timesheets-capture-contracts.v1.json`
 - `src/Hexalith.Timesheets.Projections/TimeEntries/TimeEntryEvidenceProjection.cs`
@@ -311,3 +316,60 @@ GPT-5 Codex
 
 - 2026-06-19: Implemented Story 1.7 draft Time Entry capture domain, authorization, Activity Type selection, projection, metadata/OpenAPI, and focused test coverage; status moved to review.
 - 2026-06-19: Adversarial review (auto-fix). Documented the previously-omitted contract test in the File List and replaced a misnamed aggregate test with genuine invalid-comment-policy coverage (Server.Tests 156 → 157, all green). Status moved to done.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Record a draft through an authorized Project or Work path and verify one durable event and queryable row, plus refusal on invalid or unconfirmed targets.
+- Epic requirements — R1, R2, R6, R8
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR1, FR2, FR12, FR21
+
+> **Launch-readiness dependency (updated 2026-06-20):** the Work-reference path requires Story 1.10, which must choose and implement a `Hexalith.Works` consumer read/validate query or approved adapter bridge. The Project path via `GetProjectAsync` is unblocked; the Work path is not launch-ready until Story 1.10 is complete or explicitly waived.
+
+As a contributor,
+I want to record draft time against exactly one Project or Work reference,
+So that my work evidence is captured early with the right contributor, activity, duration, and billable context.
+
+**Acceptance Criteria:**
+
+**Given** a contributor is authorized in a tenant context
+**When** they record a draft Time Entry with date, positive whole-minute duration, Contributor Party ID, Activity Type, comment, Billable Flag, and exactly one Target Reference
+**Then** Timesheets persists the change through EventStore as a durable domain event
+**And** the resulting projection exposes the draft Time Entry with projection freshness metadata.
+
+**Given** a draft Time Entry command contains both a Project Reference and a Work Reference, or neither
+**When** the command is handled
+**Then** the command is rejected as a domain outcome
+**And** no successful Time Entry event is emitted.
+
+**Given** a draft Time Entry command has a non-positive human/external duration or missing required capture fields
+**When** the command is handled
+**Then** validation rejects the command with field-specific errors
+**And** no partial Time Entry state is persisted.
+
+**Given** a Contributor Party ID is supplied
+**When** Timesheets records the entry
+**Then** the Party reference is validated at the boundary according to the configured policy
+**And** Timesheets stores the Party ID only, not Party display name, contact details, or profile data.
+
+**Given** a Project or Work target cannot be verified for a trust-bearing write
+**When** the Time Entry is submitted for a trust-bearing state
+**Then** the command fails closed
+**And** draft capture behavior only tolerates stale display hydration where policy explicitly allows it.
+
+**Given** a user records time from a Project/Work context, dashboard, or command surface
+**When** the capture UI is shown
+**Then** it uses FrontComposerGeneratedForm or equivalent Fluent UI V5 components, states duration units clearly, validates fields beside inputs, and preserves entered values after interrupted commands.
+
+**Given** logs and telemetry are emitted during capture
+**When** the command succeeds or fails
+**Then** logs include correlation-safe metadata only
+**And** comments, command bodies, event payloads, personal data, target names, and secrets are not logged.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: 2eaf794
+~~~

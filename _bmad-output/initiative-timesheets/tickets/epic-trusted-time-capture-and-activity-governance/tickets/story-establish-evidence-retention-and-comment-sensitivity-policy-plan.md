@@ -1,10 +1,15 @@
 ---
-baseline_commit: 01ae7f3
+ticket: 4
+status: "done"
+type: "feature"
+title: "Establish Evidence Retention and Comment Sensitivity Policy"
+v6_key: "1-4-establish-evidence-retention-and-comment-sensitivity-policy"
+baseline_revision: "01ae7f306a1426f91468a4f0dfd4e2e2769a8616"
 ---
 
 # Story 1.4: Establish Evidence Retention and Comment Sensitivity Policy
 
-Status: done
+Archived build-record status: done
 
 ## Story
 
@@ -65,12 +70,12 @@ so that Time Entries, comments, exports, and confirmation metadata are handled c
 
 ### Source Documents Loaded
 
-- Loaded `{epics_content}` from `_bmad-output/planning-artifacts/epics.md`.
-- Loaded `{architecture_content}` from `_bmad-output/planning-artifacts/architecture.md`.
-- Loaded nested PRD sources from `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md` and `addendum.md`.
-- Loaded nested UX sources from `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`.
+- Loaded `{epics_content}` from `_bmad-output/initiative-timesheets/archive-v6/epics.md`.
+- Loaded `{architecture_content}` from `_bmad-output/initiative-timesheets/architecture/architecture.md`.
+- Loaded nested PRD sources from `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md` and `addendum.md`.
+- Loaded nested UX sources from `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`.
 - Loaded persistent project facts from `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Projects`, `Hexalith.Conversations`, and `Hexalith.FrontComposer` project-context files.
-- Loaded previous story intelligence from `_bmad-output/implementation-artifacts/1-3-publish-time-capture-api-contracts-and-frontcomposer-metadata.md`.
+- Loaded previous story intelligence from `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-publish-time-capture-api-contracts-and-frontcomposer-metadata-plan.md`.
 - Read current Timesheets contract, server policy/authorization, metadata, OpenAPI artifact, diagnostics, and test files listed in References.
 
 ### Epic And Story Context
@@ -94,13 +99,13 @@ so that Time Entries, comments, exports, and confirmation metadata are handled c
 
 ### Architecture Constraints
 
-- Timesheets durable domain changes must persist only through `Hexalith.EventStore`; no direct SQL, Redis, Dapr state, broker-backed CRUD, local JSON authoritative storage, or projection mutation as write authority. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- Contracts contain commands, events, queries, IDs, value objects, UI descriptors, and OpenAPI artifacts only. They must remain infrastructure-free. [Source: `_bmad-output/planning-artifacts/architecture.md#Component-Boundaries`]
-- Events and public contracts evolve additively and serialization-tolerantly. Do not remove or rename published event fields or existing public contract properties. [Source: `_bmad-output/planning-artifacts/architecture.md#Communication-Patterns`]
-- Comments, token values, personal data, and command payloads are never logged, exported by default, or included in diagnostic metadata. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Exchange-Formats`]
-- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. Stale data cannot authorize approval, export, or confirmation decisions. [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- Public user-facing errors and policy copy must guide action without disclosing unauthorized tenant, entry, token, Project, Work, or Party existence. [Source: `_bmad-output/planning-artifacts/architecture.md#Error-Handling-Patterns`]
-- UI surfaces must use FrontComposer-compatible metadata and Fluent UI V5 component conventions. This story should publish metadata/guidance only unless a later implementation proves a UI package is required. [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#Component-Patterns`]
+- Timesheets durable domain changes must persist only through `Hexalith.EventStore`; no direct SQL, Redis, Dapr state, broker-backed CRUD, local JSON authoritative storage, or projection mutation as write authority. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- Contracts contain commands, events, queries, IDs, value objects, UI descriptors, and OpenAPI artifacts only. They must remain infrastructure-free. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Component-Boundaries`]
+- Events and public contracts evolve additively and serialization-tolerantly. Do not remove or rename published event fields or existing public contract properties. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Communication-Patterns`]
+- Comments, token values, personal data, and command payloads are never logged, exported by default, or included in diagnostic metadata. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Exchange-Formats`]
+- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. Stale data cannot authorize approval, export, or confirmation decisions. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- Public user-facing errors and policy copy must guide action without disclosing unauthorized tenant, entry, token, Project, Work, or Party existence. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Error-Handling-Patterns`]
+- UI surfaces must use FrontComposer-compatible metadata and Fluent UI V5 component conventions. This story should publish metadata/guidance only unless a later implementation proves a UI package is required. [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#Component-Patterns`]
 
 ### Policy Modeling Guidance
 
@@ -177,20 +182,20 @@ so that Time Entries, comments, exports, and confirmation metadata are handled c
 
 ## References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-1-4-Establish-Evidence-Retention-and-Comment-Sensitivity-Policy`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#NonFunctional-Requirements`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Architectural-Pressure-Points`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Authentication--Security`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#10-Cross-Cutting-NFRs`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#14-Open-Questions`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#Microcopy-Guidelines`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#Component-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Component-System`]
-- [Source: `_bmad-output/implementation-artifacts/1-3-publish-time-capture-api-contracts-and-frontcomposer-metadata.md#Previous-Story-Intelligence`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-1-4-Establish-Evidence-Retention-and-Comment-Sensitivity-Policy`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#NonFunctional-Requirements`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Architectural-Pressure-Points`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Authentication--Security`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#10-Cross-Cutting-NFRs`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#14-Open-Questions`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#Microcopy-Guidelines`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#Component-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Component-System`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-publish-time-capture-api-contracts-and-frontcomposer-metadata-plan.md#Previous-Story-Intelligence`]
 - [Source: `docs/boundary-decision-record.md`]
-- [Source: `README.md`]
+- [Source: `../../../../../README.md`]
 - [Source: `Directory.Packages.props`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Commands/TimeEntries/RecordTimeEntry.cs`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Models/TimeEntryEvidenceReadModel.cs`]
@@ -242,8 +247,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/1-4-establish-evidence-retention-and-comment-sensitivity-policy.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-establish-evidence-retention-and-comment-sensitivity-policy-plan.md`
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 - `src/Hexalith.Timesheets.Contracts/Commands/TimeEntries/RecordTimeEntry.cs`
 - `src/Hexalith.Timesheets.Contracts/Events/TimeEntries/TimeEntryRecorded.cs`
 - `src/Hexalith.Timesheets.Contracts/Models/TimeEntryEvidenceReadModel.cs`
@@ -298,3 +303,51 @@ GPT-5 Codex
 - 2026-06-19 - Created Story 1.4 developer context for evidence retention and comment sensitivity policy; status set to ready-for-dev.
 - 2026-06-19 - Implemented Story 1.4 evidence retention and comment sensitivity policy foundation; status set to review.
 - 2026-06-19 - Senior Developer Review (auto-fix): removed orphaned `DenyAllTimesheetsPolicyEvaluator` and refit fail-closed test, added `TimeEntryComment` max-length boundary + test + OpenAPI bound, fixed using-directive order. Build + focused test lanes green; status set to done.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Check that tenant policy governs comment and retention handling and that diagnostics exclude protected values.
+- Epic requirements — R3, R8, R10
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR3, FR21, FR23
+
+> **Policy (ratified 2026-06-19):** v1 default — Time Entry/approval/correction events retained as indefinite audit evidence; export records and magic-link audit metadata per documented tenant default; **legal-hold override is an explicit launch-readiness gate** requiring tenant/legal sign-off (PRD §9, NFR7/GOV-7).
+
+As a compliance-minded tenant operator,
+I want explicit retention and comment sensitivity policy for time evidence,
+So that Time Entries, comments, exports, and confirmation metadata are handled consistently before trusted capture expands.
+
+**Acceptance Criteria:**
+
+**Given** Timesheets stores Time Entry evidence, comments, export records, and magic-link confirmation metadata
+**When** policy defaults are configured
+**Then** retention categories and default retention behavior are documented in configuration and public guidance
+**And** unresolved legal-hold or tenant-specific overrides are visible as launch-readiness gaps rather than hidden assumptions.
+
+**Given** comments may contain customer/private data
+**When** a Time Entry, correction, rejection, or export includes comments
+**Then** comment sensitivity rules define where comments may be displayed, exported, retained, redacted, or excluded
+**And** the rules do not copy Party personal data or sibling-owned Project/Work state into Timesheets.
+
+**Given** logs, traces, support diagnostics, projections, and exports are produced
+**When** they include operational metadata
+**Then** comments, event payloads, command bodies, personal data, token values, and secrets remain excluded unless an explicitly authorized export policy allows comment fields
+**And** redaction/logging tests prove the exclusion.
+
+**Given** retention or comment policy is missing for a trust-bearing action
+**When** approval, correction, magic-link confirmation, or export would depend on that policy
+**Then** the action is blocked or marked not launch-ready according to configured policy
+**And** users receive consequence-aware copy without protected detail leakage.
+
+**Given** policy information appears in UI
+**When** contributors, approvers, or finance users encounter comments or exports
+**Then** FrontComposer/Fluent UI V5 surfaces use message bars, field help, or export review text to explain the relevant policy
+**And** the copy avoids invoice, payroll, rate, tax, and revenue-recognition ownership language.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: 01ae7f3
+~~~

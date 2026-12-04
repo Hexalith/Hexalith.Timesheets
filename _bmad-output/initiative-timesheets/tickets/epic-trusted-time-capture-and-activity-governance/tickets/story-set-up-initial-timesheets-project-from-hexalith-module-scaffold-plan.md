@@ -1,10 +1,15 @@
 ---
-baseline_commit: 9c5bd3709f2afbf3f4262f392a62e5f6d1612f14
+ticket: 1
+status: "done"
+type: "chore"
+title: "Set Up Initial Timesheets Project from Hexalith Module Scaffold"
+v6_key: "1-1-set-up-initial-timesheets-project-from-hexalith-module-scaff"
+baseline_revision: "9c5bd3709f2afbf3f4262f392a62e5f6d1612f14"
 ---
 
 # Story 1.1: Set Up Initial Timesheets Project from Hexalith Module Scaffold
 
-Status: done
+Archived build-record status: done
 
 ## Story
 
@@ -32,7 +37,7 @@ so that all future time-capture stories can be implemented on a stable EventStor
   - [x] Use public .NET/Aspire templates only for empty project shells; do not run `aspire-starter` and do not import sample application code.
 - [x] Create the module root build scaffold (AC: 1, 9)
   - [x] Add `Hexalith.Timesheets.slnx` and register every created `.csproj` as a buildable project, not a passive file entry.
-  - [x] Add `global.json` targeting .NET 10 with `rollForward: latestPatch`; align the SDK pin with the checked-out workspace toolchain (`dotnet --version` returned `10.0.301` during story creation).
+  - [x] Add `../../../../../global.json` targeting .NET 10 with `rollForward: latestPatch`; align the SDK pin with the checked-out workspace toolchain (`dotnet --version` returned `10.0.301` during story creation).
   - [x] Add `Directory.Packages.props` with `ManagePackageVersionsCentrally=true`; include only package versions needed by the scaffold and first tests.
   - [x] Add `Directory.Build.props` with `TargetFramework=net10.0`, nullable enabled, implicit usings enabled, warnings as errors, package metadata, and root-level sibling module path detection.
   - [x] Add `.editorconfig` consistent with sibling modules: file-scoped namespaces, System usings first, Allman braces, 4-space indentation, final newline, `_camelCase` private fields, `I` interfaces, and `Async` suffix rules.
@@ -91,42 +96,42 @@ so that all future time-capture stories can be implemented on a stable EventStor
 
 ### Source Documents Loaded
 
-- Loaded `{epics_content}` from 1 whole file: `_bmad-output/planning-artifacts/epics.md`.
-- Loaded `{architecture_content}` from 1 whole file: `_bmad-output/planning-artifacts/architecture.md`.
-- Loaded `{prd_content}` from 3 PRD files: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md`, `addendum.md`, `.decision-log.md`.
-- Loaded `{ux_content}` from 3 UX files: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md`, `DESIGN.md`, `.decision-log.md`.
+- Loaded `{epics_content}` from 1 whole file: `_bmad-output/initiative-timesheets/archive-v6/epics.md`.
+- Loaded `{architecture_content}` from 1 whole file: `_bmad-output/initiative-timesheets/architecture/architecture.md`.
+- Loaded `{prd_content}` from 3 PRD files: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md`, `addendum.md`, `.decision-log.md`.
+- Loaded `{ux_content}` from 3 UX files: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md`, `DESIGN.md`, `.decision-log.md`.
 - Loaded persistent project facts from sibling project context files for EventStore, Tenants, Parties, Projects, Conversations, and FrontComposer.
-- Supporting readiness context: `_bmad-output/planning-artifacts/implementation-readiness-report-2026-06-18.md`.
+- Supporting readiness context: `_bmad-output/initiative-timesheets/implementation-readiness-report-2026-06-18/implementation-readiness-report-2026-06-18.md`.
 
 ### Current Workspace State
 
 - The root currently has planning/implementation artifacts and root-level sibling submodules, but no Timesheets source scaffold was found before this story was created.
-- Root `.gitmodules` includes `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Projects`, `Hexalith.Works`, `Hexalith.FrontComposer`, `Hexalith.Commons`, and other root-level modules. Do not initialize nested submodules recursively. [Source: `.gitmodules`; `AGENTS.md`; `Hexalith.AI.Tools/hexalith-llm-instructions.md`]
-- `Hexalith.Projects` and `Hexalith.Works` are present as root-level submodules in this checkout. The readiness report warning about missing Projects/Works is stale for this workspace, but dependent stories must still verify their contract APIs before trust-bearing use. [Source: `_bmad-output/planning-artifacts/implementation-readiness-report-2026-06-18.md#Issues-to-Resolve`; local workspace discovery]
+- Root `.gitmodules` includes `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Projects`, `Hexalith.Works`, `Hexalith.FrontComposer`, `Hexalith.Commons`, and other root-level modules. Do not initialize nested submodules recursively. [Source: `.gitmodules`; `../../../../../AGENTS.md`; `Hexalith.AI.Tools/hexalith-llm-instructions.md`]
+- `Hexalith.Projects` and `Hexalith.Works` are present as root-level submodules in this checkout. The readiness report warning about missing Projects/Works is stale for this workspace, but dependent stories must still verify their contract APIs before trust-bearing use. [Source: `_bmad-output/initiative-timesheets/implementation-readiness-report-2026-06-18/implementation-readiness-report-2026-06-18.md#Issues-to-Resolve`; local workspace discovery]
 - `dotnet --version` returned `10.0.301`. `dotnet new` attempted to write to `/home/administrator/.templateengine/...` and failed because that location is read-only; set `DOTNET_CLI_HOME` to a writable temp/workspace path when using templates in this environment.
 
 ### Architecture Constraints
 
-- Timesheets is a Hexalith domain module, not a generic Aspire Starter Application. Use public `.NET` and Aspire templates only for empty shells, then normalize to Hexalith conventions. [Source: `_bmad-output/planning-artifacts/architecture.md#Selected-Starter-Internal-Hexalith-Domain-Module-Scaffold`]
-- Use `.slnx`, not `.sln`; use Central Package Management; do not put package versions in `.csproj` files. [Source: `_bmad-output/planning-artifacts/architecture.md#Starter-Guardrails`]
-- Target .NET 10, nullable enabled, implicit usings enabled, warnings as errors, file-scoped namespaces, and `Hexalith.Timesheets.*` namespaces. [Source: `_bmad-output/planning-artifacts/epics.md#Additional-Requirements`]
-- Persist authoritative domain state only through `Hexalith.EventStore`; do not create direct SQL, Redis, Dapr state, broker-backed CRUD, or projection mutation paths for authoritative state. [Source: `_bmad-output/planning-artifacts/epics.md#Glossary`; `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- Baseline aggregate boundaries for future stories are `TimeEntry`, `TimesheetPeriod`, and Activity Type/catalog governance. Story 1.1 should scaffold seams, not implement feature behavior. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- Projections are rebuildable, idempotent, replay-safe, duplicate-tolerant, checkpointed, and non-authoritative for writes. [Source: `_bmad-output/planning-artifacts/architecture.md#Projection-model`]
-- Tenant/resource gates must run before aggregate load, command dispatch, projection read, export, or magic-link disclosure; JWT claims are evidence, not authority. [Source: `_bmad-output/planning-artifacts/architecture.md#Authentication-Security`; `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#10-Cross-Cutting-NFRs`]
-- Store only stable Tenant, Party, Project, and Work references. Do not copy Party personal data, Project/Work owned state, or Tenant membership state into Timesheets durable state. [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#FR-23-Keep-sibling-module-responsibilities-out-of-Timesheets`]
+- Timesheets is a Hexalith domain module, not a generic Aspire Starter Application. Use public `.NET` and Aspire templates only for empty shells, then normalize to Hexalith conventions. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Selected-Starter-Internal-Hexalith-Domain-Module-Scaffold`]
+- Use `.slnx`, not `.sln`; use Central Package Management; do not put package versions in `.csproj` files. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Starter-Guardrails`]
+- Target .NET 10, nullable enabled, implicit usings enabled, warnings as errors, file-scoped namespaces, and `Hexalith.Timesheets.*` namespaces. [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Additional-Requirements`]
+- Persist authoritative domain state only through `Hexalith.EventStore`; do not create direct SQL, Redis, Dapr state, broker-backed CRUD, or projection mutation paths for authoritative state. [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Glossary`; `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- Baseline aggregate boundaries for future stories are `TimeEntry`, `TimesheetPeriod`, and Activity Type/catalog governance. Story 1.1 should scaffold seams, not implement feature behavior. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- Projections are rebuildable, idempotent, replay-safe, duplicate-tolerant, checkpointed, and non-authoritative for writes. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Projection-model`]
+- Tenant/resource gates must run before aggregate load, command dispatch, projection read, export, or magic-link disclosure; JWT claims are evidence, not authority. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Authentication-Security`; `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#10-Cross-Cutting-NFRs`]
+- Store only stable Tenant, Party, Project, and Work references. Do not copy Party personal data, Project/Work owned state, or Tenant membership state into Timesheets durable state. [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#FR-23-Keep-sibling-module-responsibilities-out-of-Timesheets`]
 
 ### Project Structure Guidance
 
-- Required source projects for this story: `src/Hexalith.Timesheets`, `.Contracts`, `.Client`, `.Server`, `.Projections`, `.Testing`, `.ServiceDefaults`, `.AppHost`. [Source: `_bmad-output/planning-artifacts/epics.md#Story-1-1-Set-Up-Initial-Timesheets-Project-from-Hexalith-Module-Scaffold`]
-- Required test projects for this story: at least `ArchitectureTests`, `Contracts.Tests`, `Server.Tests`, `Projections.Tests`, and `IntegrationTests`. Architecture also lists `Security.Tests`, `PropertyTests`, and `UI.Tests` as future structure, but 1.1 should keep scope to the scaffold baseline unless implementation needs a focused extra test project. [Source: `_bmad-output/planning-artifacts/architecture.md#Complete-Project-Directory-Structure`]
-- Do not scaffold `src/Hexalith.Timesheets.UI` in 1.1. The architecture tree includes UI as the eventual structure, while the readiness report flags ambiguity and story 1.1 acceptance criteria omit a UI project. Resolve by adding only metadata-ready hooks now and deferring UI project creation to the first UI story. [Source: `_bmad-output/planning-artifacts/implementation-readiness-report-2026-06-18.md#Issues-to-Resolve`; `_bmad-output/planning-artifacts/epics.md#Story-1-1-Set-Up-Initial-Timesheets-Project-from-Hexalith-Module-Scaffold`]
+- Required source projects for this story: `src/Hexalith.Timesheets`, `.Contracts`, `.Client`, `.Server`, `.Projections`, `.Testing`, `.ServiceDefaults`, `.AppHost`. [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-1-1-Set-Up-Initial-Timesheets-Project-from-Hexalith-Module-Scaffold`]
+- Required test projects for this story: at least `ArchitectureTests`, `Contracts.Tests`, `Server.Tests`, `Projections.Tests`, and `IntegrationTests`. Architecture also lists `Security.Tests`, `PropertyTests`, and `UI.Tests` as future structure, but 1.1 should keep scope to the scaffold baseline unless implementation needs a focused extra test project. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Complete-Project-Directory-Structure`]
+- Do not scaffold `src/Hexalith.Timesheets.UI` in 1.1. The architecture tree includes UI as the eventual structure, while the readiness report flags ambiguity and story 1.1 acceptance criteria omit a UI project. Resolve by adding only metadata-ready hooks now and deferring UI project creation to the first UI story. [Source: `_bmad-output/initiative-timesheets/implementation-readiness-report-2026-06-18/implementation-readiness-report-2026-06-18.md#Issues-to-Resolve`; `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-1-1-Set-Up-Initial-Timesheets-Project-from-Hexalith-Module-Scaffold`]
 - Follow sibling module project-shape examples from `Hexalith.Works` and `Hexalith.Conversations`: root build props, central packages, source package split, dedicated AppHost/ServiceDefaults, and architecture tests that scan project files and source text.
 
 ### Package And Version Notes
 
-- Architecture selects Dapr SDK `1.18.4` unless a later architecture update replaces it. Validate exact pins against the checked-out EventStore/Works/Tenants compatibility before adding Dapr packages. [Source: `_bmad-output/planning-artifacts/architecture.md#Enforcement-Guidelines`]
-- Aspire package/template context in the architecture is `13.4.5`; Works currently aligns Aspire to `13.4.5` for EventStore compatibility. Use central pins only. [Source: `_bmad-output/planning-artifacts/architecture.md#Version-Research-Notes`; `Hexalith.Works/Directory.Packages.props`]
+- Architecture selects Dapr SDK `1.18.4` unless a later architecture update replaces it. Validate exact pins against the checked-out EventStore/Works/Tenants compatibility before adding Dapr packages. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Enforcement-Guidelines`]
+- Aspire package/template context in the architecture is `13.4.5`; Works currently aligns Aspire to `13.4.5` for EventStore compatibility. Use central pins only. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Version-Research-Notes`; `Hexalith.Works/Directory.Packages.props`]
 - Testing baseline should use xUnit v3 `3.2.2`, Shouldly `4.3.0`, and NSubstitute where mocks are needed, matching current sibling guidance. [Source: `Hexalith.EventStore/_bmad-output/project-context.md#Testing-Rules`; `Hexalith.Tenants/_bmad-output/project-context.md#Testing-Rules`; `Hexalith.Works/Directory.Packages.props`]
 - Do not casually upgrade Fluent UI, Dapr, Aspire, xUnit, Roslyn, or .NET SDK versions; cross-module compatibility matters. [Source: `Hexalith.FrontComposer/_bmad-output/project-context.md#Critical-Dont-Miss-Rules`]
 
@@ -147,9 +152,9 @@ so that all future time-capture stories can be implemented on a stable EventStor
 
 ### UX / FrontComposer Guardrails
 
-- Internal Timesheets UI must eventually run inside `FrontComposerShell`; do not introduce a parallel shell or custom portal. [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#Foundation`]
-- Use FrontComposer first, then Blazor Fluent UI V5 components. Raw HTML, custom CSS, JavaScript, or third-party components are not allowed when an equivalent FrontComposer, Fluent UI, or Blazor component exists. [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#Foundation`]
-- Do not add a Timesheets-specific custom theme, custom palette, decorative layout, marketing page, or timer-app styling. [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Brand-Style`]
+- Internal Timesheets UI must eventually run inside `FrontComposerShell`; do not introduce a parallel shell or custom portal. [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#Foundation`]
+- Use FrontComposer first, then Blazor Fluent UI V5 components. Raw HTML, custom CSS, JavaScript, or third-party components are not allowed when an equivalent FrontComposer, Fluent UI, or Blazor component exists. [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#Foundation`]
+- Do not add a Timesheets-specific custom theme, custom palette, decorative layout, marketing page, or timer-app styling. [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Brand-Style`]
 
 ### Anti-Patterns To Prevent
 
@@ -168,17 +173,17 @@ so that all future time-capture stories can be implemented on a stable EventStor
 
 ## References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-1-1-Set-Up-Initial-Timesheets-Project-from-Hexalith-Module-Scaffold`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Selected-Starter-Internal-Hexalith-Domain-Module-Scaffold`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Core-Architectural-Decisions`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure-Boundaries`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#5-6-Module-Boundary-Public-Surface-and-Platform-Shape`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#9-Data-Governance-and-Audit-Requirements`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#Component-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Components`]
-- [Source: `_bmad-output/planning-artifacts/implementation-readiness-report-2026-06-18.md#Summary-and-Recommendations`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-1-1-Set-Up-Initial-Timesheets-Project-from-Hexalith-Module-Scaffold`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Selected-Starter-Internal-Hexalith-Domain-Module-Scaffold`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Core-Architectural-Decisions`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure-Boundaries`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#5-6-Module-Boundary-Public-Surface-and-Platform-Shape`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#9-Data-Governance-and-Audit-Requirements`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#Component-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Components`]
+- [Source: `_bmad-output/initiative-timesheets/implementation-readiness-report-2026-06-18/implementation-readiness-report-2026-06-18.md#Summary-and-Recommendations`]
 - [Source: `Hexalith.AI.Tools/hexalith-llm-instructions.md`]
-- [Source: `AGENTS.md`]
+- [Source: `../../../../../AGENTS.md`]
 - [Source: `.gitmodules`]
 - [Source: `Hexalith.EventStore/_bmad-output/project-context.md`]
 - [Source: `Hexalith.Tenants/_bmad-output/project-context.md`]
@@ -221,8 +226,8 @@ GPT-5 Codex
 - Directory.Packages.props
 - Hexalith.Timesheets.slnx
 - README.md
-- _bmad-output/implementation-artifacts/1-1-set-up-initial-timesheets-project-from-hexalith-module-scaffold.md
-- _bmad-output/implementation-artifacts/sprint-status.yaml
+- _bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-set-up-initial-timesheets-project-from-hexalith-module-scaffold-plan.md
+- _bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml
 - docs/boundary-decision-record.md
 - docs/performance-evidence.md
 - global.json
@@ -316,3 +321,71 @@ AC1 ✅ · AC2 ✅ · AC3 ✅ (fixed) · AC4 ✅ · AC5 ✅ · AC6 ✅ · AC7 �
 
 - 2026-06-19 - Implemented Story 1.1 Timesheets scaffold, guardrail tests, documentation stubs, and validation evidence; moved story to review.
 - 2026-06-19 - Senior Developer Review (AI): auto-fixed host→Server/ServiceDefaults wiring (AC3), configured OpenTelemetry baseline telemetry (AC7), strengthened Projections test, and completed the File List. Build `-warnaserror` clean and all fast lanes green; status moved to done. Flagged the out-of-scope `Hexalith.Works` submodule modification for user action.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Build the .slnx in the approved modes and run architecture and unit checks for module boundaries, package conventions, reference-only data, and fail-closed placeholders.
+- Epic requirements — R8, R9, R10
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR21, FR22, FR23
+
+> **Readiness repair (approved 2026-06-20):** Story 1.1 is scoped to scaffold/build/package/test foundation and fail-closed placeholders only. It does not prove future authorization, UI, logging, or performance behavior for paths introduced by later stories. Path-specific proof belongs to the story that introduces the path.
+
+As a Hexalith builder,
+I want a Timesheets module shell that follows Hexalith architecture, build, package, and test conventions,
+So that all future time-capture stories can be implemented on a stable EventStore-backed foundation.
+
+**Acceptance Criteria:**
+
+**Given** the Timesheets workspace is empty or unscaffolded
+**When** the module shell is created
+**Then** it contains `Hexalith.Timesheets.slnx`, Central Package Management, `Directory.Build.props`, `.editorconfig`, and projects for host, Contracts, Client, Server, Projections, Testing, ServiceDefaults, and AppHost
+**And** no `.sln` file or inline package versions are introduced.
+
+**Given** the module shell exists
+**When** architecture fitness tests run
+**Then** they verify package boundaries, Contracts infrastructure isolation, no direct persistence bypass, no forbidden `.sln` usage, and no inline package versions
+**And** the tests are placed where future stories can extend them.
+
+**Given** Timesheets domain state will be event-sourced
+**When** the host and server projects are wired
+**Then** EventStore integration points are present for future command handling
+**And** no authoritative SQL, Redis, Dapr state, or broker-backed CRUD store is introduced.
+
+**Given** Timesheets must fail closed from the first executable slice
+**When** initial authorization and reference-validation abstractions are added
+**Then** scaffold-level defaults fail closed
+**And** feature stories remain responsible for path-specific authorization tests when they introduce executable commands, queries, exports, confirmation routes, or UI actions.
+
+**Given** Timesheets references sibling modules
+**When** contracts and abstractions are created
+**Then** Timesheets stores and exposes stable Tenant, Party, Project, and Work IDs only
+**And** it does not copy Party personal data, Project state, Work lifecycle state, or Tenant membership state.
+
+**Given** future UI stories will use FrontComposer and Fluent UI V5
+**When** initial UI/metadata entry points are scaffolded
+**Then** they are compatibility placeholders for `FrontComposerShell` and generated command/projection surfaces
+**And** feature stories remain responsible for detailed UI fields, validation states, accessibility checks, and workflow-specific metadata.
+
+**Given** logs and telemetry are configured for scaffold behavior
+**When** the module shell emits diagnostics
+**Then** structured logs include correlation-safe metadata only
+**And** later stories that introduce comments, exports, external confirmations, or AI metrics must add privacy-safe logging tests for those paths.
+
+**Given** command and query performance targets are launch-relevant
+**When** the initial test infrastructure is scaffolded
+**Then** it includes an isolated place for future performance evidence
+**And** measured NFR10/NFR11 evidence is owned by Story 1.11 for capture/governance commands and Story 4.10 for report/export/dashboard paths.
+
+**Given** the scaffold is complete
+**When** restore, build, and the initial architecture/unit test lane are run
+**Then** the solution builds with warnings as errors
+**And** the test baseline passes or any infrastructure-dependent tests are clearly isolated from the fast baseline.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: 9c5bd3709f2afbf3f4262f392a62e5f6d1612f14
+~~~

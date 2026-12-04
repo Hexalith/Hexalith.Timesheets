@@ -1,10 +1,15 @@
 ---
-baseline_commit: 5bb8616
+ticket: 5
+status: "done"
+type: "feature"
+title: "Configure Tenant Activity Types"
+v6_key: "1-5-configure-tenant-activity-types"
+baseline_revision: "5bb8616155f155009180af9c63a733659f91a51e"
 ---
 
 # Story 1.5: Configure Tenant Activity Types
 
-Status: done
+Archived build-record status: done
 
 ## Story
 
@@ -64,12 +69,12 @@ so that contributors can classify time consistently without rewriting historical
 
 ### Source Documents Loaded
 
-- Loaded `{epics_content}` from `_bmad-output/planning-artifacts/epics.md`.
-- Loaded `{architecture_content}` from `_bmad-output/planning-artifacts/architecture.md`.
-- Loaded PRD shards from `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md` and `addendum.md`.
-- Loaded UX shards from `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`.
+- Loaded `{epics_content}` from `_bmad-output/initiative-timesheets/archive-v6/epics.md`.
+- Loaded `{architecture_content}` from `_bmad-output/initiative-timesheets/architecture/architecture.md`.
+- Loaded PRD shards from `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md` and `addendum.md`.
+- Loaded UX shards from `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md` and `DESIGN.md`.
 - Loaded persistent project facts from `Hexalith.EventStore`, `Hexalith.Tenants`, `Hexalith.Parties`, `Hexalith.Projects`, `Hexalith.Conversations`, and `Hexalith.FrontComposer` project-context files.
-- Loaded previous story intelligence from `_bmad-output/implementation-artifacts/1-4-establish-evidence-retention-and-comment-sensitivity-policy.md`.
+- Loaded previous story intelligence from `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-establish-evidence-retention-and-comment-sensitivity-policy-plan.md`.
 - Read current Timesheets Activity Type contracts, metadata, authorization, server registration, projection freshness, architecture tests, and test files listed in References.
 
 ### Epic And Story Context
@@ -94,13 +99,13 @@ so that contributors can classify time consistently without rewriting historical
 
 ### Architecture Constraints
 
-- Timesheets durable domain state changes persist only through `Hexalith.EventStore`; no SQL, Redis, Dapr state-store, broker-backed CRUD, local JSON authoritative storage, or projection mutation as write authority. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- Activity Type is an explicit baseline aggregate/catalog boundary for tenant-scoped and project-scoped activity type governance. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- Contracts contain commands, events, queries, IDs, value objects, UI descriptors, and OpenAPI artifacts only. They must remain infrastructure-free. [Source: `_bmad-output/planning-artifacts/architecture.md#Project-Structure--Boundaries`]
-- Public contracts evolve additively and serialization-tolerantly. Do not remove or rename existing contract/event fields from Story 1.3/1.4. [Source: `_bmad-output/planning-artifacts/architecture.md#Communication-Patterns`]
-- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. JWT claims and caller payloads are evidence only, not authority. [Source: `_bmad-output/planning-artifacts/architecture.md#Validation-Patterns`]
-- Projections must tolerate at-least-once delivery, duplicate events, replay, rebuild, and freshness/degraded/unavailable states. [Source: `_bmad-output/planning-artifacts/architecture.md#State-Management-Patterns`]
-- Logs and traces must not contain command bodies, event payloads, comments, personal data, token values, secrets, or copied sibling display state. [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Exchange-Formats`]
+- Timesheets durable domain state changes persist only through `Hexalith.EventStore`; no SQL, Redis, Dapr state-store, broker-backed CRUD, local JSON authoritative storage, or projection mutation as write authority. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- Activity Type is an explicit baseline aggregate/catalog boundary for tenant-scoped and project-scoped activity type governance. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- Contracts contain commands, events, queries, IDs, value objects, UI descriptors, and OpenAPI artifacts only. They must remain infrastructure-free. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Project-Structure--Boundaries`]
+- Public contracts evolve additively and serialization-tolerantly. Do not remove or rename existing contract/event fields from Story 1.3/1.4. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Communication-Patterns`]
+- Tenant and resource gates run before aggregate load, command dispatch, projection read, export, or magic-link disclosure. JWT claims and caller payloads are evidence only, not authority. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Validation-Patterns`]
+- Projections must tolerate at-least-once delivery, duplicate events, replay, rebuild, and freshness/degraded/unavailable states. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#State-Management-Patterns`]
+- Logs and traces must not contain command bodies, event payloads, comments, personal data, token values, secrets, or copied sibling display state. [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Exchange-Formats`]
 
 ### Activity Type Domain Guidance
 
@@ -182,18 +187,18 @@ so that contributors can classify time consistently without rewriting historical
 
 ## References
 
-- [Source: `_bmad-output/planning-artifacts/epics.md#Story-1-5-Configure-Tenant-Activity-Types`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#Functional-Requirements`]
-- [Source: `_bmad-output/planning-artifacts/epics.md#UX-Design-Requirements`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Data-Architecture`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Authentication--Security`]
-- [Source: `_bmad-output/planning-artifacts/architecture.md#Implementation-Patterns--Consistency-Rules`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#5-3-Activity-Type-Catalogs`]
-- [Source: `_bmad-output/planning-artifacts/prds/prd-timesheets-2026-06-18/prd.md#9-Data-Governance-and-Audit-Requirements`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/EXPERIENCE.md#Component-Patterns`]
-- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-timesheets-2026-06-18/DESIGN.md#Components`]
-- [Source: `_bmad-output/implementation-artifacts/1-4-establish-evidence-retention-and-comment-sensitivity-policy.md#Previous-Story-Intelligence`]
-- [Source: `README.md`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Story-1-5-Configure-Tenant-Activity-Types`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#Functional-Requirements`]
+- [Source: `_bmad-output/initiative-timesheets/archive-v6/epics.md#UX-Design-Requirements`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Data-Architecture`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Authentication--Security`]
+- [Source: `_bmad-output/initiative-timesheets/architecture/architecture.md#Implementation-Patterns--Consistency-Rules`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#5-3-Activity-Type-Catalogs`]
+- [Source: `_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md#9-Data-Governance-and-Audit-Requirements`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md#Component-Patterns`]
+- [Source: `_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md#Components`]
+- [Source: `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-establish-evidence-retention-and-comment-sensitivity-policy-plan.md#Previous-Story-Intelligence`]
+- [Source: `../../../../../README.md`]
 - [Source: `docs/boundary-decision-record.md`]
 - [Source: `Directory.Packages.props`]
 - [Source: `src/Hexalith.Timesheets.Contracts/Commands/ActivityTypes/CreateTenantActivityType.cs`]
@@ -255,8 +260,8 @@ GPT-5 Codex
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/1-5-configure-tenant-activity-types.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-timesheets/tickets/epic-trusted-time-capture-and-activity-governance/tickets/story-configure-tenant-activity-types-plan.md`
+- `_bmad-output/initiative-timesheets/archive-v6/sprint-status.yaml`
 - `src/Hexalith.Timesheets.Contracts/Events/Rejections/TimesheetsRejectionCode.cs`
 - `src/Hexalith.Timesheets.Contracts/Models/ActivityTypeCatalogItem.cs`
 - `src/Hexalith.Timesheets.Contracts/Models/ProjectionFreshnessMetadata.cs`
@@ -310,3 +315,53 @@ GPT-5 Codex
 
 - OpenAPI is a static, hand-maintained documentation artifact; references (`ProjectReference`, etc.) are simplified to strings following the existing pre-1.5 convention — not introduced as a new defect by this story.
 - Projection attaches honest freshness metadata for non-fresh states and gating is delegated to `TimesheetsProjectionCheckpoint.CanServeReads`; this satisfies AC5 by design.
+
+## Migrated story contract
+
+- v7 acceptance status — done
+- Verify — Manage a tenant activity type with authorization and isolation, then verify renamed and deactivated types retain stable historical evidence.
+- Epic requirements — R4
+- Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
+
+**Requirements:** FR10
+
+As an authorized tenant operator,
+I want to define and maintain tenant-level Activity Types,
+So that contributors can classify time consistently without rewriting historical evidence.
+
+**Acceptance Criteria:**
+
+**Given** an authorized tenant operator is in a valid tenant context
+**When** they create a tenant-level Activity Type with a stable ID, display label, active state, and optional billable-default metadata
+**Then** the change is persisted through Hexalith.EventStore as an auditable domain event
+**And** the Activity Type is available for future tenant-scoped Time Entry capture.
+
+**Given** an existing tenant-level Activity Type
+**When** an authorized tenant operator updates its display label or billable-default metadata
+**Then** a new event records the change
+**And** historical Time Entry facts continue to reference the stable Activity Type ID rather than being rewritten.
+
+**Given** an existing tenant-level Activity Type
+**When** an authorized tenant operator deactivates it
+**Then** the Activity Type is unavailable for new Time Entries
+**And** it remains visible and reportable for historical entries.
+
+**Given** a caller lacks tenant authority or supplies a tenant context they do not control
+**When** they attempt to create, update, or deactivate a tenant Activity Type
+**Then** the command fails closed
+**And** no Activity Type event or projection change is produced.
+
+**Given** the tenant Activity Type catalog projection is queried
+**When** read models are returned
+**Then** they include projection freshness metadata and active/inactive status text
+**And** stale, rebuilding, or unavailable projections are not presented as fresh catalog authority.
+
+**Given** Activity Type catalog UI is generated or composed
+**When** the catalog is displayed
+**Then** it uses FrontComposer/Fluent UI V5 surfaces with a dense grid or projection view, visible status badges, keyboard reachable commands, and no color-only state.
+
+## Original build metadata
+
+~~~yaml
+baseline_commit: 5bb8616
+~~~
