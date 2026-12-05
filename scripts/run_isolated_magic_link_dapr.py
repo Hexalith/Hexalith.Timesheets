@@ -2720,6 +2720,7 @@ class IsolatedFixture:
             "timesheets-commit-time-entry-confirmation", "timesheets-commit-approved-time-export",
             "timesheets-commit-project-time-entry-record", "timesheets-commit-project-time-entry-submit",
             "timesheets-commit-project-time-entry-approve", "timesheets-commit-project-time-entry-correct",
+            "timesheets-admit-timesheet-period-operation", "timesheets-commit-timesheet-period-effect",
         }
         expected_routes = expected_commands | {
             "timesheets-magic-link-token-hash-capability-index",

@@ -644,6 +644,19 @@ public sealed class MagicLinkDurableSubmissionService(
             cancellationToken, deadline, _polling, _clock, started).ConfigureAwait(false);
     }
 
+    /// <summary>Dispatches a transport attempt for a scoped logical step. Only owner replay proves the step.</summary>
+    internal async Task DispatchScopedStepAsync(
+        string correlationId, string tenant, string aggregateId, object intent, CancellationToken cancellationToken)
+    {
+        long started = _clock.GetTimestamp();
+        using CancellationTokenSource timeout = new(_polling.Timeout, _clock);
+        using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
+        string messageId = CreateMessageId(Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
+        _ = await SubmitAndReadStatusWithPreflightAsync(messageId, tenant, aggregateId, intent,
+            intent.GetType(), cancellationToken, deadline, _polling, _clock, started,
+            scopedCorrelationId: correlationId).ConfigureAwait(false);
+    }
+
     /// <summary>Submits at most once and observes status using the caller's existing operation deadline.</summary>
     internal async Task<DurableSubmissionObservation> SubmitAndReadStatusWithPreflightAsync(
         string messageId,
@@ -657,11 +670,13 @@ public sealed class MagicLinkDurableSubmissionService(
         TimeProvider clock,
         long started,
         bool enforceRecordingStatus = false,
-        Func<CancellationToken, Task<bool?>>? tryRecoverCommit = null)
+        Func<CancellationToken, Task<bool?>>? tryRecoverCommit = null,
+        string? scopedCorrelationId = null)
     {
         CancellationToken deadlineToken = deadline.Token;
-        CommandStatusQueryResponse? status;
-        while (true)
+        CommandStatusQueryResponse? status = null;
+        // A scoped step has a fresh transport ID. A status preflight cannot find a prior attempt.
+        while (scopedCorrelationId is null)
         {
             try
             {
@@ -691,7 +706,7 @@ public sealed class MagicLinkDurableSubmissionService(
             var request = new SubmitCommandRequest(
                 messageId, tenant, TimesheetsEventStoreIntegration.DomainName, aggregateId,
                 commandType.FullName!, JsonSerializer.SerializeToElement(intent, commandType, _jsonOptions),
-                CorrelationId: messageId);
+                CorrelationId: scopedCorrelationId ?? messageId);
             deadlineToken.ThrowIfCancellationRequested();
             try
             {
@@ -757,6 +772,11 @@ public sealed class MagicLinkDurableSubmissionService(
                         }
                     }
                 }
+            }
+            catch (Exception) when (scopedCorrelationId is not null && !cancellationToken.IsCancellationRequested)
+            {
+                // Status only helps wait for a dispatch. The caller determines its outcome from owner history.
+                return default;
             }
             catch (Exception exception) when (IsRetryableGatewayFailure(
                 exception, cancellationToken, enforceRecordingStatus || tryRecoverCommit is not null))

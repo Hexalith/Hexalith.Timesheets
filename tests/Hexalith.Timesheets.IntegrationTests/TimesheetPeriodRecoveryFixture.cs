@@ -1,0 +1,226 @@
+using System.Collections.Concurrent;
+using System.Numerics;
+using System.Security.Cryptography;
+using System.Text.Json;
+
+using Hexalith.EventStore.Client.Gateway;
+using Hexalith.EventStore.Client.Projections;
+using Hexalith.EventStore.Contracts.Commands;
+using IEventPayload = Hexalith.EventStore.Contracts.Events.IEventPayload;
+using Hexalith.EventStore.Contracts.Results;
+using Hexalith.EventStore.Server.DomainServices;
+using Hexalith.EventStore.Server.Events;
+using Hexalith.EventStore.Testing.Fakes;
+using Hexalith.Timesheets.Contracts.Commands.TimeEntries;
+using Hexalith.Timesheets.Contracts.Commands.TimesheetPeriods;
+using Hexalith.Timesheets.Contracts.Events.TimeEntries;
+using Hexalith.Timesheets.Contracts.Events.TimesheetPeriods;
+using Hexalith.Timesheets.Contracts.Models;
+using Hexalith.Timesheets.Contracts.References;
+using Hexalith.Timesheets.Contracts.ValueObjects;
+using Hexalith.Timesheets.Projections;
+using Hexalith.Timesheets.Projections.TimesheetPeriods;
+using Hexalith.Timesheets.ReadModels.TimeEntries;
+using Hexalith.Timesheets.ReadModels.TimesheetPeriods;
+using Hexalith.Timesheets.Server.ApprovalAuthority;
+using Hexalith.Timesheets.Server.Authorization;
+using Hexalith.Timesheets.Server.MagicLinks;
+using Hexalith.Timesheets.Server.Runtime;
+using Hexalith.Timesheets.Server.TimeEntries;
+using Hexalith.Timesheets.Server.TimesheetPeriods;
+
+using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
+using Shouldly;
+
+namespace Hexalith.Timesheets.IntegrationTests;
+
+/// <summary>Boots the keyed receiver and real EventStore actors over optionally retained owner streams.</summary>
+internal sealed class TimesheetPeriodRecoveryFixture : IDisposable
+{
+    internal static TenantReference Tenant { get; } = new("tenant-1");
+    internal static PartyReference Contributor { get; } = new("contributor");
+    internal static PartyReference Approver { get; } = new("approver");
+    internal static DateTimeOffset Start { get; } = new(2026, 6, 20, 12, 0, 0, TimeSpan.Zero);
+
+    private readonly ServiceProvider _services;
+    private readonly IServiceScope _scope;
+
+    internal TimesheetPeriodRecoveryFixture(ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>? storage = null,
+        DateTimeOffset? now = null, bool hideStatuses = false, string authorityVersion = "v1",
+        TenantTimesheetPeriodPolicy? periodPolicy = null)
+    {
+        Storage = storage ?? new();
+        Gateway = new(Storage, Contributor.PartyId)
+        {
+            ResolveActor = request => request.Payload.GetProperty("actor").GetProperty("partyId").GetString()!,
+            HideCommandStatuses = hideStatuses
+        };
+        Guard = Substitute.For<ITimesheetsAccessGuard>();
+        Guard.AuthorizeAsync(Arg.Any<TimesheetsAuthorizationRequest>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<TimesheetsAuthorizationRequest>().Context.Tenant == Tenant
+                ? TimesheetsAuthorizationDecision.Allowed() : TimesheetsAuthorizationDecision.Denied("denied"));
+        var policies = Substitute.For<ITimesheetPeriodPolicyProvider>();
+        policies.ReadAsync(Arg.Any<TimesheetsRequestContext>(), Arg.Any<CancellationToken>())
+            .Returns(ValueTask.FromResult<TenantTimesheetPeriodPolicy?>(periodPolicy ?? TenantTimesheetPeriodPolicy.DefaultUtc));
+        var catalog = Substitute.For<ITimesheetPeriodActivityCatalogReader>();
+        catalog.ReadAsync(Arg.Any<TimesheetsRequestContext>(), Arg.Any<CancellationToken>())
+            .Returns(new ActivityTypeCatalogReadModel(
+                [new(new("delivery"), ActivityTypeScope.Tenant, null, "Delivery", true, BillableState.Billable)],
+                ProjectionFreshnessMetadata.Fresh));
+        var projection = Substitute.For<ITimesheetPeriodSummaryProjectionReader>();
+        projection.ReadAsync(Arg.Any<TimesheetsRequestContext>(), Arg.Any<TimesheetPeriodId>(), Arg.Any<CancellationToken>())
+            .Returns(_ => ValueTask.FromResult(Summary));
+        var authority = Substitute.For<ITimesheetsApprovalAuthorityResolver>();
+        authority.ResolveAsync(Arg.Any<ApprovalAuthorityResolutionRequest>(), Arg.Any<CancellationToken>())
+            .Returns(call => ApprovalAuthorityResolutionResult.Allowed(new(call.Arg<ApprovalAuthorityResolutionRequest>().Action,
+                ApprovalAuthoritySource.TenantAdministrator, ApprovalAuthorityDecisionState.Allowed, "review", authorityVersion,
+                ProjectionFreshnessMetadata.Fresh)));
+        _services = new ServiceCollection()
+            .AddSingleton<IEventStoreGatewayClient>(Gateway.Client)
+            .AddSingleton(Substitute.For<IReadModelStore>())
+            .AddSingleton(Substitute.For<IReadModelBatchStore>())
+            .AddSingleton(Guard)
+            .AddSingleton(policies)
+            .AddSingleton(catalog)
+            .AddSingleton(projection)
+            .AddSingleton(authority)
+            .AddSingleton<TimeProvider>(new IntegrationTestTimeProvider(now ?? Start))
+            .Configure<MagicLinkSubmissionPollingOptions>(options =>
+            {
+                options.Timeout = hideStatuses ? TimeSpan.FromMilliseconds(350) : TimeSpan.FromSeconds(4);
+                options.PollInterval = TimeSpan.FromMilliseconds(10);
+            })
+            .AddTimesheetsServerKernel()
+            .AddTimesheetsMagicLinkEventStoreProcessing()
+            .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        _scope = _services.CreateScope();
+        Gateway.Connect(_scope.ServiceProvider.GetRequiredService<MagicLinkEventStoreDomainProcessor>());
+    }
+
+    internal ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager> Storage { get; }
+    internal FinanceReceiptActorGateway Gateway { get; }
+    internal ITimesheetsAccessGuard Guard { get; }
+    internal TimesheetPeriodSummaryReadModel? Summary { get; set; }
+    internal TimesheetPeriodDurableCoordinator Commands => _scope.ServiceProvider.GetRequiredService<TimesheetPeriodDurableCoordinator>();
+    internal TimesheetPeriodSummaryQueryService Reader => _scope.ServiceProvider.GetRequiredService<TimesheetPeriodSummaryQueryService>();
+
+    internal static TimesheetsRequestContext Context(PartyReference? actor = null)
+        => TimesheetsRequestContext.ForProjectWorkflow(Tenant, actor ?? Contributor, "period-test");
+
+    internal static SubmitTimesheetPeriod Submission(params TimeEntryId[] ids)
+        => new(new("period-2026-06"), Contributor,
+            new(TimesheetPeriodKind.Monthly, new DateOnly(2026, 6, 20)), ids);
+
+    internal Task SeedEntryAsync(TimeEntryId id, bool preSubmitted = false, bool invalid = false)
+    {
+        var captured = new StoredTimeEntryRecorded(new(id, TimeEntryTargetReference.ForProject(new("project")), Contributor,
+            new("delivery"), ActivityTypeScope.Tenant, new DateOnly(2026, invalid ? 5 : 6, 20), 45, BillableState.Billable,
+            TimeEntryApprovalState.Draft, ContributorCategory.Employee, AiEffortMetrics.Unavailable));
+        return SeedAsync(id.Value, preSubmitted
+            ? [captured, new StoredTimeEntrySubmitted(new(id, Contributor, Tenant, Start.AddMinutes(-11),
+                new("pre-existing-submission"), TimeEntrySubmissionScope.SelectedEntries, TimeEntryApprovalState.Submitted))]
+            : [captured]);
+    }
+
+    internal async Task CorrectAndResubmitAsync(TimeEntryId id)
+    {
+        var before = await EventsAsync(id.Value);
+        TimeEntryState state = new();
+        state.Apply(Decode<StoredTimeEntryRecorded>(before[0]));
+        state.Apply(Decode<StoredTimeEntrySubmitted>(before[1]));
+        state.Apply(Decode<StoredTimeEntryRejected>(before[2]));
+
+        var command = new CorrectRejectedTimeEntry(id, new("correction"), state.Target!, Contributor, state.ActivityTypeId!,
+            state.ServiceDate, 60, state.BillableState, state.ContributorCategory, state.AiMetrics);
+        var corrected = TimeEntry.Handle(command, id, state, Contributor, Tenant, Start.AddHours(3), state.ActivityTypeScope)
+            .Events.ShouldHaveSingleItem().ShouldBeOfType<TimeEntryCorrected>();
+        state.Apply(corrected);
+        var submit = new SubmitTimeEntriesForApproval(new("resubmission"), [id], TimeEntrySubmissionScope.SelectedEntries);
+        var submitted = TimeEntry.Handle(submit, id, state, Contributor, Tenant, Start.AddHours(3).AddMinutes(1), state.ActivityTypeScope)
+            .Events.ShouldHaveSingleItem().ShouldBeOfType<TimeEntrySubmitted>();
+        await SeedAsync(id.Value,
+            [new TimesheetPeriodFixtureSerializedEvent(typeof(TimeEntryCorrected).FullName!, JsonSerializer.SerializeToUtf8Bytes(corrected)),
+                new StoredTimeEntrySubmitted(submitted)]);
+    }
+
+    internal Task ConfirmExternallyAsync(TimeEntryId id, string? correlationId = null)
+        => SeedAsync(id.Value, [new StoredTimeEntryConfirmed(new(id, Contributor, Tenant,
+            Start.AddMinutes(correlationId is null ? 1 : 2), new("supplier", correlationId ?? "confirmation")))], correlationId);
+
+    internal static string EntryStepCorrelation(TimesheetPeriodId period, TimesheetPeriodApprovalDecisionId? decision, TimeEntryId id)
+    {
+        // The EventStore correlation is the ULID encoding of the first 128 bits of the scoped step hash.
+        byte[] key = JsonSerializer.SerializeToUtf8Bytes(
+            new[] { "period-workflow-v1", Tenant.TenantId, period.Value, decision?.Value, "entry", id.Value });
+        var number = new BigInteger(SHA256.HashData(key).AsSpan(0, 16), isUnsigned: true, isBigEndian: true);
+        return string.Create(26, number, (characters, value) =>
+        {
+            for (int i = characters.Length - 1; i >= 0; i--)
+            {
+                characters[i] = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"[(int)(value & 31)];
+                value >>= 5;
+            }
+        });
+    }
+
+    internal async Task SeedAsync(string owner, IReadOnlyList<IEventPayload> payloads, string? correlationId = null)
+    {
+        string messageId = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+        var invoker = Substitute.For<IDomainServiceInvoker>();
+        invoker.InvokeAsync(Arg.Any<CommandEnvelope>(), Arg.Any<object?>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(DomainResult.Success(payloads)));
+        var actor = MagicLinkConfirmationHttpBoundaryTests.CreateMagicLinkActor(new(owner),
+            Storage.GetOrAdd((Tenant.TenantId, owner), _ => new()), new InMemoryCommandStatusStore(), invoker, Tenant.TenantId);
+        var command = new CommandEnvelope(messageId, Tenant.TenantId, "timesheets", owner,
+            "seed", [], correlationId ?? messageId, messageId, Contributor.PartyId, null);
+        (await actor.ProcessCommandAsync(command, TestContext.Current.CancellationToken)).Accepted.ShouldBeTrue();
+    }
+
+    internal Task<EventEnvelope[]> EventsAsync(string owner) => Gateway.Actor(owner).GetEventsAsync(0);
+
+    internal async Task<TimesheetPeriodSummaryReadModel> BuildProjectionAsync(string owner, SubmitTimesheetPeriod command)
+    {
+        List<TimesheetPeriodProjectionEvent> events = [];
+        foreach (var item in await EventsAsync(owner))
+        {
+            if (item.EventTypeName == typeof(StoredTimesheetPeriodDecision).FullName)
+            {
+                events.Add(new(item.MessageId, item.SequenceNumber,
+                    Decode<StoredTimesheetPeriodDecision>(item), Tenant.TenantId));
+            }
+        }
+
+        foreach (TimeEntryId entry in command.TimeEntryIds)
+        {
+            foreach (var item in await EventsAsync(entry.Value))
+            {
+                object? payload = item.EventTypeName switch
+                {
+                    var name when name == typeof(StoredTimeEntryRecorded).FullName => Decode<StoredTimeEntryRecorded>(item),
+                    var name when name == typeof(StoredTimeEntrySubmitted).FullName => Decode<StoredTimeEntrySubmitted>(item),
+                    var name when name == typeof(StoredTimeEntryApproved).FullName => Decode<StoredTimeEntryApproved>(item),
+                    var name when name == typeof(StoredTimeEntryRejected).FullName => Decode<StoredTimeEntryRejected>(item),
+                    var name when name == typeof(StoredTimeEntryConfirmed).FullName => Decode<StoredTimeEntryConfirmed>(item),
+                    _ => null
+                };
+                if (payload is not null)
+                {
+                    events.Add(new(item.MessageId, item.SequenceNumber, payload, Tenant.TenantId));
+                }
+            }
+        }
+
+        return new TimesheetPeriodSummaryProjection().Project(Tenant.TenantId, command.TimesheetPeriodId, events,
+            new(Tenant.TenantId, TimesheetPeriodSummaryProjection.ProjectionName, 20, ProjectionFreshness.Fresh)).ShouldNotBeNull();
+    }
+
+    internal static T Decode<T>(EventEnvelope item) => JsonSerializer.Deserialize<T>(item.Payload, JsonSerializerOptions.Web)!;
+
+    public void Dispose()
+    {
+        _scope.Dispose();
+        _services.Dispose();
+        Gateway.Dispose();
+    }
+}

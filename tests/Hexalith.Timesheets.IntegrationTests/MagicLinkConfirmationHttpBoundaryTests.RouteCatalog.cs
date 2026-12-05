@@ -162,9 +162,9 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
             var operations = observation.Operations.ShouldNotBeNull();
             var expectedRoutes = TimesheetsHostRouteCatalogDeclarations.Routes;
             var expectedMethods = TimesheetsHostRouteCatalogDeclarations.ReceiverMethods;
-            observation.Declarations.Count.ShouldBe(16);
-            operations.Count.ShouldBe(16);
-            observation.Targets.Count.ShouldBe(16);
+            observation.Declarations.Count.ShouldBe(18);
+            operations.Count.ShouldBe(18);
+            observation.Targets.Count.ShouldBe(18);
             observation.Declarations.Select(RouteCatalogCodec.ComputeDeclarationDigest)
                 .ShouldBe(expectedRoutes.Select(RouteCatalogCodec.ComputeDeclarationDigest), ignoreOrder: true);
             operations.Select(operation => operation.Digest)
@@ -199,7 +199,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
             typeof(TimesheetsProjectionRouteCatalogDeclarations).Assembly };
         IReadOnlyList<RouteContractDeclaration> declarations = CompiledRouteCatalogDeclarations.Read(owners);
         IReadOnlyList<RouteOperationContract> operations = CompiledRouteCatalogDeclarations.ReadOperations(owners);
-        declarations.Count.ShouldBe(16);
+        declarations.Count.ShouldBe(18);
         declarations.Select(route => route.RouteId).ShouldBe(new[]
         {
             "timesheets-commit-magic-link-issue", "timesheets-commit-magic-link-transition",
@@ -207,11 +207,12 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
             "timesheets-commit-time-entry-confirmation", "timesheets-commit-approved-time-export",
             "timesheets-commit-project-time-entry-record", "timesheets-commit-project-time-entry-submit",
             "timesheets-commit-project-time-entry-approve", "timesheets-commit-project-time-entry-correct",
+            "timesheets-admit-timesheet-period-operation", "timesheets-commit-timesheet-period-effect",
             "timesheets-magic-link-token-hash-capability-index", "timesheets-magic-link-confirmation-capabilities",
             "timesheets-tenant-activity-type-catalog", "timesheets-time-entry-evidence",
             "timesheets-approved-time-ledger", "timesheets-query-approved-time-ledger"
         }, ignoreOrder: true);
-        declarations.Count(route => route.Kind == "command").ShouldBe(10);
+        declarations.Count(route => route.Kind == "command").ShouldBe(12);
         declarations.Where(route => route.Kind == "projection").Select(route => route.ProjectionType)
             .ShouldBe(TimesheetsProjectionRouteCatalogDeclarations.Projections.Select(route => route.ProjectionType), ignoreOrder: true);
         operations.Select(operation => operation.RouteId)
@@ -229,8 +230,8 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
 
         EndpointDataSource endpoints = services.GetRequiredService<EndpointDataSource>();
         IReadOnlyList<RouteCatalogEntry> targets = DevelopmentDomainRouteCatalog.Targets(services, endpoints.Endpoints, hostDeclarations);
-        targets.Count.ShouldBe(16);
-        targets.Count(target => target.Method == "process").ShouldBe(10);
+        targets.Count.ShouldBe(18);
+        targets.Count(target => target.Method == "process").ShouldBe(12);
         targets.Count(target => target.Method == "project/v2").ShouldBe(5);
         targets.Single(target => target.Method == "query").RouteId.ShouldBe("timesheets-query-approved-time-ledger");
         TimesheetsHostRouteCatalogDeclarations.ReceiverMethods
@@ -317,8 +318,8 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
                 .ShouldBeFalse();
             IReadOnlyList<RouteContractDeclaration> routes = CompiledRouteCatalogDeclarations.Read([declarations]);
             IReadOnlyList<RouteOperationContract> operations = CompiledRouteCatalogDeclarations.ReadOperations([declarations]);
-            routes.Count.ShouldBe(16);
-            operations.Count.ShouldBe(16);
+            routes.Count.ShouldBe(18);
+            operations.Count.ShouldBe(18);
             foreach (RouteContractDeclaration route in routes)
             {
                 RouteCatalogValidator.ValidateDeclaration(route);
@@ -349,7 +350,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
                 }
             }
 
-            declaredCommands.Length.ShouldBe(10);
+            declaredCommands.Length.ShouldBe(12);
             declaredCommands.Select(static command => RouteCatalogCodec.ComputeDeclarationDigest(command.Route))
                 .ShouldBe(routes.Where(static route => route.Kind == "command").Select(RouteCatalogCodec.ComputeDeclarationDigest), ignoreOrder: true);
             declaredCommands.Select(static command => JsonSerializer.Serialize(command))

@@ -1,4 +1,5 @@
 using Hexalith.Timesheets.Contracts.Models;
+using Hexalith.Timesheets.Contracts.ValueObjects;
 using Hexalith.Timesheets.Server.ActivityTypes;
 using Hexalith.Timesheets.Server.ApprovalAuthority;
 using Hexalith.Timesheets.Server.Authorization;
@@ -13,6 +14,12 @@ public sealed record TimesheetPeriodApprovalCommandResult(
     IReadOnlyList<TimeEntryApprovalCommandResult> EntryResults,
     IReadOnlyList<TimesheetPeriodBlockingEntryGuidance> BlockingGuidance)
 {
+    /// <summary>Gets the authoritative whole-period outcome, or NotAdmitted for a planning result.</summary>
+    public TimesheetPeriodOperationStatus RecoveryStatus { get; init; }
+
+    /// <summary>Gets whether all expected owner effects were verified in durable history.</summary>
+    public bool IsCompleted => RecoveryStatus == TimesheetPeriodOperationStatus.Completed;
+
     public bool WasPeriodDispatched => Authorization.IsAuthorized
         && AuthorityResolution is { IsAllowed: true }
         && PeriodResult is { IsSuccess: true };

@@ -19,6 +19,7 @@ using Hexalith.Timesheets.Server.Exports;
 using Hexalith.Timesheets.Server.MagicLinks.Commands;
 using Hexalith.Timesheets.Server.Runtime;
 using Hexalith.Timesheets.Server.TimeEntries.Commands;
+using Hexalith.Timesheets.Server.TimesheetPeriods;
 
 Assembly[] owners = [typeof(TimesheetsRouteCatalogDeclarations).Assembly, typeof(TimesheetsProjectionRouteCatalogDeclarations).Assembly];
 if (owners[0].GetCustomAttributes<RouteCatalogDeclarationSourceAttribute>().SingleOrDefault()?.SourceType
@@ -55,7 +56,9 @@ var commands = new Dictionary<string, Type>(StringComparer.Ordinal)
     ["commit-project-time-entry-record"] = typeof(CommitProjectTimeEntryRecord),
     ["commit-project-time-entry-submit"] = typeof(CommitProjectTimeEntrySubmit),
     ["commit-project-time-entry-approve"] = typeof(CommitProjectTimeEntryApprove),
-    ["commit-project-time-entry-correct"] = typeof(CommitProjectTimeEntryCorrect)
+    ["commit-project-time-entry-correct"] = typeof(CommitProjectTimeEntryCorrect),
+    ["admit-timesheet-period-operation"] = typeof(AdmitTimesheetPeriodOperation),
+    ["commit-timesheet-period-effect"] = typeof(CommitTimesheetPeriodEffect)
 };
 var projections = new Dictionary<string, Type>(StringComparer.Ordinal)
 {

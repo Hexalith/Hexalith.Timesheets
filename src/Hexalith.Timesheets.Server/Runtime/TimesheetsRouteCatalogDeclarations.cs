@@ -12,6 +12,7 @@ using Hexalith.Timesheets.Server.Exports;
 using Hexalith.Timesheets.Server.MagicLinks.Commands;
 using Hexalith.Timesheets.Server.TimeEntries;
 using Hexalith.Timesheets.Server.TimeEntries.Commands;
+using Hexalith.Timesheets.Server.TimesheetPeriods;
 
 [assembly: RouteCatalogDeclarationSource(typeof(Hexalith.Timesheets.Server.Runtime.TimesheetsRouteCatalogDeclarations))]
 
@@ -23,7 +24,8 @@ public static class TimesheetsRouteCatalogDeclarations
     /// <summary>Gets the payloads accepted by the keyed domain processor.</summary>
     public static IReadOnlyList<Type> PayloadTypes { get; } =
         [typeof(CommitMagicLinkIssue), typeof(CommitMagicLinkTransition), typeof(CommitMagicLinkUse), typeof(CommitTimeEntryRecord),
-            typeof(CommitTimeEntryConfirmation), typeof(CommitApprovedTimeExport), .. ProjectTimeEntryEventStoreReceiver.PayloadTypes];
+            typeof(CommitTimeEntryConfirmation), typeof(CommitApprovedTimeExport), .. ProjectTimeEntryEventStoreReceiver.PayloadTypes,
+            .. TimesheetPeriodEventStoreReceiver.PayloadTypes];
 
     /// <summary>Gets the complete internal command policies.</summary>
     public static IReadOnlyList<CommandIntentDeclaration> Commands { get; } =
@@ -36,7 +38,9 @@ public static class TimesheetsRouteCatalogDeclarations
             Command<CommitProjectTimeEntryRecord>("commit-project-time-entry-record"),
             Command<CommitProjectTimeEntrySubmit>("commit-project-time-entry-submit"),
             Command<CommitProjectTimeEntryApprove>("commit-project-time-entry-approve"),
-            Command<CommitProjectTimeEntryCorrect>("commit-project-time-entry-correct")];
+            Command<CommitProjectTimeEntryCorrect>("commit-project-time-entry-correct"),
+            Command<AdmitTimesheetPeriodOperation>("admit-timesheet-period-operation"),
+            Command<CommitTimesheetPeriodEffect>("commit-timesheet-period-effect")];
 
     /// <summary>Gets the SDK query route owned by Timesheets.</summary>
     public static RouteContractDeclaration ApprovedLedgerQuery { get; } = new(
@@ -72,7 +76,9 @@ public static class TimesheetsRouteCatalogDeclarations
                 new { payload.Command, payload.Tenant, payload.Actor }, JsonSerializerOptions.Web)),
             Adapter<CommitApprovedTimeExport>(),
             Adapter<CommitProjectTimeEntryRecord>(), Adapter<CommitProjectTimeEntrySubmit>(),
-            Adapter<CommitProjectTimeEntryApprove>(), Adapter<CommitProjectTimeEntryCorrect>()];
+            Adapter<CommitProjectTimeEntryApprove>(), Adapter<CommitProjectTimeEntryCorrect>(),
+            Adapter<AdmitTimesheetPeriodOperation>(payload => JsonSerializer.Serialize(payload.Canonicalize(), JsonSerializerOptions.Web)),
+            Adapter<CommitTimesheetPeriodEffect>()];
 
     private static CommandIntentDeclaration Command<T>(string slug)
     {

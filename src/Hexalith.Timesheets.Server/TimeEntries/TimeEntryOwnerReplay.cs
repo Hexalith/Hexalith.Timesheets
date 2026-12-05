@@ -157,6 +157,8 @@ internal static class TimeEntryOwnerReplay
                 (typeof(StoredTimeEntrySubmitted), typeof(TimeEntrySubmitted)),
             var name when name == typeof(StoredTimeEntryApproved).FullName || name == nameof(StoredTimeEntryApproved) =>
                 (typeof(StoredTimeEntryApproved), typeof(TimeEntryApproved)),
+            var name when name == typeof(StoredTimeEntryRejected).FullName || name == nameof(StoredTimeEntryRejected) =>
+                (typeof(StoredTimeEntryRejected), typeof(TimeEntryRejected)),
             var name when name == typeof(StoredTimeEntryApprovedCorrected).FullName || name == nameof(StoredTimeEntryApprovedCorrected) =>
                 (typeof(StoredTimeEntryApprovedCorrected), typeof(TimeEntryApprovedCorrected)),
             _ => null
@@ -201,6 +203,7 @@ internal static class TimeEntryOwnerReplay
             StoredTimeEntryRecorded item => RequiredStoredEvent(item.Event),
             StoredTimeEntrySubmitted item => RequiredStoredEvent(item.Event),
             StoredTimeEntryApproved item => RequiredStoredEvent(item.Event),
+            StoredTimeEntryRejected item => RequiredStoredEvent(item.Event),
             StoredTimeEntryApprovedCorrected item => RequiredStoredEvent(item.Event),
             _ => payload
         };
