@@ -18,6 +18,18 @@ public sealed record TimesheetPeriodSummaryReadModel(
     TimesheetPeriodApprovalState PeriodState,
     ProjectionFreshnessMetadata ProjectionFreshness)
 {
+    /// <summary>Gets the grouped state seen by the projection, without implying the entry effects completed.</summary>
+    public TimesheetPeriodApprovalState ProjectedPeriodState { get; init; }
+
+    /// <summary>Gets the raw grouped decision seen by the projection, when present.</summary>
+    public TimesheetPeriodApprovalDecisionEvidence? ProjectedPeriodDecision { get; init; }
+
+    /// <summary>Gets the submission verification state from authoritative owner history.</summary>
+    public TimesheetPeriodOperationStatus SubmissionStatus { get; init; }
+
+    /// <summary>Gets the review verification state from authoritative owner history.</summary>
+    public TimesheetPeriodOperationStatus ReviewStatus { get; init; }
+
     public IReadOnlyList<TimesheetPeriodBlockingEntryGuidance> BlockingGuidance { get; init; } = [];
 
     public IReadOnlyList<TimesheetPeriodEntrySummary> EntrySummaries { get; init; } = [];

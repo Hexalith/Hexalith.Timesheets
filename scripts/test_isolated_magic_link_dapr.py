@@ -1702,7 +1702,8 @@ foreach (var receiver in new[] { gateway, module })
                         "timesheets-commit-magic-link-use", "timesheets-commit-time-entry-record",
                         "timesheets-commit-time-entry-confirmation", "timesheets-commit-approved-time-export",
                         "timesheets-commit-project-time-entry-record", "timesheets-commit-project-time-entry-submit",
-                        "timesheets-commit-project-time-entry-approve", "timesheets-commit-project-time-entry-correct"]
+                        "timesheets-commit-project-time-entry-approve", "timesheets-commit-project-time-entry-correct",
+                        "timesheets-admit-timesheet-period-operation", "timesheets-commit-timesheet-period-effect"]
             routes = [*commands,
                       "timesheets-magic-link-token-hash-capability-index",
                       "timesheets-magic-link-confirmation-capabilities",

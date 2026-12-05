@@ -1379,6 +1379,71 @@ public sealed class TimeCaptureContractTests
     }
 
     [Fact]
+    public void OpenapiPeriodSummaryAllowsSerializedRecoveryEvidenceAndLegacyOmission()
+    {
+        JsonNode artifact = JsonNode.Parse(File.ReadAllText(RepositoryPath(
+            "src", "Hexalith.Timesheets.Contracts", "openapi", "timesheets-capture-contracts.v1.json"))).ShouldNotBeNull();
+        JsonNode schemas = artifact["components"]!["schemas"]!;
+        JsonNode schema = schemas["TimesheetPeriodSummaryReadModel"]!;
+        var properties = schema["properties"]!.AsObject();
+        string[] fields = ["projectedPeriodState", "projectedPeriodDecision", "submissionStatus", "reviewStatus"];
+
+        var periodId = new TimesheetPeriodId("period-1");
+        var tenant = new TenantReference("tenant-1");
+        var actor = new PartyReference("party-1");
+        DateTimeOffset submittedAtUtc = new(2026, 6, 20, 12, 0, 0, TimeSpan.Zero);
+        var summary = new TimesheetPeriodSummaryReadModel(periodId, tenant, actor, actor, submittedAtUtc,
+            TimesheetPeriodKind.Monthly, "2026-06", new(2026, 6, 1), new(2026, 6, 30), "UTC", [],
+            TimesheetPeriodApprovalState.Unknown, ProjectionFreshnessMetadata.Fresh);
+
+        var wire = JsonSerializer.SerializeToNode(summary, JsonOptions)!.AsObject();
+        schema["additionalProperties"]!.GetValue<bool>().ShouldBeFalse();
+        wire.Select(pair => pair.Key).ShouldAllBe(key => properties.ContainsKey(key));
+        fields.ShouldAllBe(field => wire.ContainsKey(field) && properties[field]!["readOnly"]!.GetValue<bool>());
+        schema["required"]!.AsArray().ShouldNotContain(node => fields.Contains(node!.GetValue<string>()));
+        wire["projectedPeriodState"]!.GetValue<string>().ShouldBe("Unknown");
+        wire["submissionStatus"]!.GetValue<string>().ShouldBe("NotAdmitted");
+        wire["reviewStatus"]!.GetValue<string>().ShouldBe("NotAdmitted");
+        wire["projectedPeriodDecision"].ShouldBeNull();
+
+        properties["projectedPeriodState"]!["$ref"]!.GetValue<string>().ShouldBe("#/components/schemas/TimesheetPeriodApprovalState");
+        properties["submissionStatus"]!["$ref"]!.GetValue<string>().ShouldBe("#/components/schemas/TimesheetPeriodOperationStatus");
+        properties["reviewStatus"]!["$ref"]!.GetValue<string>().ShouldBe("#/components/schemas/TimesheetPeriodOperationStatus");
+        properties["projectedPeriodDecision"]!["anyOf"]!.AsArray()
+            .Where(shape => shape?["$ref"]?.GetValue<string>() == "#/components/schemas/TimesheetPeriodApprovalDecisionEvidence")
+            .ShouldHaveSingleItem();
+        properties["projectedPeriodDecision"]!["anyOf"]!.AsArray()
+            .Where(shape => shape?["type"]?.GetValue<string>() == "null").ShouldHaveSingleItem();
+        schemas["TimesheetPeriodOperationStatus"]!["enum"]!.AsArray().Select(node => node!.GetValue<string>())
+            .ShouldBe(Enum.GetValues<TimesheetPeriodOperationStatus>()
+                .Select(status => JsonSerializer.SerializeToNode(status, JsonOptions)!.GetValue<string>()));
+
+        var populated = summary with
+        {
+            ProjectedPeriodState = TimesheetPeriodApprovalState.Approved,
+            ProjectedPeriodDecision = new(periodId, new("review-1"), actor, tenant, submittedAtUtc.AddHours(1),
+                TimesheetPeriodApprovalState.Approved, AuthoritySource(ApprovalAuthorityAction.PeriodApproval), []),
+            SubmissionStatus = TimesheetPeriodOperationStatus.Completed,
+            ReviewStatus = TimesheetPeriodOperationStatus.Pending
+        };
+        var roundTrip = JsonSerializer.Deserialize<TimesheetPeriodSummaryReadModel>(
+            JsonSerializer.Serialize(populated, JsonOptions), JsonOptions).ShouldNotBeNull();
+        roundTrip.ProjectedPeriodDecision!.TimesheetPeriodApprovalDecisionId.Value.ShouldBe("review-1");
+        roundTrip.ProjectedPeriodState.ShouldBe(TimesheetPeriodApprovalState.Approved);
+        roundTrip.ReviewStatus.ShouldBe(TimesheetPeriodOperationStatus.Pending);
+        roundTrip.PeriodDecision.ShouldBeNull();
+
+        foreach (string field in fields)
+        {
+            wire.Remove(field).ShouldBeTrue();
+        }
+
+        var legacy = wire.Deserialize<TimesheetPeriodSummaryReadModel>(JsonOptions).ShouldNotBeNull();
+        legacy.ReviewStatus.ShouldBe(TimesheetPeriodOperationStatus.NotAdmitted);
+        legacy.ProjectedPeriodDecision.ShouldBeNull();
+    }
+
+    [Fact]
     public void OpenapiReadyArtifactDocumentsSafeContractSurfaceWithoutProductEndpoints()
     {
         string artifactPath = RepositoryPath(

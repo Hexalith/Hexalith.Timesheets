@@ -1,6 +1,7 @@
 using Hexalith.Timesheets.Contracts.Commands.TimeEntries;
 using Hexalith.Timesheets.Contracts.Commands.TimesheetPeriods;
 using Hexalith.Timesheets.Contracts.Events.Rejections;
+using Hexalith.Timesheets.Contracts.Events.TimeEntries;
 using Hexalith.Timesheets.Contracts.Events.TimesheetPeriods;
 using Hexalith.Timesheets.Contracts.Models;
 using Hexalith.Timesheets.Contracts.References;
@@ -11,6 +12,7 @@ using Hexalith.Timesheets.Server.TimeEntries;
 
 namespace Hexalith.Timesheets.Server.TimesheetPeriods;
 
+/// <summary>Plans a grouped submission and its entry transitions without committing them.</summary>
 public sealed class TimesheetPeriodSubmissionCommandService
 {
     private readonly ITimesheetsAccessGuard _accessGuard;
@@ -127,11 +129,22 @@ public sealed class TimesheetPeriodSubmissionCommandService
                 submittedAtUtc,
                 entryState!.ActivityTypeScope);
 
-            entryResults.Add(new(
-                timeEntryId,
-                authorization,
-                result,
-                true));
+            if (result.Events is not [TimeEntrySubmitted])
+            {
+                blocking.Add(Guidance(timeEntryId, "approvalState", "invalid-transition", "Entry needs correction."));
+            }
+            else
+            {
+                entryResults.Add(new(timeEntryId, authorization, result, true));
+            }
+        }
+
+        if (blocking.Count > 0)
+        {
+            return new(authorization, RejectPeriod(blocking), [], blocking)
+            {
+                ValidTimeEntryIds = ValidEntryIds(orderedEntryIds, blocking)
+            };
         }
 
         return new(

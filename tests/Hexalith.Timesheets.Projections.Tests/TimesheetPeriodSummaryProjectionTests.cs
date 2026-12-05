@@ -117,13 +117,14 @@ public sealed class TimesheetPeriodSummaryProjectionTests
             [
                 Event("m4", 4, PeriodSubmitted(draft, submitted)),
                 Event("m1", 1, Recorded(draft)),
-                Event("m2", 2, Recorded(submitted)),
-                Event("m3", 3, EntrySubmitted(submitted))
+                Event("m2", 1, Recorded(submitted)),
+                Event("m3", 2, EntrySubmitted(submitted))
             ],
             FreshCheckpoint(4));
 
         model.ShouldNotBeNull();
-        model.PeriodState.ShouldBe(TimesheetPeriodApprovalState.Submitted);
+        model.PeriodState.ShouldBe(TimesheetPeriodApprovalState.Unknown);
+        model.ProjectedPeriodState.ShouldBe(TimesheetPeriodApprovalState.Submitted);
         model.PeriodKind.ShouldBe(TimesheetPeriodKind.Monthly);
         model.PeriodKey.ShouldBe("2026-06");
         model.EntrySummaries.Count.ShouldBe(2);
@@ -132,7 +133,25 @@ public sealed class TimesheetPeriodSummaryProjectionTests
         model.EntrySummaries.Single(item => item.TimeEntryId == submitted)
             .ApprovalState.ShouldBe(TimeEntryApprovalState.Submitted);
         model.ProjectionFreshness.State.ShouldBe(ProjectionFreshnessState.Fresh);
+        model.ProjectionFreshness.Cursor.ShouldBe("4");
+        model.EntrySummaries.Single(item => item.TimeEntryId == draft).ProjectionFreshness.Cursor.ShouldBe("entry:1");
+        model.EntrySummaries.Single(item => item.TimeEntryId == submitted).ProjectionFreshness.Cursor.ShouldBe("entry:2");
         model.IncompleteEntryEvidenceIds.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void FreshCheckpointCannotCertifyAnEntryHistoryWithASequenceGap()
+    {
+        TimeEntryId entry = new("entry-with-gap");
+        var model = Projector().Project("tenant-1", PeriodId(),
+            [Event("record", 1, Recorded(entry)), Event("submit", 3, EntrySubmitted(entry)),
+                Event("period", 2, PeriodSubmitted(entry))], FreshCheckpoint(100)).ShouldNotBeNull();
+
+        model.IncompleteEntryEvidenceIds.ShouldBe([entry]);
+        model.ProjectionFreshness.State.ShouldBe(ProjectionFreshnessState.Rebuilding);
+        var summary = model.EntrySummaries.ShouldHaveSingleItem();
+        summary.ProjectionFreshness.State.ShouldBe(ProjectionFreshnessState.Rebuilding);
+        summary.ProjectionFreshness.Cursor.ShouldBeNull();
     }
 
     [Fact]
@@ -191,11 +210,14 @@ public sealed class TimesheetPeriodSummaryProjectionTests
             FreshCheckpoint(5));
 
         model.ShouldNotBeNull();
-        model.PeriodState.ShouldBe(TimesheetPeriodApprovalState.Approved);
-        model.PeriodDecision.ShouldNotBeNull();
-        model.PeriodDecision.PeriodState.ShouldBe(TimesheetPeriodApprovalState.Approved);
-        model.PeriodDecision.AuthoritySource.Action.ShouldBe(ApprovalAuthorityAction.PeriodApproval);
-        model.AffectedEntryIds.ShouldBe([entryId]);
+        model.PeriodState.ShouldBe(TimesheetPeriodApprovalState.Unknown);
+        model.ProjectedPeriodState.ShouldBe(TimesheetPeriodApprovalState.Approved);
+        model.ProjectedPeriodDecision.ShouldNotBeNull();
+        model.ProjectedPeriodDecision.PeriodState.ShouldBe(TimesheetPeriodApprovalState.Approved);
+        model.ProjectedPeriodDecision.AuthoritySource.Action.ShouldBe(ApprovalAuthorityAction.PeriodApproval);
+        model.ProjectedPeriodDecision!.AffectedTimeEntryIds.ShouldBe([entryId]);
+        model.AffectedEntryIds.ShouldBeEmpty();
+        model.PeriodDecision.ShouldBeNull();
         TimesheetPeriodEntrySummary entry = model.EntrySummaries.ShouldHaveSingleItem();
         entry.ApprovalState.ShouldBe(TimeEntryApprovalState.Approved);
         entry.LockState.ShouldBe(TimeEntryLockState.LockedFromDirectEdit);
@@ -212,20 +234,21 @@ public sealed class TimesheetPeriodSummaryProjectionTests
             PeriodId(),
             [
                 Event("m1", 1, Recorded(rejectedEntry)),
-                Event("m2", 2, Recorded(submittedEntry)),
-                Event("m3", 3, EntrySubmitted(rejectedEntry)),
-                Event("m4", 4, EntrySubmitted(submittedEntry)),
-                Event("m5", 5, EntryRejected(rejectedEntry)),
+                Event("m2", 1, Recorded(submittedEntry)),
+                Event("m3", 2, EntrySubmitted(rejectedEntry)),
+                Event("m4", 2, EntrySubmitted(submittedEntry)),
+                Event("m5", 3, EntryRejected(rejectedEntry)),
                 Event("m6", 6, PeriodSubmitted(rejectedEntry, submittedEntry)),
                 Event("m7", 7, PeriodRejected(rejectedEntry))
             ],
             FreshCheckpoint(7));
 
         model.ShouldNotBeNull();
-        model.PeriodState.ShouldBe(TimesheetPeriodApprovalState.Rejected);
-        model.PeriodDecision.ShouldNotBeNull();
-        model.PeriodDecision.PeriodRejectionReason.ShouldNotBeNull().Value.ShouldBe("Period contains entries needing correction.");
-        model.PeriodDecision.RejectedEntries.ShouldHaveSingleItem().Reason.Value.ShouldBe("Missing customer evidence.");
+        model.PeriodState.ShouldBe(TimesheetPeriodApprovalState.Unknown);
+        model.ProjectedPeriodState.ShouldBe(TimesheetPeriodApprovalState.Rejected);
+        model.ProjectedPeriodDecision.ShouldNotBeNull();
+        model.ProjectedPeriodDecision.PeriodRejectionReason.ShouldNotBeNull().Value.ShouldBe("Period contains entries needing correction.");
+        model.ProjectedPeriodDecision.RejectedEntries.ShouldHaveSingleItem().Reason.Value.ShouldBe("Missing customer evidence.");
         model.EntrySummaries.Single(entry => entry.TimeEntryId == rejectedEntry)
             .ApprovalState.ShouldBe(TimeEntryApprovalState.Rejected);
         model.EntrySummaries.Single(entry => entry.TimeEntryId == submittedEntry)
@@ -252,8 +275,10 @@ public sealed class TimesheetPeriodSummaryProjectionTests
             FreshCheckpoint(5));
 
         model.ShouldNotBeNull();
-        model.PeriodDecision.ShouldNotBeNull();
-        model.AffectedEntryIds.ShouldBe([entryId]);
+        model.ProjectedPeriodDecision.ShouldNotBeNull();
+        model.ProjectedPeriodDecision!.AffectedTimeEntryIds.ShouldBe([entryId]);
+        model.AffectedEntryIds.ShouldBeEmpty();
+        model.PeriodDecision.ShouldBeNull();
     }
 
     [Fact]
@@ -271,8 +296,9 @@ public sealed class TimesheetPeriodSummaryProjectionTests
             FreshCheckpoint(2));
 
         model.ShouldNotBeNull();
-        model.PeriodState.ShouldBe(TimesheetPeriodApprovalState.Approved);
-        model.PeriodDecision.ShouldNotBeNull();
+        model.PeriodState.ShouldBe(TimesheetPeriodApprovalState.Unknown);
+        model.ProjectedPeriodState.ShouldBe(TimesheetPeriodApprovalState.Approved);
+        model.ProjectedPeriodDecision.ShouldNotBeNull();
         model.ProjectionFreshness.State.ShouldBe(ProjectionFreshnessState.Rebuilding);
         model.IncompleteEntryEvidenceIds.ShouldBe([missing]);
     }

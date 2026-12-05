@@ -11,6 +11,7 @@ using Hexalith.Timesheets.Server.TimeEntries;
 
 namespace Hexalith.Timesheets.Server.TimesheetPeriods;
 
+/// <summary>Plans grouped review decisions and entry transitions without committing them.</summary>
 public sealed class TimesheetPeriodApprovalCommandService
 {
     private const string AccessDenied = "Access denied for this action.";
@@ -67,7 +68,7 @@ public sealed class TimesheetPeriodApprovalCommandService
         }
 
         List<TimesheetPeriodBlockingEntryGuidance> blocking = [];
-        if (!HasFreshProjection(periodProjection))
+        if (periodState?.Tenant != context.Tenant || !HasExactSummary(periodProjection, periodState, entryStates))
         {
             AddPeriodProjectionBlock(periodState, blocking);
         }
@@ -105,7 +106,7 @@ public sealed class TimesheetPeriodApprovalCommandService
                 TimeEntryApprovalScope.TimesheetPeriod);
 
             entryResults.Add(new(timeEntryId, authorization, authority, entryResult, true));
-            if (!entryResult.IsSuccess && !entryResult.IsNoOp)
+            if (!entryResult.IsSuccess)
             {
                 blocking.Add(Guidance(timeEntryId, "approvalState", "invalid-transition", EntryNeedsCorrection));
             }
@@ -162,7 +163,7 @@ public sealed class TimesheetPeriodApprovalCommandService
         }
 
         List<TimesheetPeriodBlockingEntryGuidance> blocking = [];
-        if (!HasFreshProjection(periodProjection))
+        if (periodState?.Tenant != context.Tenant || !HasExactSummary(periodProjection, periodState, entryStates))
         {
             AddPeriodProjectionBlock(periodState, blocking);
         }
@@ -203,7 +204,7 @@ public sealed class TimesheetPeriodApprovalCommandService
                 TimeEntryApprovalScope.TimesheetPeriod);
 
             entryResults.Add(new(rejectedEntry.TimeEntryId, authorization, authority, entryResult, true));
-            if (!entryResult.IsSuccess && !entryResult.IsNoOp)
+            if (!entryResult.IsSuccess)
             {
                 blocking.Add(Guidance(rejectedEntry.TimeEntryId, "approvalState", "invalid-transition", EntryNeedsCorrection));
             }
@@ -359,11 +360,31 @@ public sealed class TimesheetPeriodApprovalCommandService
         return request;
     }
 
-    private static bool HasFreshProjection(TimesheetPeriodSummaryReadModel? projection)
-        => projection?.ProjectionFreshness.State == ProjectionFreshnessState.Fresh
-            && projection.IncompleteEntryEvidenceIds.Count == 0
-            && projection.EntrySummaries.All(static entry =>
-                entry.ProjectionFreshness.State == ProjectionFreshnessState.Fresh);
+    private static bool HasExactSummary(TimesheetPeriodSummaryReadModel? summary, TimesheetPeriodState? period,
+        IReadOnlyDictionary<TimeEntryId, TimeEntryState?> owners)
+    {
+        if (period is null || summary is null || summary.Tenant != period.Tenant || summary.TimesheetPeriodId != period.TimesheetPeriodId
+            || summary.Contributor != period.Contributor || summary.Submitter != period.Submitter || summary.SubmittedAtUtc != period.SubmittedAtUtc
+            || period.Boundary != new TenantLocalPeriodBoundary(summary.PeriodKind, summary.PeriodKey,
+                summary.LocalStartDate, summary.LocalEndDate, summary.TenantTimeZoneId)
+            || summary.ProjectionFreshness.State != ProjectionFreshnessState.Fresh || summary.IncompleteEntryEvidenceIds.Count != 0
+            || (summary.ProjectedPeriodState == TimesheetPeriodApprovalState.Unknown ? summary.PeriodState : summary.ProjectedPeriodState)
+                != TimesheetPeriodApprovalState.Submitted
+            || summary.ProjectedPeriodDecision is not null || summary.PeriodDecision is not null)
+        {
+            return false;
+        }
+
+        var roster = period.IncludedTimeEntryIds.ToHashSet();
+        return summary.IncludedTimeEntryIds.Count == roster.Count && roster.SetEquals(summary.IncludedTimeEntryIds)
+            && summary.EntrySummaries.Count == roster.Count && roster.SetEquals(summary.EntrySummaries.Select(item => item.TimeEntryId))
+            && summary.EntrySummaries.All(item => item.ProjectionFreshness.State == ProjectionFreshnessState.Fresh
+                && owners.GetValueOrDefault(item.TimeEntryId) is { IsRecorded: true } owner
+                && owner.Contributor == period.Contributor && period.Tenant is { } tenant && owner.MatchesConfirmationTenant(tenant)
+                && owner.ServiceDate >= summary.LocalStartDate && owner.ServiceDate <= summary.LocalEndDate
+                && owner.ApprovalState == item.ApprovalState
+                && owner.LockState == item.LockState && owner.CorrectionState == item.CorrectionState);
+    }
 
     private static void AddPeriodProjectionBlock(
         TimesheetPeriodState? periodState,

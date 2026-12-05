@@ -22,6 +22,7 @@ public static class TimeEntryStoredEventNormalizer
                 StoredTimeEntryRecorded stored => stored.Event,
                 StoredTimeEntrySubmitted stored => stored.Event,
                 StoredTimeEntryApproved stored => stored.Event,
+                StoredTimeEntryRejected stored => stored.Event,
                 StoredTimeEntryApprovedCorrected stored => stored.Event,
                 StoredTimeEntryConfirmed stored => stored.Event,
                 StoredTimeEntryAdjusted stored => stored.Event,
@@ -58,7 +59,8 @@ public static class TimeEntryStoredEventNormalizer
         return normalized;
     }
 
-    private static TimeEntryId? OwnerOf(object payload) => payload switch
+    /// <summary>Gets the owner of a normalized entry payload, including non-display transitions.</summary>
+    internal static TimeEntryId? OwnerOf(object payload) => payload switch
     {
         TimeEntryRecorded item => item.TimeEntryId,
         TimeEntrySubmitted item => item.TimeEntryId,

@@ -1,0 +1,102 @@
+---
+title: 'Recover interrupted period submissions and reviews'
+type: feature
+ticket: 10
+created: '2026-12-04'
+status: built
+baseline_revision: 'bfb193937eca5e65ac7af18e738dba0a5308ea05'
+route: full
+route_source: auto
+risk: high
+review: quick
+review_source: pinned
+lenses_ran: [quick]
+review_loop_iteration: 0
+context:
+  - _bmad-output/initiative-timesheets/architecture/architecture.md
+  - _bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Traces:** R6, R7, R13 (FR7, FR8, AD-3)
+
+**Problem:** A period no-op can strand unapplied entry transitions. A review can also pass freshness checks with an incomplete roster, and a summary can show a grouped decision before its entry effects are proven.
+
+**Approach:** Persist authorized whole-period intent before writing owner decisions. Resume only missing effects and report completion only from matching durable histories.
+
+## Boundaries & Constraints
+
+**Always:** Use EventStore for domain writes and replay. Keep entry and period decisions independent. Authorize before access or mutation, and preserve the original actor, contributor, authority, UTC instant, boundary, membership, action and reasons. Submission identity is tenant and period. Review additionally binds decision ID.
+
+**Never:** Treat status, a no-op, current state, or summary freshness as durable completion. No direct state writes, cross-stream transaction, public transport, new topology, UI or deployed acceptance claim.
+
+## I/O & Edge-Case Matrix
+
+| ID | Scenario | Input / State | Expected Output / Behavior | Error Handling |
+| --- | --- | --- | --- | --- |
+| R6 | Invalid submission | One invalid member | Return field guidance and valid IDs | No admission or owner effects |
+| R6, R7 | Incomplete new review | Missing or stale member outside selected rejection, or mismatched roster | Withhold review | No admission or owner effects |
+| R6, R13 | Equivalent retry | Same authorized intent, reordered members or rejection details, later clock | Recover original facts | Reauthorize, do not re-admit |
+| R7, R13 | Identity/evidence conflict | Changed intent or incompatible owner history | No replacement decision or effect | Fail closed, no completion |
+| R6, R7 | Incomplete history | Period decision exists, entry effects remain | Pending and only verified entry evidence | Block dependent whole-period action |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `src/Hexalith.Timesheets.Server/TimesheetPeriods/` is the write/read boundary. `TimesheetPeriod.Handle` and `TimeEntry.Handle` plan events. `TimesheetPeriodSummaryQueryService` gates tenant and contributor. The summary port defaults unavailable.
+- In `src/Hexalith.Timesheets.Server/`, reuse `MagicLinks/AuthoritativeStreamReplay.cs`, `MagicLinks/MagicLinkDurableSubmissionService.cs`, and `TimeEntries/TimeEntryOwnerReplay.cs` for bounded workload transport and exact replay. Follow `TimeEntries/ProjectTimeEntryEventStoreReceiver.cs` for verified actor and sequence-aware replay.
+- `src/Hexalith.Timesheets.Server/Runtime/` owns command discovery and DI. Add to `TimesheetsRouteCatalogDeclarations.cs` and `ServiceCollectionExtensions.cs`, and dispatch via `MagicLinkEventStoreDomainProcessor`. Composed discovery delegates to the same declarations.
+
+## Tasks & Acceptance
+
+**Execution:**
+
+- [x] `src/Hexalith.Timesheets.Server/TimesheetPeriods/` — reuse validation from `TimesheetPeriodSubmissionCommandService` and `TimesheetPeriodApprovalCommandService` as planning only. Review must bind tenant, period, contributor, header and unique fresh entry summaries to the exact owner roster. Source states from owner replay and honor trusted policy/summary bindings for new admission. Validate all required decisions before emitting effects.
+- [x] `src/Hexalith.Timesheets.Server/TimesheetPeriods/` and `src/Hexalith.Timesheets.Server/Runtime/` — wire a durable coordinator and typed internal admit/commit receivers into the existing keyed processor. The receiver rechecks authorization, owner binding and intent. Store expected effects and sequence fences, including evidence for pre-submitted entries. Use submit and approve wrappers and add rejection wrapper/replay support in ReadModels, Server and `src/Hexalith.Timesheets.Projections/TimeEntries/`.
+- [x] `src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodSummaryQueryService.cs`, both command results, `src/Hexalith.Timesheets.Contracts/Models/TimesheetPeriodSummaryReadModel.cs` and `src/Hexalith.Timesheets.Projections/TimesheetPeriods/TimesheetPeriodSummaryProjection.cs` — share reconciliation across callers, the authorized read and the new-review gate. Surface pending from admission even before a period effect. Keep projected decision evidence separate from verified whole-period state and withhold completion if authoritative evidence is unavailable.
+- [x] `tests/Hexalith.Timesheets.IntegrationTests/TimesheetPeriodRecoveryTests.cs` — fault-inject after admission and between owner writes with the EventStore actor/receiver harness. Restart over retained streams without retaining command status. Exercise the matrix and compare event identities and payloads, not just counts. Update period projection, auth, registration, and exact internal route inventory checks, including `scripts/` expectations.
+
+**Acceptance Criteria:**
+
+- R13 — When a valid operation is admitted, the first durable event for that operation shall record its complete intent and all expected effects before any decision or transition.
+- R6, R7 — When interrupted submission, approval, or selected rejection is retried after restart and with concurrent matching calls, the histories shall contain one grouped decision and one of each required transition, with original attribution. Pre-submitted and unaffected members shall receive no new transition.
+- R7, R13 — When the final exact history becomes available, authorized reads and dependent actions shall recognize completion even if an entry later changes state. A no-op or incompatible history shall not establish completion.
+
+## Implementation Notes
+
+- Implemented the scoped `TimesheetPeriodDurableCoordinator` and the admission/effect receivers. Internal command discovery now has twelve commands. The server still requires trusted period-policy and fresh summary bindings for new operations, and no public endpoint was added.
+- The Debug/source build had zero warnings or errors. The matrix is covered by the actor-backed integration cases in `TimesheetPeriodRecoveryTests`: invalid submission, full review roster, equivalent retry, conflicting lineage and incomplete history. All 12 focused period integration cases passed when run independently; 105 focused projection cases, seven route/ingress cases, four full suites, AppHost configuration probes and Python fixture tests passed as well.
+- The Aspire baseline started and stopped, but its EventStore app/sidecar exited. This is not live or deployed acceptance. Both full suites passed on the verbose rerun after earlier interrupts in large-owner rebuilds. Projections passed 839 tests. Integration ran 1,231 cases with zero failures and eight opt-in skips. Logs are retained in `.artifacts/period-recovery-tests.1Lk0rYTr/` and `.artifacts/period-recovery-broad.B7TUThV4/`.
+
+- Fixed all seven quick-review findings. Added coverage for failed command status, same-step lineage on no-effect members, stale source cursors, opaque unreadable owner history, weekly anchor equivalence, a committed grouped no-op, and the published summary contract. Final Debug/source build had zero warnings/errors. All six full test executables exited zero (3,459 passed, eight opt-in skips), all 15 focused period tests passed, and the AppHost configuration probes passed. Final logs are under `.artifacts/period-recovery-final.6geHNvzw/`.
+
+## Plan Change Log
+
+## Review Triage Log
+
+Quick pass — 3 high, 4 medium, 0 low, 0 false, 0 maybe-false.
+
+| Verdict | Route | Evidence |
+| --- | --- | --- |
+| high | patch | `MagicLinkDurableSubmissionService.DispatchScopedStepAsync` preflights a new random message ID, so a status lookup exception prevents a possible owner write. Submit the new attempt before consulting status. |
+| medium | patch | `TimesheetPeriodRecovery.MatchEntry` skips lineage checks for no-effect members. A conflicting operation-linked suffix is not evidence that an unaffected owner was preserved. |
+| high | patch | `TimesheetPeriodAdmissionPlanner` accepts a Fresh entry summary without comparing its source cut to the owner. Contributor confirmation can advance the stream while leaving approval, lock and correction unchanged. |
+| medium | patch | `TimesheetPeriodDurableCoordinator` compares a raw anchor instead of the admitted local period. The aggregate already considers dates within that same boundary equivalent. |
+| high | patch | On initial replay failure `TimesheetPeriodDurableCoordinator` distinguishes corrupt from missing history before authorizing the persisted contributor. No protected existence signal should escape that failure. |
+| medium | patch | `timesheets-capture-contracts.v1.json` excludes four actual serialized summary fields behind `additionalProperties: false`. Describe the existing new fields without adding any transport. |
+| medium | patch | `TimesheetPeriodRecoveryTests` skips grouped dispatch after reading its existing decision and only uses monthly periods. Add an explicit grouped no-op after interruption and a weekly recovery case. |
+
+## Design Notes
+
+Reserve a disjoint period owner address with one submission slot and one review reserved by decision ID. Check each owner sequence in its receiver and resolve races by readback. Keep logical operation/step identity independent of ephemeral transport attempts. The entry receiver loads admitted evidence rather than trusting a supplied event. Compare typed payloads plus scoped command lineage, since an entry review carries only a decision ID. Verify already-submitted members at the admitted history cut. Share recovery and replay between both coordinators.
+
+## Verification
+
+- `dotnet restore Hexalith.Timesheets.slnx -p:Configuration=Debug -p:UseHexalithProjectReferences=true -m:1 /nr:false`
+- `dotnet build Hexalith.Timesheets.slnx --configuration Debug --no-restore -p:UseHexalithProjectReferences=true -warnaserror -m:1 /nr:false`
+- `tests/Hexalith.Timesheets.IntegrationTests/bin/Debug/net11.0/Hexalith.Timesheets.IntegrationTests -class '*TimesheetPeriod*'` — fault, restart, concurrency and legacy admission checks pass.
+- Run all six built xUnit executables individually and `run-with-temp bash -c 'DOTNET_CLI_HOME="$TMPDIR/dotnet" python3 scripts/check_magic_link_apphost_guards.py --configuration-only'`. Record any runtime limitation separately from in-process evidence.

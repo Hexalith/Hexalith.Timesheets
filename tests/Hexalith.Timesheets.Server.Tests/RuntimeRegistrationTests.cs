@@ -537,8 +537,13 @@ public sealed class RuntimeRegistrationTests
             .ShouldNotBeNull();
         provider.GetRequiredService<TimesheetPeriodApprovalCommandService>()
             .ShouldNotBeNull();
-        provider.GetRequiredService<TimesheetPeriodSummaryQueryService>()
+        using IServiceScope periodScope = provider.CreateScope();
+        periodScope.ServiceProvider.GetRequiredService<TimesheetPeriodSummaryQueryService>()
             .ShouldNotBeNull();
+        services.Single(descriptor => descriptor.ServiceType == typeof(TimesheetPeriodDurableCoordinator))
+            .Lifetime.ShouldBe(ServiceLifetime.Scoped);
+        provider.GetRequiredService<ITimesheetPeriodPolicyProvider>()
+            .ShouldBeOfType<UnavailableTimesheetPeriodPolicyProvider>();
         provider.GetRequiredService<ITimesheetsTenantAccessValidator>()
             .ShouldBeOfType<DenyAllTimesheetsTenantAccessValidator>();
         provider.GetRequiredService<ITimesheetsPolicyEvaluator>()

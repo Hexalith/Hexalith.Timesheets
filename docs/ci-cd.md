@@ -129,7 +129,7 @@ python3 -m unittest discover -s scripts/tests -v
 Consumers live outside the repository, use their own Central Package Management
 and a private NuGet cache, and clear inherited feeds. Six projects each restore one
 exact local candidate through PackageReference. A seventh project restores both
-Server and Projections and checks that the ten command payloads, five named
+Server and Projections and checks that the twelve command payloads, five named
 projection handlers, and approved ledger query each have one route, operation
 schema, and receiver method. The isolated Projections project verifies discovery
 without loading Timesheets Server. The isolated Server project verifies its command

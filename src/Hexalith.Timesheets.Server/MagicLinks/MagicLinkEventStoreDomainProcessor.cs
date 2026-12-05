@@ -22,6 +22,7 @@ using Hexalith.Timesheets.Server.Authorization;
 using Hexalith.Timesheets.Server.Runtime;
 using Hexalith.Timesheets.Server.TimeEntries;
 using Hexalith.Timesheets.Server.TimeEntries.Commands;
+using Hexalith.Timesheets.Server.TimesheetPeriods;
 
 namespace Hexalith.Timesheets.Server.MagicLinks;
 
@@ -33,7 +34,8 @@ public sealed class MagicLinkEventStoreDomainProcessor(
     TimeProvider clock,
     IMagicLinkSystemExpiryAuthorizer systemExpiryAuthorizer,
     ITimesheetsAccessGuard? exportAccessGuard,
-    ProjectTimeEntryEventStoreReceiver? projectWorkflow) : IDomainProcessor, IAsyncDomainProcessor, IDomainCommandPayloadInventory
+    ProjectTimeEntryEventStoreReceiver? projectWorkflow,
+    TimesheetPeriodEventStoreReceiver? periodWorkflow) : IDomainProcessor, IAsyncDomainProcessor, IDomainCommandPayloadInventory
 {
     private static readonly JsonSerializerOptions _jsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly JsonSerializerOptions _strictJsonOptions = new(JsonSerializerDefaults.Web)
@@ -82,6 +84,20 @@ public sealed class MagicLinkEventStoreDomainProcessor(
     {
     }
 
+    /// <summary>Preserves the constructor used by existing Project workflow compositions.</summary>
+    public MagicLinkEventStoreDomainProcessor(
+        EventStoreMagicLinkConfirmationCapabilityStateLoader stateLoader,
+        MagicLinkConfirmationCapabilityCommandService commandService,
+        ExternalContributionCommandService externalContributionService,
+        TimeProvider clock,
+        IMagicLinkSystemExpiryAuthorizer systemExpiryAuthorizer,
+        ITimesheetsAccessGuard? exportAccessGuard,
+        ProjectTimeEntryEventStoreReceiver? projectWorkflow)
+        : this(stateLoader, commandService, externalContributionService, clock, systemExpiryAuthorizer, exportAccessGuard,
+            projectWorkflow, null)
+    {
+    }
+
     /// <inheritdoc/>
     public Task<DomainResult> ProcessAsync(CommandEnvelope command, object? currentState)
         => ProcessAsync(command, currentState, CancellationToken.None);
@@ -94,6 +110,20 @@ public sealed class MagicLinkEventStoreDomainProcessor(
     {
         ArgumentNullException.ThrowIfNull(command);
         cancellationToken.ThrowIfCancellationRequested();
+        if (TimesheetPeriodEventStoreReceiver.Accepts(command.CommandType))
+        {
+            return periodWorkflow is not null && command.Domain == TimesheetsEventStoreIntegration.DomainName
+                && HasVerifiedWorkloadOrigin(command)
+                ? await periodWorkflow.ProcessAsync(command, currentState, cancellationToken).ConfigureAwait(false)
+                : DomainResult.NoOp();
+        }
+
+        // Other owner commands must not contaminate the disjoint period workflow journal.
+        if (TimesheetPeriodLineage.IsPeriodOwner(command.AggregateId))
+        {
+            return DomainResult.NoOp();
+        }
+
         if (ProjectTimeEntryEventStoreReceiver.Accepts(command.CommandType))
         {
             return projectWorkflow is not null

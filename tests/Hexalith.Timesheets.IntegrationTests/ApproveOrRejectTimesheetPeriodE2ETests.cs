@@ -132,20 +132,21 @@ public sealed class ApproveOrRejectTimesheetPeriodE2ETests
             PeriodId(),
             [
                 Event("m1", 1, Recorded(rejected)),
-                Event("m2", 2, Recorded(unaffected)),
-                Event("m3", 3, EntrySubmitted(rejected)),
-                Event("m4", 4, EntrySubmitted(unaffected)),
+                Event("m2", 1, Recorded(unaffected)),
+                Event("m3", 2, EntrySubmitted(rejected)),
+                Event("m4", 2, EntrySubmitted(unaffected)),
                 Event("m5", 5, PeriodSubmitted(rejected, unaffected)),
-                Event("m6", 6, entryRejected),
+                Event("m6", 3, entryRejected),
                 Event("m7", 7, periodRejected)
             ],
             FreshCheckpoint(7));
 
         detail.ShouldNotBeNull();
-        detail.PeriodState.ShouldBe(TimesheetPeriodApprovalState.Rejected);
-        detail.AffectedEntryIds.ShouldBe([rejected]);
+        detail.PeriodState.ShouldBe(TimesheetPeriodApprovalState.Unknown);
+        detail.ProjectedPeriodState.ShouldBe(TimesheetPeriodApprovalState.Rejected);
+        detail.ProjectedPeriodDecision!.AffectedTimeEntryIds.ShouldBe([rejected]);
         detail.ProjectionFreshness.State.ShouldBe(ProjectionFreshnessState.Fresh);
-        detail.PeriodDecision.ShouldNotBeNull().ShouldSatisfyAllConditions(
+        detail.ProjectedPeriodDecision.ShouldNotBeNull().ShouldSatisfyAllConditions(
             decision => decision.PeriodState.ShouldBe(TimesheetPeriodApprovalState.Rejected),
             decision => decision.PeriodRejectionReason.ShouldNotBeNull().Value.ShouldBe("Period contains entries needing correction."),
             decision => decision.RejectedEntries.ShouldHaveSingleItem().ShouldSatisfyAllConditions(

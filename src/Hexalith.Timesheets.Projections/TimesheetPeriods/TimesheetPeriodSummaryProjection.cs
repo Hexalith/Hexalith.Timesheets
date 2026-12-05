@@ -1,7 +1,10 @@
+using System.Globalization;
+
 using Hexalith.Timesheets.Contracts.Events.TimesheetPeriods;
 using Hexalith.Timesheets.Contracts.Models;
 using Hexalith.Timesheets.Contracts.ValueObjects;
 using Hexalith.Timesheets.Projections.TimeEntries;
+using Hexalith.Timesheets.ReadModels.TimesheetPeriods;
 
 namespace Hexalith.Timesheets.Projections.TimesheetPeriods;
 
@@ -24,7 +27,8 @@ public sealed class TimesheetPeriodSummaryProjection
 
         checkpoint.ValidateTenant(tenantId);
 
-        TimesheetPeriodProjectionEvent[] delivered = [.. events];
+        TimesheetPeriodProjectionEvent[] delivered = [.. events.Select(item =>
+            item.Payload is StoredTimesheetPeriodDecision stored ? item with { Payload = stored.Event } : item)];
         if (delivered.Any(item => !StringComparer.Ordinal.Equals(item.TenantId, tenantId)
             || item.Payload is TimesheetPeriodSubmitted submittedPayload
                 && submittedPayload.Tenant.TenantId != tenantId
@@ -35,9 +39,9 @@ public sealed class TimesheetPeriodSummaryProjection
         {
             throw new InvalidOperationException("Timesheet Period delivery tenant does not match the requested projection.");
         }
-        if (TimeEntryStoredEventNormalizer.Normalize(delivered.Select(static item => new TimeEntryProjectionEvent(
-                item.MessageId, item.SequenceNumber, item.Payload, item.TenantId)))
-            .Any(item => !TimeEntryEvidenceProjection.MatchesTenant(item.Payload, tenantId)))
+        var normalizedEntries = TimeEntryStoredEventNormalizer.Normalize(delivered.Select(static item => new TimeEntryProjectionEvent(
+            item.MessageId, item.SequenceNumber, item.Payload, item.TenantId)));
+        if (normalizedEntries.Any(item => !TimeEntryEvidenceProjection.MatchesTenant(item.Payload, tenantId)))
         {
             throw new InvalidOperationException("Time Entry event tenant does not match the requested period projection.");
         }
@@ -64,6 +68,8 @@ public sealed class TimesheetPeriodSummaryProjection
                 item.Payload,
                 item.TenantId))
             .ToList();
+        var ownerSequences = TimeEntryStoredEventNormalizer.Normalize(entryEvents)
+            .ToLookup(item => TimeEntryStoredEventNormalizer.OwnerOf(item.Payload), item => item.SequenceNumber);
         List<TimesheetPeriodEntrySummary> entrySummaries = [];
         List<TimeEntryId> incomplete = [];
 
@@ -81,12 +87,21 @@ public sealed class TimesheetPeriodSummaryProjection
                 continue;
             }
 
+            // The overall checkpoint is not an entry sequence. A fresh entry must represent a contiguous owner prefix.
+            long sequence = 0;
+            bool complete = ownerSequences[entryId].All(current => current == ++sequence) && sequence > 0;
+            if (!complete)
+            {
+                incomplete.Add(entryId);
+            }
+
             entrySummaries.Add(new(
                 entryId,
                 evidence.ApprovalState,
                 evidence.CorrectionState,
                 evidence.LockEvidence.LockState,
-                evidence.ProjectionFreshness));
+                complete ? evidence.ProjectionFreshness with { Cursor = "entry:" + sequence.ToString(CultureInfo.InvariantCulture) }
+                    : ProjectionFreshnessMetadata.Rebuilding()));
         }
 
         ProjectionFreshnessMetadata freshness = incomplete.Count == 0
@@ -105,13 +120,13 @@ public sealed class TimesheetPeriodSummaryProjection
             submitted.LocalEndDate,
             submitted.TenantTimeZoneId,
             submitted.IncludedTimeEntryIds,
-            PeriodState(periodDecisionEvent, submitted.PeriodState),
+            TimesheetPeriodApprovalState.Unknown,
             freshness)
         {
             EntrySummaries = entrySummaries,
             IncompleteEntryEvidenceIds = incomplete,
-            PeriodDecision = ToDecisionEvidence(periodDecisionEvent),
-            AffectedEntryIds = AffectedEntryIds(periodDecisionEvent)
+            ProjectedPeriodState = PeriodState(periodDecisionEvent, submitted.PeriodState),
+            ProjectedPeriodDecision = ToDecisionEvidence(periodDecisionEvent)
         };
     }
 
@@ -136,37 +151,9 @@ public sealed class TimesheetPeriodSummaryProjection
     private static TimesheetPeriodApprovalDecisionEvidence? ToDecisionEvidence(object? periodDecisionEvent)
         => periodDecisionEvent switch
         {
-            TimesheetPeriodApproved approved => new(
-                approved.TimesheetPeriodId,
-                approved.TimesheetPeriodApprovalDecisionId,
-                approved.Approver,
-                approved.Tenant,
-                approved.DecidedAtUtc,
-                approved.PeriodState,
-                approved.AuthoritySource,
-                approved.IncludedTimeEntryIds),
-            TimesheetPeriodRejected rejected => new(
-                rejected.TimesheetPeriodId,
-                rejected.TimesheetPeriodApprovalDecisionId,
-                rejected.Approver,
-                rejected.Tenant,
-                rejected.DecidedAtUtc,
-                rejected.PeriodState,
-                rejected.AuthoritySource,
-                rejected.AffectedTimeEntryIds)
-            {
-                PeriodRejectionReason = rejected.Reason,
-                RejectedEntries = rejected.RejectedEntries
-            },
+            TimesheetPeriodApproved approved => new StoredTimesheetPeriodDecision(Approved: approved).ToReviewEvidence(),
+            TimesheetPeriodRejected rejected => new StoredTimesheetPeriodDecision(Rejected: rejected).ToReviewEvidence(),
             _ => null
-        };
-
-    private static IReadOnlyList<TimeEntryId> AffectedEntryIds(object? periodDecisionEvent)
-        => periodDecisionEvent switch
-        {
-            TimesheetPeriodApproved approved => approved.IncludedTimeEntryIds,
-            TimesheetPeriodRejected rejected => rejected.AffectedTimeEntryIds,
-            _ => []
         };
 
     private static List<TimesheetPeriodProjectionEvent> Deduplicate(
@@ -195,12 +182,12 @@ public sealed class TimesheetPeriodSummaryProjection
         {
             ProjectionFreshness.Fresh => new(
                 ProjectionFreshnessState.Fresh,
-                checkpoint.SequenceNumber.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                checkpoint.SequenceNumber.ToString(CultureInfo.InvariantCulture),
                 null,
                 null),
             ProjectionFreshness.Rebuilding => ProjectionFreshnessMetadata.Rebuilding(),
             ProjectionFreshness.Stale => ProjectionFreshnessMetadata.Stale(
-                checkpoint.SequenceNumber.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                checkpoint.SequenceNumber.ToString(CultureInfo.InvariantCulture)),
             ProjectionFreshness.Unavailable => ProjectionFreshnessMetadata.Unavailable(),
             _ => new(ProjectionFreshnessState.Unknown, null, null, "Projection freshness is unknown.")
         };

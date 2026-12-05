@@ -1149,6 +1149,32 @@
             "items": { "$ref": "#/components/schemas/TimeEntryId" }
           },
           "periodState": { "$ref": "#/components/schemas/TimesheetPeriodApprovalState" },
+          "projectedPeriodState": {
+            "$ref": "#/components/schemas/TimesheetPeriodApprovalState",
+            "readOnly": true,
+            "default": "Unknown",
+            "description": "Grouped state reported by the projection. It does not confirm the entry effects."
+          },
+          "projectedPeriodDecision": {
+            "anyOf": [
+              { "$ref": "#/components/schemas/TimesheetPeriodApprovalDecisionEvidence" },
+              { "type": "null" }
+            ],
+            "readOnly": true,
+            "description": "Grouped decision reported by the projection, or null when none is available. It does not establish completion."
+          },
+          "submissionStatus": {
+            "$ref": "#/components/schemas/TimesheetPeriodOperationStatus",
+            "readOnly": true,
+            "default": "NotAdmitted",
+            "description": "Verification outcome for whole-period submission."
+          },
+          "reviewStatus": {
+            "$ref": "#/components/schemas/TimesheetPeriodOperationStatus",
+            "readOnly": true,
+            "default": "NotAdmitted",
+            "description": "Verification outcome for whole-period approval or rejection."
+          },
           "projectionFreshness": { "$ref": "#/components/schemas/ProjectionFreshnessMetadata" },
           "blockingGuidance": {
             "type": "array",
@@ -1162,7 +1188,13 @@
             "type": "array",
             "items": { "$ref": "#/components/schemas/TimeEntryId" }
           },
-          "periodDecision": { "$ref": "#/components/schemas/TimesheetPeriodApprovalDecisionEvidence" },
+          "periodDecision": {
+            "anyOf": [
+              { "$ref": "#/components/schemas/TimesheetPeriodApprovalDecisionEvidence" },
+              { "type": "null" }
+            ],
+            "description": "Verified grouped review decision, or null until all required effects are confirmed."
+          },
           "affectedEntryIds": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/TimeEntryId" }
@@ -1472,6 +1504,10 @@
       "TimesheetPeriodApprovalState": {
         "type": "string",
         "enum": [ "Unknown", "Submitted", "Approved", "Rejected" ]
+      },
+      "TimesheetPeriodOperationStatus": {
+        "type": "string",
+        "enum": [ "NotAdmitted", "Pending", "Completed", "Conflict", "Unavailable" ]
       },
       "TimeEntryCorrectionState": {
         "type": "string",

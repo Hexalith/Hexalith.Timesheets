@@ -108,7 +108,16 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<ActualTimeReportQueryService>();
         services.TryAddSingleton<TimesheetPeriodSubmissionCommandService>();
         services.TryAddSingleton<TimesheetPeriodApprovalCommandService>();
-        services.TryAddSingleton<TimesheetPeriodSummaryQueryService>();
+        services.TryAddScoped<TimesheetPeriodSummaryQueryService>();
+        services.TryAddSingleton<ITimesheetPeriodPolicyProvider, UnavailableTimesheetPeriodPolicyProvider>();
+        services.TryAddScoped<ITimesheetPeriodActivityCatalogReader, EventStoreTimesheetPeriodActivityCatalogReader>();
+        services.TryAddScoped<TimesheetPeriodRecovery>();
+        services.TryAddScoped<TimesheetPeriodAdmissionPlanner>();
+        services.TryAddScoped(static provider => new TimesheetPeriodDurableCoordinator(
+            provider.GetRequiredService<ITimesheetsAccessGuard>(),
+            provider.GetRequiredService<TimesheetPeriodRecovery>(),
+            provider.GetRequiredService<TimesheetPeriodAdmissionPlanner>(),
+            provider.GetRequiredService<MagicLinkDurableSubmissionService>()));
         services.TryAddSingleton<ITimesheetsAuthorizationGate, DenyAllTimesheetsAuthorizationGate>();
         services.TryAddSingleton<ITimesheetsTenantAccessValidator, DenyAllTimesheetsTenantAccessValidator>();
         services.TryAddSingleton(TimesheetsEvidencePolicyOptions.FailClosedDefault);
@@ -145,6 +154,10 @@ public static class ServiceCollectionExtensions
             services.TryAddEnumerable(ServiceDescriptor.Singleton<IIdempotencyIntentAdapter>(adapter));
         }
         services.TryAddScoped<ProjectTimeEntryEventStoreReceiver>();
+        services.TryAddScoped(static provider => new TimesheetPeriodEventStoreReceiver(
+            provider.GetRequiredService<ITimesheetsAccessGuard>(),
+            provider.GetRequiredService<TimesheetPeriodRecovery>(),
+            provider.GetRequiredService<TimesheetPeriodAdmissionPlanner>()));
         services.AddScoped<MagicLinkEventStoreDomainProcessor>();
         services.AddKeyedScoped<IDomainProcessor>(
             TimesheetsEventStoreIntegration.DomainName,

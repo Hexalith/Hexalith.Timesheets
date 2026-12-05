@@ -172,6 +172,13 @@ public sealed class TimeEntryState
         Apply(approved.Event);
     }
 
+    /// <summary>Applies an EventStore-owned entry rejection.</summary>
+    public void Apply(StoredTimeEntryRejected rejected)
+    {
+        ArgumentNullException.ThrowIfNull(rejected);
+        Apply(rejected.Event);
+    }
+
     /// <summary>Applies an EventStore approved correction payload.</summary>
     public void Apply(StoredTimeEntryApprovedCorrected corrected)
     {

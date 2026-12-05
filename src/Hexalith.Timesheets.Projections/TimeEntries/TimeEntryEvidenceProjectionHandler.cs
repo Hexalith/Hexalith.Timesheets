@@ -739,6 +739,8 @@ public sealed class TimeEntryEvidenceProjectionHandler(
         if (submitted is not null) return submitted.Event ?? throw new InvalidOperationException("Submitted evidence is missing.");
         StoredTimeEntryApproved? approved = ProjectionEventReader.Deserialize<StoredTimeEntryApproved>(item);
         if (approved is not null) return approved.Event ?? throw new InvalidOperationException("Approval evidence is missing.");
+        StoredTimeEntryRejected? rejected = ProjectionEventReader.Deserialize<StoredTimeEntryRejected>(item);
+        if (rejected is not null) return rejected.Event ?? throw new InvalidOperationException("Rejection evidence is missing.");
         StoredTimeEntryApprovedCorrected? corrected = ProjectionEventReader.Deserialize<StoredTimeEntryApprovedCorrected>(item);
         if (corrected is not null) return corrected.Event ?? throw new InvalidOperationException("Approved correction evidence is missing.");
         StoredTimeEntryConfirmed? confirmed = ProjectionEventReader.Deserialize<StoredTimeEntryConfirmed>(item);

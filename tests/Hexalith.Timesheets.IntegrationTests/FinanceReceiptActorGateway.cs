@@ -33,6 +33,14 @@ internal sealed class FinanceReceiptActorGateway(ConcurrentDictionary<(string Te
 
     internal bool LoseAcknowledgement { get; init; }
 
+    internal bool HideCommandStatuses { get; init; }
+
+    internal Exception? StatusFailure { get; set; }
+
+    internal Func<SubmitCommandRequest, bool> InterruptBeforeDispatch { get; set; } = _ => false;
+
+    internal Func<SubmitCommandRequest, string>? ResolveActor { get; init; }
+
     internal CommandEnvelope? Submitted { get; private set; }
 
     internal void Connect(MagicLinkEventStoreDomainProcessor processor)
@@ -56,17 +64,23 @@ internal sealed class FinanceReceiptActorGateway(ConcurrentDictionary<(string Te
 
     private async Task<SubmitCommandResponse> SubmitAsync(SubmitCommandRequest request, CancellationToken token)
     {
+        string actor = ResolveActor?.Invoke(request) ?? requester;
         var envelope = new CommandEnvelope(request.MessageId, request.Tenant, request.Domain, request.AggregateId,
             request.CommandType, JsonSerializer.SerializeToUtf8Bytes(request.Payload), request.CorrelationId!,
-            request.MessageId, requester, new Dictionary<string, string>
+            request.MessageId, actor, new Dictionary<string, string>
             {
                 [EventStoreGatewayVerifiedOrigin.ExtensionKey] = "timesheets",
-                [EventStoreGatewayVerifiedOrigin.ActorExtensionKey] = requester
+                [EventStoreGatewayVerifiedOrigin.ActorExtensionKey] = actor
             });
         await _actorTurn.WaitAsync(token);
         try
         {
             Submitted = envelope;
+            if (InterruptBeforeDispatch(request))
+            {
+                throw new EventStoreGatewayException(403, "Injected interruption before owner dispatch.");
+            }
+
             await Actor(request.AggregateId, request.Tenant).ProcessCommandAsync(BeforeProcess(envelope), token);
         }
         finally
@@ -80,6 +94,16 @@ internal sealed class FinanceReceiptActorGateway(ConcurrentDictionary<(string Te
 
     private async Task<CommandStatusQueryResponse?> StatusAsync(string tenant, string messageId, CancellationToken token)
     {
+        if (StatusFailure is { } failure)
+        {
+            throw failure;
+        }
+
+        if (HideCommandStatuses)
+        {
+            return null;
+        }
+
         CommandStatusRecord? status = await _statuses.ReadStatusAsync(tenant, messageId, token);
         return status is null ? null : new(status.CorrelationId!, status.Status.ToString(), (int)status.Status,
             status.RejectionEventType, status.MessageId)
