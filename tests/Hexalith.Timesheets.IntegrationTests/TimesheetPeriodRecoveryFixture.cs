@@ -6,10 +6,12 @@ using System.Text.Json;
 using Hexalith.EventStore.Client.Gateway;
 using Hexalith.EventStore.Client.Projections;
 using Hexalith.EventStore.Contracts.Commands;
+using Hexalith.EventStore.Contracts.Events;
 using IEventPayload = Hexalith.EventStore.Contracts.Events.IEventPayload;
+using EventEnvelope = Hexalith.EventStore.Server.Events.EventEnvelope;
+using ContractEventEnvelope = Hexalith.EventStore.Contracts.Events.EventEnvelope;
 using Hexalith.EventStore.Contracts.Results;
 using Hexalith.EventStore.Server.DomainServices;
-using Hexalith.EventStore.Server.Events;
 using Hexalith.EventStore.Testing.Fakes;
 using Hexalith.Timesheets.Contracts.Commands.TimeEntries;
 using Hexalith.Timesheets.Contracts.Commands.TimesheetPeriods;
@@ -167,14 +169,15 @@ internal sealed class TimesheetPeriodRecoveryFixture : IDisposable
     internal async Task SeedAsync(string owner, IReadOnlyList<IEventPayload> payloads, string? correlationId = null)
     {
         string messageId = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+        DomainResult result = new(payloads);
         var invoker = Substitute.For<IDomainServiceInvoker>();
         invoker.InvokeAsync(Arg.Any<CommandEnvelope>(), Arg.Any<object?>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(DomainResult.Success(payloads)));
+            .Returns(Task.FromResult(result));
         var actor = MagicLinkConfirmationHttpBoundaryTests.CreateMagicLinkActor(new(owner),
             Storage.GetOrAdd((Tenant.TenantId, owner), _ => new()), new InMemoryCommandStatusStore(), invoker, Tenant.TenantId);
         var command = new CommandEnvelope(messageId, Tenant.TenantId, "timesheets", owner,
             "seed", [], correlationId ?? messageId, messageId, Contributor.PartyId, null);
-        (await actor.ProcessCommandAsync(command, TestContext.Current.CancellationToken)).Accepted.ShouldBeTrue();
+        (await actor.ProcessCommandAsync(command, TestContext.Current.CancellationToken)).Accepted.ShouldBe(!result.IsRejection);
     }
 
     internal Task<EventEnvelope[]> EventsAsync(string owner) => Gateway.Actor(owner).GetEventsAsync(0);
@@ -202,6 +205,11 @@ internal sealed class TimesheetPeriodRecoveryFixture : IDisposable
                     var name when name == typeof(StoredTimeEntryApproved).FullName => Decode<StoredTimeEntryApproved>(item),
                     var name when name == typeof(StoredTimeEntryRejected).FullName => Decode<StoredTimeEntryRejected>(item),
                     var name when name == typeof(StoredTimeEntryConfirmed).FullName => Decode<StoredTimeEntryConfirmed>(item),
+                    var name when name == typeof(MagicLinkCommitRejected).FullName => new ContractEventEnvelope(
+                        new EventMetadata(item.MessageId, item.AggregateId, item.AggregateType, item.TenantId, item.Domain,
+                            item.SequenceNumber, item.GlobalPosition, item.Timestamp, item.CorrelationId, item.CausationId,
+                            item.UserId, item.DomainServiceVersion, item.EventTypeName, item.MetadataVersion, item.SerializationFormat)
+                        { PayloadVersion = item.PayloadVersion }, item.Payload, null),
                     _ => null
                 };
                 if (payload is not null)

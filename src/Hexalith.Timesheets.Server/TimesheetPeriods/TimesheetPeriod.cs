@@ -81,7 +81,8 @@ public static class TimesheetPeriod
         ArgumentNullException.ThrowIfNull(command);
 
         IReadOnlyList<TimesheetPeriodSelectedEntryRejectionEvidence> rejectedEntries = command.RejectedEntries ?? [];
-        IReadOnlyList<TimeEntryId> affectedEntryIds = Distinct(rejectedEntries.Select(static entry => entry.TimeEntryId));
+        IReadOnlyList<TimeEntryId> affectedEntryIds = Distinct(rejectedEntries
+            .Select(static entry => entry?.TimeEntryId).OfType<TimeEntryId>());
         List<TimesheetsFieldError> errors = [];
         ValidateDecision(
             command.TimesheetPeriodId,
@@ -96,14 +97,13 @@ public static class TimesheetPeriod
             errors);
         ValidatePeriodRejection(command, state, rejectedEntries, affectedEntryIds, errors);
 
-        if (IsDuplicateDecision(
+        if (errors.Count == 0 && IsDuplicateDecision(
             state,
             command.TimesheetPeriodApprovalDecisionId,
             TimesheetPeriodApprovalState.Rejected,
             affectedEntryIds,
             command.Reason,
-            rejectedEntries)
-            && errors.Count == 0)
+            rejectedEntries))
         {
             return TimesheetsDomainResult.NoOp();
         }
@@ -156,7 +156,7 @@ public static class TimesheetPeriod
 
         if (state?.IsSubmitted == true && state.TimesheetPeriodId == command.TimesheetPeriodId)
         {
-            if (boundary is not null
+            if (errors.Count == 0 && boundary is not null
                 && state.Contributor == command.Contributor
                 && state.Boundary == boundary
                 && SameMembership(state.IncludedTimeEntryIds, command.TimeEntryIds))
@@ -332,7 +332,7 @@ public static class TimesheetPeriod
             return;
         }
 
-        if (affectedEntryIds.Count != rejectedEntries.Count)
+        if (affectedEntryIds.Count != rejectedEntries.Count && rejectedEntries.All(entry => entry?.TimeEntryId is not null))
         {
             errors.Add(new("rejectedEntries", "distinct", "Rejected Time Entries must be distinct."));
         }
@@ -340,12 +340,12 @@ public static class TimesheetPeriod
         for (int i = 0; i < rejectedEntries.Count; i++)
         {
             TimesheetPeriodSelectedEntryRejectionEvidence rejected = rejectedEntries[i];
-            if (rejected.TimeEntryId is null || string.IsNullOrWhiteSpace(rejected.TimeEntryId.Value))
+            if (rejected?.TimeEntryId is null || string.IsNullOrWhiteSpace(rejected.TimeEntryId.Value))
             {
                 errors.Add(new($"rejectedEntries[{i}].timeEntryId", "required", "Rejected Time Entry ID is required."));
             }
 
-            ValidateEntryRejectionReason(rejected.Reason, $"rejectedEntries[{i}].reason", errors);
+            ValidateEntryRejectionReason(rejected?.Reason, $"rejectedEntries[{i}].reason", errors);
         }
 
         if (state?.IsSubmitted != true)
@@ -452,6 +452,10 @@ public static class TimesheetPeriod
         if (command.TimeEntryIds is null || command.TimeEntryIds.Count == 0)
         {
             errors.Add(new("timeEntryIds", "required", "At least one Time Entry ID is required."));
+        }
+        else if (command.TimeEntryIds.Any(id => id is null))
+        {
+            errors.Add(new("timeEntryIds", "required", "Every Time Entry ID is required."));
         }
         else if (Distinct(command.TimeEntryIds).Count != command.TimeEntryIds.Count)
         {

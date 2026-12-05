@@ -117,7 +117,8 @@ public sealed class TimesheetPeriodSummaryQueryService
         }
 
         TimesheetPeriodSubmitted header = submission.PeriodDecision.Submitted!;
-        TimesheetPeriodSummaryReadModel summary = MatchesHeader(projected, header)
+        bool matchesHeader = MatchesHeader(projected, header);
+        TimesheetPeriodSummaryReadModel summary = matchesHeader
             ? Withhold(projected!, fallback)
             : new(header.TimesheetPeriodId, header.Tenant, header.Contributor, header.Submitter, header.SubmittedAtUtc,
                 header.PeriodKind, header.PeriodKey, header.LocalStartDate, header.LocalEndDate,
@@ -134,7 +135,9 @@ public sealed class TimesheetPeriodSummaryQueryService
         bool submissionCompleted = submitted.Status == TimesheetPeriodOperationStatus.Completed;
         bool reviewCompleted = submissionCompleted && reviewed?.Status == TimesheetPeriodOperationStatus.Completed;
         var verifiedEntries = reviewed?.VerifiedEntries ?? submitted.VerifiedEntries;
-        var decision = reviewCompleted ? journal.Review!.PeriodDecision.ToReviewEvidence() : null;
+        var decision = reviewCompleted && verifiedEntries.Count == header.IncludedTimeEntryIds.Count
+            ? journal.Review!.PeriodDecision.ToReviewEvidence() : null;
+        var projectedDecision = matchesHeader ? projected!.ProjectedPeriodDecision ?? projected.PeriodDecision : null;
         return TimesheetPeriodSummaryQueryResult.Disclosed(summary with
         {
             SubmissionStatus = submitted.Status,
@@ -143,6 +146,8 @@ public sealed class TimesheetPeriodSummaryQueryService
             PeriodState = reviewCompleted ? journal.State.PeriodState
                 : submissionCompleted ? TimesheetPeriodApprovalState.Submitted : TimesheetPeriodApprovalState.Unknown,
             PeriodDecision = decision,
+            ProjectedPeriodDecision = decision is not null && TimesheetPeriodLineage.Same(projectedDecision, decision)
+                ? decision : null,
             AffectedEntryIds = decision?.AffectedTimeEntryIds ?? [],
             EntrySummaries = verifiedEntries,
             IncompleteEntryEvidenceIds = header.IncludedTimeEntryIds.Except(verifiedEntries.Select(item => item.TimeEntryId)).ToArray()
@@ -154,7 +159,7 @@ public sealed class TimesheetPeriodSummaryQueryService
     {
         ProjectedPeriodState = projected.ProjectedPeriodState == TimesheetPeriodApprovalState.Unknown
             ? projected.PeriodState : projected.ProjectedPeriodState,
-        ProjectedPeriodDecision = projected.ProjectedPeriodDecision ?? projected.PeriodDecision,
+        ProjectedPeriodDecision = null,
         PeriodState = TimesheetPeriodApprovalState.Unknown,
         SubmissionStatus = status,
         ReviewStatus = status,
