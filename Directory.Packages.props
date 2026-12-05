@@ -19,19 +19,19 @@
   <!-- Keep the Timesheets Aspire hosting packages aligned with the AppHost SDK.
        EventStore and Timesheets share the Builds catalog's Dapr integration version. -->
   <ItemGroup>
-    <PackageVersion Update="Aspire.Azure.Messaging.ServiceBus" Version="17.0.0" />
-    <PackageVersion Update="Aspire.Azure.Security.KeyVault" Version="17.0.0" />
-    <PackageVersion Update="Aspire.Azure.Storage.Blobs" Version="17.0.0" />
-    <PackageVersion Update="Aspire.Azure.Storage.Queues" Version="17.0.0" />
-    <PackageVersion Update="Aspire.Hosting" Version="17.0.0" />
-    <PackageVersion Update="Aspire.Hosting.AppHost" Version="17.0.0" />
-    <PackageVersion Update="Aspire.Hosting.Azure.AppContainers" Version="17.0.0" />
-    <PackageVersion Update="Aspire.Hosting.Azure.CosmosDB" Version="17.0.0" />
-    <PackageVersion Update="Aspire.Hosting.Docker" Version="17.0.0" />
-    <PackageVersion Update="Aspire.Hosting.Keycloak" Version="17.0.0-preview.1.26567.5" />
-    <PackageVersion Update="Aspire.Hosting.Kubernetes" Version="17.0.0" />
-    <PackageVersion Update="Aspire.Hosting.Redis" Version="17.0.0" />
-    <PackageVersion Update="Aspire.Hosting.Testing" Version="17.0.0" />
-    <PackageVersion Update="Aspire.Microsoft.Azure.Cosmos" Version="17.0.0" />
+    <PackageVersion Update="Aspire.Azure.Messaging.ServiceBus" Version="17.0.1" />
+    <PackageVersion Update="Aspire.Azure.Security.KeyVault" Version="17.0.1" />
+    <PackageVersion Update="Aspire.Azure.Storage.Blobs" Version="17.0.1" />
+    <PackageVersion Update="Aspire.Azure.Storage.Queues" Version="17.0.1" />
+    <PackageVersion Update="Aspire.Hosting" Version="17.0.1" />
+    <PackageVersion Update="Aspire.Hosting.AppHost" Version="17.0.1" />
+    <PackageVersion Update="Aspire.Hosting.Azure.AppContainers" Version="17.0.1" />
+    <PackageVersion Update="Aspire.Hosting.Azure.CosmosDB" Version="17.0.1" />
+    <PackageVersion Update="Aspire.Hosting.Docker" Version="17.0.1" />
+    <PackageVersion Update="Aspire.Hosting.Keycloak" Version="17.0.1-preview.1.26602.2" />
+    <PackageVersion Update="Aspire.Hosting.Kubernetes" Version="17.0.1" />
+    <PackageVersion Update="Aspire.Hosting.Redis" Version="17.0.1" />
+    <PackageVersion Update="Aspire.Hosting.Testing" Version="17.0.1" />
+    <PackageVersion Update="Aspire.Microsoft.Azure.Cosmos" Version="17.0.1" />
   </ItemGroup>
 </Project>
