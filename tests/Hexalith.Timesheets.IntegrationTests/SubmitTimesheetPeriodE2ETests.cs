@@ -148,7 +148,10 @@ public sealed class SubmitTimesheetPeriodE2ETests
                     true,
                     BillableState.Billable)
             ],
-            ProjectionFreshnessMetadata.Fresh);
+            ProjectionFreshnessMetadata.Fresh)
+        {
+            ProjectPolicy = new(Tenant(), true, [])
+        };
 
     private static TimesheetsRequestContext Context()
         => new(Tenant(), Submitter(), "correlation-1");

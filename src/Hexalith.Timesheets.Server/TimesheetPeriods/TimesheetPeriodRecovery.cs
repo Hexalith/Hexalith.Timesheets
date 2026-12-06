@@ -7,12 +7,24 @@ using Hexalith.Timesheets.Server.Authorization;
 using Hexalith.Timesheets.Server.MagicLinks;
 using Hexalith.Timesheets.Server.TimeEntries;
 
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
 namespace Hexalith.Timesheets.Server.TimesheetPeriods;
 
 /// <summary>Shares exact owner-history reconciliation between writers, summary readers, and review admission.</summary>
 public sealed class TimesheetPeriodRecovery(
-    MagicLinkDurableSubmissionService transport, ITimesheetsAccessGuard accessGuard)
+    MagicLinkDurableSubmissionService transport, ITimesheetsAccessGuard accessGuard,
+    ILogger<TimesheetPeriodRecovery>? logger = null)
 {
+    private readonly ILogger _logger = (ILogger?)logger ?? NullLogger.Instance;
+
+    /// <summary>Creates a recovery reader without a diagnostic logger.</summary>
+    public TimesheetPeriodRecovery(MagicLinkDurableSubmissionService transport, ITimesheetsAccessGuard accessGuard)
+        : this(transport, accessGuard, null)
+    {
+    }
+
     /// <summary>Reads the period journal. The caller must pass the tenant gate before calling.</summary>
     internal async Task<TimesheetPeriodJournal> ReadPeriodAsync(TenantReference tenant, TimesheetPeriodId id, CancellationToken token)
         => TimesheetPeriodJournal.Fold(await AuthoritativeStreamReplay.ReadAsync(tenant, TimesheetPeriodLineage.Owner(id),
@@ -41,6 +53,11 @@ public sealed class TimesheetPeriodRecovery(
     internal ValueTask<TimesheetsAuthorizationDecision> AuthorizeEntryAsync(TimesheetsRequestContext context,
         PartyReference contributor, TimeEntryState state, TimesheetsOperation operation, CancellationToken token)
     {
+        if (!state.IsRecorded || state.Contributor != contributor || string.IsNullOrWhiteSpace(state.Target?.TargetId))
+        {
+            return ValueTask.FromResult(TimesheetsAuthorizationDecision.Denied("Time Entry owner scope is unavailable."));
+        }
+
         var request = new TimesheetsAuthorizationRequest(context, operation) { Contributor = contributor };
         return state.Target?.TargetKind switch
         {
@@ -58,7 +75,8 @@ public sealed class TimesheetPeriodRecovery(
 
     /// <summary>Reads each owner, checks the admitted cut and effect lineage, and retains only verified entry evidence.</summary>
     internal async Task<PeriodOperationReconciliation> ReconcileAsync(TimesheetsRequestContext context,
-        TimesheetPeriodOperationAdmitted admission, bool periodWritten, TimesheetsOperation operation, CancellationToken token)
+        TimesheetPeriodOperationAdmitted admission, bool periodWritten, TimesheetsOperation operation, CancellationToken token,
+        Func<TimeEntryId, Task<PeriodEntryHistory>>? observe = null)
     {
         List<TimeEntryId> missing = [];
         List<TimesheetPeriodEntrySummary> entries = [];
@@ -68,18 +86,37 @@ public sealed class TimesheetPeriodRecovery(
         {
             try
             {
-                PeriodEntryHistory owner = await ReadEntryAsync(admission.Intent.Tenant, effect.EntryId, token).ConfigureAwait(false);
+                PeriodEntryHistory owner = await (observe?.Invoke(effect.EntryId)
+                    ?? ReadEntryAsync(admission.Intent.Tenant, effect.EntryId, token)).ConfigureAwait(false);
                 var result = MatchEntry(admission, effect, owner, out var cut);
-                if (result == TimesheetPeriodOperationStatus.Conflict)
+                if (cut is null
+                    || !(await AuthorizeEntryAsync(context, admission.Intent.Contributor, cut, operation, token)
+                        .ConfigureAwait(false)).IsAuthorized)
                 {
-                    conflict = true;
+                    PeriodRecoveryDiagnostics.Observe(_logger, "entry-scope", "opaque");
+                    unavailable = true;
                     continue;
                 }
 
-                if (!(await AuthorizeEntryAsync(context, admission.Intent.Contributor, cut!, operation, token)
-                        .ConfigureAwait(false)).IsAuthorized)
+                // Historical scope establishes the operation's evidence. It does not grant
+                // access to a newer target or contributor, nor may conflict disclose that scope.
+                var current = owner.State;
+                bool canDisclose = current.Contributor == cut.Contributor && current.Target == cut.Target
+                    || current.Contributor is { } currentContributor
+                    && (await AuthorizeEntryAsync(context, currentContributor, current, operation, token)
+                        .ConfigureAwait(false)).IsAuthorized;
+                if (!canDisclose && (operation != TimesheetsOperation.ProjectionRead
+                    || result == TimesheetPeriodOperationStatus.Conflict))
                 {
+                    PeriodRecoveryDiagnostics.Observe(_logger, "current-entry-scope", "opaque");
                     unavailable = true;
+                    continue;
+                }
+
+                if (result == TimesheetPeriodOperationStatus.Conflict)
+                {
+                    PeriodRecoveryDiagnostics.Observe(_logger, "entry-match", "conflict");
+                    conflict = true;
                     continue;
                 }
 
@@ -88,21 +125,23 @@ public sealed class TimesheetPeriodRecovery(
                     missing.Add(effect.EntryId);
                 }
 
-                if (operation != TimesheetsOperation.ProjectionRead
-                    || owner.State.Contributor is { } currentContributor
-                    && (await AuthorizeEntryAsync(context, currentContributor, owner.State, operation, token)
-                        .ConfigureAwait(false)).IsAuthorized)
+                if (canDisclose)
                 {
-                    entries.Add(new(effect.EntryId, owner.State.ApprovalState, owner.State.CorrectionState, owner.State.LockState,
+                    entries.Add(new(effect.EntryId, current.ApprovalState, current.CorrectionState, current.LockState,
                         ProjectionFreshnessMetadata.Fresh with
                         {
                             Cursor = "entry:" + owner.Events.LongLength.ToString(System.Globalization.CultureInfo.InvariantCulture)
                         }));
                 }
+                else
+                {
+                    PeriodRecoveryDiagnostics.Observe(_logger, "current-entry-scope", "opaque");
+                }
             }
             catch (Exception exception) when (!token.IsCancellationRequested)
             {
-                conflict |= exception is InvalidOperationException or System.Text.Json.JsonException;
+                PeriodRecoveryDiagnostics.Observe(_logger, "entry-replay", PeriodRecoveryDiagnostics.IsMalformedReplay(exception)
+                    ? "malformed" : "unavailable");
                 unavailable = true;
             }
         }

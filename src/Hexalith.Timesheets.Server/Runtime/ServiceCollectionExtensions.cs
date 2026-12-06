@@ -20,6 +20,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 
 namespace Hexalith.Timesheets.Server.Runtime;
 
@@ -117,7 +118,8 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<ITimesheetsAccessGuard>(),
             provider.GetRequiredService<TimesheetPeriodRecovery>(),
             provider.GetRequiredService<TimesheetPeriodAdmissionPlanner>(),
-            provider.GetRequiredService<MagicLinkDurableSubmissionService>()));
+            provider.GetRequiredService<MagicLinkDurableSubmissionService>(),
+            provider.GetService<ILogger<TimesheetPeriodDurableCoordinator>>()));
         services.TryAddSingleton<ITimesheetsAuthorizationGate, DenyAllTimesheetsAuthorizationGate>();
         services.TryAddSingleton<ITimesheetsTenantAccessValidator, DenyAllTimesheetsTenantAccessValidator>();
         services.TryAddSingleton(TimesheetsEvidencePolicyOptions.FailClosedDefault);
@@ -157,7 +159,8 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped(static provider => new TimesheetPeriodEventStoreReceiver(
             provider.GetRequiredService<ITimesheetsAccessGuard>(),
             provider.GetRequiredService<TimesheetPeriodRecovery>(),
-            provider.GetRequiredService<TimesheetPeriodAdmissionPlanner>()));
+            provider.GetRequiredService<TimesheetPeriodAdmissionPlanner>(),
+            provider.GetService<ILogger<TimesheetPeriodEventStoreReceiver>>()));
         services.AddScoped<MagicLinkEventStoreDomainProcessor>();
         services.AddKeyedScoped<IDomainProcessor>(
             TimesheetsEventStoreIntegration.DomainName,

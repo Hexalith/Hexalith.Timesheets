@@ -646,21 +646,27 @@ public sealed class TimeEntryEvidenceProjectionHandlerTests
         _ = Should.Throw<InvalidOperationException>(() => ProjectionEventReader.Normalize([original, changed]));
     }
 
-    [Fact]
-    public async Task PersistedRejectionCarriesReasonAndLeavesEntryUnlocked()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PersistedRejectionCarriesReasonAndLeavesEntryUnlocked(bool wrapped)
     {
         var store = new TestStore();
         var handler = new TimeEntryEvidenceProjectionHandler(store);
+        var rejected = Rejected();
 
         var result = await handler.ProjectAsync(
             Request(Event(1, new StoredTimeEntryRecorded(Recorded())),
-                Event(2, new StoredTimeEntrySubmitted(Submitted())), Event(3, Rejected())),
+                Event(2, new StoredTimeEntrySubmitted(Submitted())),
+                Event(3, wrapped ? new StoredTimeEntryRejected(rejected) : rejected)),
             "rejected", TestContext.Current.CancellationToken);
 
         result.Status.ShouldBe(ProjectionDispatchStatus.Completed);
         TimeEntryEvidenceReadModel row = store.Get();
         row.ApprovalState.ShouldBe(TimeEntryApprovalState.Rejected);
-        row.ApprovalDecision.ShouldNotBeNull().Reason.ShouldNotBeNull().Value.ShouldBe("Needs correction");
+        var decision = row.ApprovalDecision.ShouldNotBeNull();
+        decision.Reason.ShouldNotBeNull().Value.ShouldBe("Needs correction");
+        decision.TimeEntryApprovalDecisionId.ShouldBe(rejected.TimeEntryApprovalDecisionId);
         row.LockEvidence.LockState.ShouldBe(TimeEntryLockState.Unlocked);
     }
 

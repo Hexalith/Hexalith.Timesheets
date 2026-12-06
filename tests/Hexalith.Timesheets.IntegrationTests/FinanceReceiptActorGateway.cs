@@ -41,6 +41,8 @@ internal sealed class FinanceReceiptActorGateway(ConcurrentDictionary<(string Te
 
     internal Func<SubmitCommandRequest, bool> InterruptBeforeDispatch { get; set; } = _ => false;
 
+    internal Func<SubmitCommandRequest, Task>? BeforeSubmitAsync { get; set; }
+
     internal Func<SubmitCommandRequest, string>? ResolveActor { get; init; }
 
     internal CommandEnvelope? Submitted { get; private set; }
@@ -66,6 +68,11 @@ internal sealed class FinanceReceiptActorGateway(ConcurrentDictionary<(string Te
 
     private async Task<SubmitCommandResponse> SubmitAsync(SubmitCommandRequest request, CancellationToken token)
     {
+        if (BeforeSubmitAsync is { } beforeSubmit)
+        {
+            await beforeSubmit(request);
+        }
+
         string actor = ResolveActor?.Invoke(request) ?? requester;
         var envelope = new CommandEnvelope(request.MessageId, request.Tenant, request.Domain, request.AggregateId,
             request.CommandType, JsonSerializer.SerializeToUtf8Bytes(request.Payload), request.CorrelationId!,

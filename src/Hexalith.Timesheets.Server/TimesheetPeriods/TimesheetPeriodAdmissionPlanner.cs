@@ -1,14 +1,19 @@
 using System.Globalization;
 
+using Hexalith.Timesheets.Contracts.Events.Rejections;
 using Hexalith.Timesheets.Contracts.Events.TimeEntries;
 using Hexalith.Timesheets.Contracts.Events.TimesheetPeriods;
 using Hexalith.Timesheets.Contracts.Models;
 using Hexalith.Timesheets.Contracts.References;
 using Hexalith.Timesheets.Contracts.ValueObjects;
 using Hexalith.Timesheets.ReadModels.TimesheetPeriods;
+using Hexalith.Timesheets.Server.ActivityTypes;
 using Hexalith.Timesheets.Server.ApprovalAuthority;
 using Hexalith.Timesheets.Server.Authorization;
 using Hexalith.Timesheets.Server.TimeEntries;
+
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Hexalith.Timesheets.Server.TimesheetPeriods;
 
@@ -21,8 +26,11 @@ internal sealed class TimesheetPeriodAdmissionPlanner(
     ITimesheetPeriodSummaryProjectionReader summaries,
     ITimesheetPeriodActivityCatalogReader catalog,
     ITimesheetsApprovalAuthorityResolver authority,
-    TimeProvider clock)
+    TimeProvider clock,
+    ILogger<TimesheetPeriodAdmissionPlanner>? logger = null)
 {
+    private readonly ILogger _logger = (ILogger?)logger ?? NullLogger.Instance;
+
     /// <summary>Re-resolves the current review authority without replacing stored attribution.</summary>
     internal ValueTask<ApprovalAuthorityResolutionResult> AuthorizeReviewAsync(TimesheetsRequestContext context,
         PartyReference contributor, bool isRejection, CancellationToken token)
@@ -49,6 +57,7 @@ internal sealed class TimesheetPeriodAdmissionPlanner(
             TenantTimesheetPeriodPolicy? binding = await policy.ReadAsync(context, token).ConfigureAwait(false);
             if (binding is null)
             {
+                PeriodRecoveryDiagnostics.Observe(_logger, "submission-policy", "unavailable");
                 return new(SubmissionResult: new(TimesheetsAuthorizationDecision.Denied("Tenant period policy is unavailable."),
                     null, [], []));
             }
@@ -105,7 +114,12 @@ internal sealed class TimesheetPeriodAdmissionPlanner(
             TimesheetsOperation.Command, token).ConfigureAwait(false);
         if (reconciliation.Status != TimesheetPeriodOperationStatus.Completed)
         {
-            return new(ReviewResult: new(TimesheetsAuthorizationDecision.Allowed(), authorization, null, [], [])
+            const string guidance = "Refresh the period evidence before reviewing.";
+            var rejection = TimesheetsDomainResult.Rejection([
+                new(TimesheetsRejectionCode.ValidationFailed, guidance, [new("projectionFreshness", "not-fresh", guidance)])
+            ]);
+            return new(ReviewResult: new(TimesheetsAuthorizationDecision.Allowed(), authorization, rejection, [],
+                [new(new("period-evidence"), "projectionFreshness", "not-fresh", guidance)])
             {
                 RecoveryStatus = reconciliation.Status
             });
@@ -115,9 +129,9 @@ internal sealed class TimesheetPeriodAdmissionPlanner(
         var reviewOwners = await ReadRosterAsync(intent.Tenant, roster, token).ConfigureAwait(false);
         var reviewStates = States(reviewOwners);
         TimesheetPeriodSummaryReadModel? summary = await summaries.ReadAsync(context, intent.PeriodId, token).ConfigureAwait(false);
-        if (summary is not null && summary.EntrySummaries.Any(item =>
-                reviewOwners.GetValueOrDefault(item.TimeEntryId) is not { } owner
-                || item.ProjectionFreshness.Cursor != "entry:" + owner.Events.LongLength.ToString(CultureInfo.InvariantCulture)))
+        if (summary is not null && (summary.EntrySummaries is null || summary.EntrySummaries.Any(item =>
+                item?.TimeEntryId is not { } id || reviewOwners.GetValueOrDefault(id) is not { } owner
+                || item.ProjectionFreshness?.Cursor != "entry:" + owner.Events.LongLength.ToString(CultureInfo.InvariantCulture))))
         {
             // Let the review planner return its usual whole-roster freshness guidance.
             summary = null;
@@ -143,11 +157,21 @@ internal sealed class TimesheetPeriodAdmissionPlanner(
         List<PeriodEntryEffect> reviewEffects = [];
         foreach (TimeEntryId id in roster)
         {
-            if (reviewOwners[id] is not { } owner
-                || !(await recovery.AuthorizeEntryAsync(context, intent.Contributor, owner.State, TimesheetsOperation.Command, token)
-                    .ConfigureAwait(false)).IsAuthorized)
+            if (reviewOwners[id] is not { } owner)
             {
-                return new();
+                return new(ReviewResult: new(TimesheetsAuthorizationDecision.Allowed(), authorization, null, [], [])
+                {
+                    RecoveryStatus = TimesheetPeriodOperationStatus.Unavailable
+                });
+            }
+
+            var decisionForEntry = await recovery.AuthorizeEntryAsync(context, intent.Contributor, owner.State,
+                TimesheetsOperation.Command, token).ConfigureAwait(false);
+            if (!decisionForEntry.IsAuthorized)
+            {
+                PeriodRecoveryDiagnostics.Observe(_logger, "review-roster", "denied");
+                return new(ReviewResult: new(TimesheetPeriodApprovalCommandService.SafeAuthorization(decisionForEntry),
+                    authorization, null, [], []));
             }
 
             bool affected = intent.Approval is not null || intent.Rejection!.RejectedEntries.Any(item => item.TimeEntryId == id);

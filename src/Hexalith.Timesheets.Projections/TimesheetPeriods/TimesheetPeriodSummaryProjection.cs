@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 
 using Hexalith.EventStore.Contracts.Events;
+using Hexalith.EventStore.Contracts.Security;
 using Hexalith.Timesheets.Contracts.Events.TimesheetPeriods;
 using Hexalith.Timesheets.Contracts.Models;
 using Hexalith.Timesheets.Contracts.ValueObjects;
@@ -14,6 +15,8 @@ public sealed class TimesheetPeriodSummaryProjection
 {
     public const string ProjectionName = "timesheet-period-summary";
 
+    private static readonly EventStorePayloadProtectionMetadata _unprotected = EventStorePayloadProtectionMetadata.Unprotected();
+    private static readonly EventStorePayloadProtectionMetadata _legacyUnprotected = EventStorePayloadProtectionMetadataCarrier.Legacy();
     private readonly TimeEntryEvidenceProjection _entryProjection = new();
 
     public TimesheetPeriodSummaryReadModel? Project(
@@ -103,12 +106,14 @@ public sealed class TimesheetPeriodSummaryProjection
                 evidence.ApprovalState,
                 evidence.CorrectionState,
                 evidence.LockEvidence.LockState,
-                complete ? evidence.ProjectionFreshness with { Cursor = "entry:" + sequence.ToString(CultureInfo.InvariantCulture) }
-                    : ProjectionFreshnessMetadata.Rebuilding()));
+                !complete ? ProjectionFreshnessMetadata.Rebuilding()
+                    : checkpoint.Freshness is ProjectionFreshness.Fresh or ProjectionFreshness.Stale
+                        ? evidence.ProjectionFreshness with { Cursor = "entry:" + sequence.ToString(CultureInfo.InvariantCulture) }
+                        : evidence.ProjectionFreshness with { Cursor = null }));
         }
 
         ProjectionFreshnessMetadata freshness = incomplete.Count == 0
-            ? ToFreshnessMetadata(checkpoint)
+            ? ProjectionFreshnessMetadataMapper.ToMetadata(checkpoint)
             : ProjectionFreshnessMetadata.Rebuilding("Projection is rebuilding.");
 
         return new(
@@ -128,6 +133,8 @@ public sealed class TimesheetPeriodSummaryProjection
         {
             EntrySummaries = entrySummaries,
             IncompleteEntryEvidenceIds = incomplete,
+            SubmissionStatus = TimesheetPeriodOperationStatus.Unavailable,
+            ReviewStatus = TimesheetPeriodOperationStatus.Unavailable,
             ProjectedPeriodState = PeriodState(periodDecisionEvent, submitted.PeriodState),
             ProjectedPeriodDecision = ToDecisionEvidence(periodDecisionEvent)
         };
@@ -137,9 +144,7 @@ public sealed class TimesheetPeriodSummaryProjection
     {
         // This reason-free marker has no owner in its payload. Only the matching EventStore
         // envelope can establish which owner's sequence it fills without changing entry state.
-        if (item.Payload is not EventEnvelope envelope
-            || envelope.Metadata.EventTypeName.Split(',', 2)[0] is not
-                ("Hexalith.Timesheets.Server.MagicLinks.MagicLinkCommitRejected" or "MagicLinkCommitRejected"))
+        if (RejectionEnvelope(item.Payload) is not { } envelope)
         {
             return null;
         }
@@ -147,19 +152,50 @@ public sealed class TimesheetPeriodSummaryProjection
         var metadata = envelope.Metadata;
         if (metadata.TenantId != item.TenantId || metadata.Domain != "timesheets"
             || metadata.SequenceNumber != item.SequenceNumber || metadata.MessageId != item.MessageId
+            || string.IsNullOrWhiteSpace(item.MessageId)
+            || string.IsNullOrWhiteSpace(metadata.AggregateId)
             || metadata.MetadataVersion != 1 || metadata.PayloadVersion is not (null or 1)
-            || !string.Equals(metadata.SerializationFormat, "json", StringComparison.OrdinalIgnoreCase))
+            || !string.Equals(metadata.SerializationFormat, "json", StringComparison.OrdinalIgnoreCase)
+            || !HasUnprotectedPayload(envelope.Extensions))
         {
             throw new InvalidOperationException("Time Entry rejection envelope does not match the delivered evidence.");
         }
 
-        using JsonDocument document = JsonDocument.Parse(envelope.Payload);
-        if (document.RootElement.ValueKind != JsonValueKind.Object || document.RootElement.EnumerateObject().MoveNext())
+        try
         {
-            throw new InvalidOperationException("Time Entry rejection envelope does not contain a reason-free marker.");
+            using JsonDocument document = JsonDocument.Parse(envelope.Payload);
+            if (document.RootElement.ValueKind == JsonValueKind.Object && !document.RootElement.EnumerateObject().MoveNext())
+            {
+                return new(metadata.AggregateId);
+            }
+        }
+        catch (JsonException)
+        {
+            // Report the same failure for malformed JSON without retaining payload details.
         }
 
-        return new(metadata.AggregateId);
+        throw new InvalidOperationException("Time Entry rejection envelope does not contain a reason-free marker.");
+    }
+
+    private static EventEnvelope? RejectionEnvelope(object payload)
+        => payload is EventEnvelope envelope && envelope.Metadata.EventTypeName?.Split(',', 2)[0] is
+            ("Hexalith.Timesheets.Server.MagicLinks.MagicLinkCommitRejected" or "MagicLinkCommitRejected")
+            ? envelope : null;
+
+    private static bool HasUnprotectedPayload(IReadOnlyDictionary<string, string> extensions)
+    {
+        if (!extensions.TryGetValue(EventStorePayloadProtectionMetadataCarrier.ExtensionKey, out string? serialized))
+        {
+            return true; // An envelope without the extension uses legacy unprotected storage.
+        }
+
+        if (string.IsNullOrWhiteSpace(serialized))
+        {
+            return false;
+        }
+
+        var metadata = EventStorePayloadProtectionMetadataCarrier.Read(serialized);
+        return _unprotected.Equals(metadata) || _legacyUnprotected.Equals(metadata);
     }
 
     private static bool IsPeriodDecision(object payload, TimesheetPeriodId timesheetPeriodId)
@@ -191,36 +227,46 @@ public sealed class TimesheetPeriodSummaryProjection
     private static List<TimesheetPeriodProjectionEvent> Deduplicate(
         IEnumerable<TimesheetPeriodProjectionEvent> events)
     {
-        HashSet<string> appliedMessageIds = new(StringComparer.Ordinal);
+        Dictionary<string, object> appliedMessages = new(StringComparer.Ordinal);
         List<TimesheetPeriodProjectionEvent> ordered = [];
 
         foreach (TimesheetPeriodProjectionEvent projectionEvent in events
             .OrderBy(static item => item.SequenceNumber))
         {
-            if (string.IsNullOrWhiteSpace(projectionEvent.MessageId)
-                || !appliedMessageIds.Add(projectionEvent.MessageId))
+            var marker = RejectionEnvelope(projectionEvent.Payload);
+            if (marker is not null)
+            {
+                // Validate before a duplicate delivery can hide incompatible evidence.
+                _ = RejectionOwner(new(projectionEvent.MessageId, projectionEvent.SequenceNumber,
+                    marker, projectionEvent.TenantId));
+            }
+
+            if (string.IsNullOrWhiteSpace(projectionEvent.MessageId))
             {
                 continue;
             }
 
+            if (appliedMessages.TryGetValue(projectionEvent.MessageId, out var previous))
+            {
+                var previousMarker = RejectionEnvelope(previous);
+                if ((marker is not null || previousMarker is not null)
+                    && (marker is null || previousMarker is null || !SameMarker(marker, previousMarker)))
+                {
+                    throw new InvalidOperationException("Time Entry rejection message has conflicting deliveries.");
+                }
+
+                continue;
+            }
+
+            appliedMessages.Add(projectionEvent.MessageId, projectionEvent.Payload);
             ordered.Add(projectionEvent);
         }
 
         return ordered;
     }
 
-    private static ProjectionFreshnessMetadata ToFreshnessMetadata(TimesheetsProjectionCheckpoint checkpoint)
-        => checkpoint.Freshness switch
-        {
-            ProjectionFreshness.Fresh => new(
-                ProjectionFreshnessState.Fresh,
-                checkpoint.SequenceNumber.ToString(CultureInfo.InvariantCulture),
-                null,
-                null),
-            ProjectionFreshness.Rebuilding => ProjectionFreshnessMetadata.Rebuilding(),
-            ProjectionFreshness.Stale => ProjectionFreshnessMetadata.Stale(
-                checkpoint.SequenceNumber.ToString(CultureInfo.InvariantCulture)),
-            ProjectionFreshness.Unavailable => ProjectionFreshnessMetadata.Unavailable(),
-            _ => new(ProjectionFreshnessState.Unknown, null, null, "Projection freshness is unknown.")
-        };
+    private static bool SameMarker(EventEnvelope first, EventEnvelope second)
+        => first.Metadata == second.Metadata && first.Payload.AsSpan().SequenceEqual(second.Payload)
+            && first.Extensions.Count == second.Extensions.Count
+            && first.Extensions.All(item => second.Extensions.TryGetValue(item.Key, out var value) && value == item.Value);
 }

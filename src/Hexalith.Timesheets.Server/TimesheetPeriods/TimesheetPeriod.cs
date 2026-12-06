@@ -332,7 +332,7 @@ public static class TimesheetPeriod
             return;
         }
 
-        if (affectedEntryIds.Count != rejectedEntries.Count && rejectedEntries.All(entry => entry?.TimeEntryId is not null))
+        if (affectedEntryIds.Count != rejectedEntries.Count(entry => entry?.TimeEntryId is not null))
         {
             errors.Add(new("rejectedEntries", "distinct", "Rejected Time Entries must be distinct."));
         }
@@ -453,13 +453,18 @@ public static class TimesheetPeriod
         {
             errors.Add(new("timeEntryIds", "required", "At least one Time Entry ID is required."));
         }
-        else if (command.TimeEntryIds.Any(id => id is null))
+        else
         {
-            errors.Add(new("timeEntryIds", "required", "Every Time Entry ID is required."));
-        }
-        else if (Distinct(command.TimeEntryIds).Count != command.TimeEntryIds.Count)
-        {
-            errors.Add(new("timeEntryIds", "distinct", "Timesheet Period entries must be distinct."));
+            var supplied = command.TimeEntryIds.OfType<TimeEntryId>().ToArray();
+            if (supplied.Length != command.TimeEntryIds.Count)
+            {
+                errors.Add(new("timeEntryIds", "required", "Every Time Entry ID is required."));
+            }
+
+            if (supplied.Distinct().Count() != supplied.Length)
+            {
+                errors.Add(new("timeEntryIds", "distinct", "Timesheet Period entries must be distinct."));
+            }
         }
 
         if (periodPolicy is null)

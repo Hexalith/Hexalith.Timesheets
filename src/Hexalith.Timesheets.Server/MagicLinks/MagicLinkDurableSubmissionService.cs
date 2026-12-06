@@ -773,16 +773,17 @@ public sealed class MagicLinkDurableSubmissionService(
                     }
                 }
             }
-            catch (Exception) when (scopedCorrelationId is not null && !cancellationToken.IsCancellationRequested)
-            {
-                // Status only helps wait for a dispatch. The caller determines its outcome from owner history.
-                return default;
-            }
             catch (Exception exception) when (IsRetryableGatewayFailure(
-                exception, cancellationToken, enforceRecordingStatus || tryRecoverCommit is not null))
+                exception, scopedCorrelationId is null ? cancellationToken : deadlineToken,
+                scopedCorrelationId is not null || enforceRecordingStatus || tryRecoverCommit is not null))
             {
                 // A transient observation fault does not justify another submission.
                 status = null;
+            }
+            catch (Exception) when (scopedCorrelationId is not null && !cancellationToken.IsCancellationRequested)
+            {
+                // Unusable status cannot settle a scoped dispatch. Only owner history can.
+                return default;
             }
 
             if (status?.Status is nameof(CommandStatus.Completed) or nameof(CommandStatus.Rejected)

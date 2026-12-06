@@ -188,6 +188,17 @@ internal static class TimeEntryOwnerReplay
             throw new InvalidOperationException("A recognized EventStore event has unsupported metadata.");
         }
 
+        if (requireExactEvidence && eventType == typeof(MagicLinkCommitRejected))
+        {
+            using JsonDocument document = JsonDocument.Parse(streamEvent.Payload);
+            if (document.RootElement.ValueKind != JsonValueKind.Object || document.RootElement.EnumerateObject().MoveNext())
+            {
+                throw new InvalidOperationException("An EventStore rejection does not contain a reason-free marker.");
+            }
+
+            return new MagicLinkCommitRejected();
+        }
+
         object payload = (requireExactEvidence
             ? JsonSerializer.Deserialize(streamEvent.Payload, eventType, StrictJsonOptions)
             : DeserializeLegacy(streamEvent.Payload, eventType))

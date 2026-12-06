@@ -6,9 +6,9 @@ using Hexalith.Timesheets.Contracts.Commands.TimeEntries;
 using Hexalith.Timesheets.Contracts.ValueObjects;
 using Hexalith.Timesheets.Server.ApprovedTimeLedger;
 using Hexalith.Timesheets.Server.Authorization;
-using Hexalith.Timesheets.Server.Exports;
 using Hexalith.Timesheets.Server.MagicLinks;
 using Hexalith.Timesheets.Server.TimeEntries.Commands;
+using Hexalith.Timesheets.Server.TimesheetPeriods;
 
 using Microsoft.Extensions.Logging;
 
@@ -24,10 +24,7 @@ public sealed class ProjectTimeEntryWorkflowSubmission(
         TimesheetsRequestContext context, TimeEntryId owner, object command, string requestKey, CancellationToken cancellationToken)
     {
         if (!context.IsProjectWorkflow || context.Tenant is null || context.Actor is null || owner is null
-            || ApprovedTimeExportReceipt.IsReceiptOwner(owner.Value)
-            || owner.Value.Length > 256 || !char.IsAsciiLetterOrDigit(owner.Value[0])
-            || !char.IsAsciiLetterOrDigit(owner.Value[^1]) || owner.Value.Any(character => !char.IsAsciiLetterOrDigit(character)
-                && character is not ('.' or '_' or '-'))
+            || !TimesheetPeriodLineage.IsEntryOwner(owner)
             || string.IsNullOrWhiteSpace(requestKey) || requestKey.Length > 128)
         {
             return Refuse("submission-input");

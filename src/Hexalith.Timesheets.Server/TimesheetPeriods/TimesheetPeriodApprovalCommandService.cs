@@ -373,7 +373,13 @@ public sealed class TimesheetPeriodApprovalCommandService
             || summary.Contributor != period.Contributor || summary.Submitter != period.Submitter || summary.SubmittedAtUtc != period.SubmittedAtUtc
             || period.Boundary != new TenantLocalPeriodBoundary(summary.PeriodKind, summary.PeriodKey,
                 summary.LocalStartDate, summary.LocalEndDate, summary.TenantTimeZoneId)
-            || summary.ProjectionFreshness.State != ProjectionFreshnessState.Fresh || summary.IncompleteEntryEvidenceIds.Count != 0
+            || summary.ProjectionFreshness?.State != ProjectionFreshnessState.Fresh
+            || summary.IncompleteEntryEvidenceIds is not { Count: 0 } || summary.BlockingGuidance is not { Count: 0 }
+            || summary.AffectedEntryIds is not { Count: 0 }
+            || summary.PeriodState is not (TimesheetPeriodApprovalState.Unknown or TimesheetPeriodApprovalState.Submitted)
+            || summary.SubmissionStatus is not (TimesheetPeriodOperationStatus.NotAdmitted
+                or TimesheetPeriodOperationStatus.Unavailable or TimesheetPeriodOperationStatus.Completed)
+            || summary.ReviewStatus is not (TimesheetPeriodOperationStatus.NotAdmitted or TimesheetPeriodOperationStatus.Unavailable)
             || (summary.ProjectedPeriodState == TimesheetPeriodApprovalState.Unknown ? summary.PeriodState : summary.ProjectedPeriodState)
                 != TimesheetPeriodApprovalState.Submitted
             || summary.ProjectedPeriodDecision is not null || summary.PeriodDecision is not null)
@@ -382,14 +388,15 @@ public sealed class TimesheetPeriodApprovalCommandService
         }
 
         var roster = period.IncludedTimeEntryIds.ToHashSet();
-        return summary.IncludedTimeEntryIds.Count == roster.Count && roster.SetEquals(summary.IncludedTimeEntryIds)
-            && summary.EntrySummaries.Count == roster.Count && roster.SetEquals(summary.EntrySummaries.Select(item => item.TimeEntryId))
-            && summary.EntrySummaries.All(item => item.ProjectionFreshness.State == ProjectionFreshnessState.Fresh
+        return roster.Count != 0 && summary.IncludedTimeEntryIds is { } ids && ids.Count == roster.Count && roster.SetEquals(ids)
+            && summary.EntrySummaries is { } entries && entries.Count == roster.Count
+            && entries.All(item => item is { TimeEntryId: not null, ProjectionFreshness.State: ProjectionFreshnessState.Fresh }
                 && owners.GetValueOrDefault(item.TimeEntryId) is { IsRecorded: true } owner
                 && owner.Contributor == period.Contributor && period.Tenant is { } tenant && owner.MatchesConfirmationTenant(tenant)
                 && owner.ServiceDate >= summary.LocalStartDate && owner.ServiceDate <= summary.LocalEndDate
                 && owner.ApprovalState == item.ApprovalState
-                && owner.LockState == item.LockState && owner.CorrectionState == item.CorrectionState);
+                && owner.LockState == item.LockState && owner.CorrectionState == item.CorrectionState)
+            && roster.SetEquals(entries.Select(item => item.TimeEntryId));
     }
 
     private static void AddPeriodProjectionBlock(

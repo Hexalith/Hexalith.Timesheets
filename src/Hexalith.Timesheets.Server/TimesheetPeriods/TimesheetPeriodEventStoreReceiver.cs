@@ -11,6 +11,9 @@ using Hexalith.Timesheets.Server.Authorization;
 using Hexalith.Timesheets.Server.MagicLinks;
 using Hexalith.Timesheets.Server.TimeEntries;
 
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
 namespace Hexalith.Timesheets.Server.TimesheetPeriods;
 
 /// <summary>Revalidates and serializes whole-period admissions and owner effects inside the keyed EventStore processor.</summary>
@@ -19,11 +22,12 @@ public sealed class TimesheetPeriodEventStoreReceiver
     private readonly ITimesheetsAccessGuard _guard;
     private readonly TimesheetPeriodRecovery _recovery;
     private readonly TimesheetPeriodAdmissionPlanner _planner;
+    private readonly ILogger _logger;
 
     /// <summary>Creates the receiver using the same planning and recovery path as the caller.</summary>
     internal TimesheetPeriodEventStoreReceiver(ITimesheetsAccessGuard guard, TimesheetPeriodRecovery recovery,
-        TimesheetPeriodAdmissionPlanner planner)
-        => (_guard, _recovery, _planner) = (guard, recovery, planner);
+        TimesheetPeriodAdmissionPlanner planner, ILogger<TimesheetPeriodEventStoreReceiver>? logger = null)
+        => (_guard, _recovery, _planner, _logger) = (guard, recovery, planner, (ILogger?)logger ?? NullLogger.Instance);
 
     /// <summary>Gets the types accepted by the period receiver.</summary>
     internal static IReadOnlyList<Type> PayloadTypes { get; } =
@@ -42,17 +46,26 @@ public sealed class TimesheetPeriodEventStoreReceiver
             {
                 return DomainResult.NoOp();
             }
-            return envelope.CommandType == typeof(AdmitTimesheetPeriodOperation).FullName
+            bool admission = envelope.CommandType == typeof(AdmitTimesheetPeriodOperation).FullName;
+            DomainResult result = admission
                 ? await AdmitAsync(envelope, state,
                     JsonSerializer.Deserialize<AdmitTimesheetPeriodOperation>(envelope.Payload, TimeEntryOwnerReplay.StrictJsonOptions)!, token)
                     .ConfigureAwait(false)
                 : await CommitAsync(envelope, state,
                     JsonSerializer.Deserialize<CommitTimesheetPeriodEffect>(envelope.Payload, TimeEntryOwnerReplay.StrictJsonOptions)!, token)
                     .ConfigureAwait(false);
+            if (result.Events.Count == 0)
+            {
+                PeriodRecoveryDiagnostics.Observe(_logger, admission ? "receiver-admit" : "receiver-effect", "no-op");
+            }
+
+            return result;
         }
-        catch (Exception) when (!token.IsCancellationRequested)
+        catch (Exception exception) when (!token.IsCancellationRequested)
         {
             // Refusals must not occupy either owner stream. Recovery never infers success from a no-op.
+            PeriodRecoveryDiagnostics.Observe(_logger, "receiver", PeriodRecoveryDiagnostics.IsMalformedReplay(exception)
+                ? "malformed" : "unavailable");
             return DomainResult.NoOp();
         }
     }
@@ -70,7 +83,7 @@ public sealed class TimesheetPeriodEventStoreReceiver
             return DomainResult.NoOp();
         }
 
-        TimesheetsRequestContext context = TimesheetsRequestContext.ForProjectWorkflow(intent.Tenant, intent.Actor, envelope.CorrelationId);
+        TimesheetsRequestContext context = new(intent.Tenant, intent.Actor, envelope.CorrelationId);
         if (!(await _guard.AuthorizeAsync(new(context, TimesheetsOperation.Command) { Contributor = intent.Contributor }, token)
                 .ConfigureAwait(false)).IsAuthorized)
         {
@@ -101,7 +114,7 @@ public sealed class TimesheetPeriodEventStoreReceiver
             return DomainResult.NoOp();
         }
 
-        TimesheetsRequestContext context = TimesheetsRequestContext.ForProjectWorkflow(step.Tenant, step.Actor, envelope.CorrelationId);
+        TimesheetsRequestContext context = new(step.Tenant, step.Actor, envelope.CorrelationId);
         if (!(await _guard.AuthorizeAsync(new(context, TimesheetsOperation.Command) { Contributor = step.Contributor }, token)
                 .ConfigureAwait(false)).IsAuthorized)
         {

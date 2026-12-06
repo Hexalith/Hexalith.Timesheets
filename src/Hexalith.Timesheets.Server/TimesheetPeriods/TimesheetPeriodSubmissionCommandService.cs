@@ -8,6 +8,7 @@ using Hexalith.Timesheets.Contracts.References;
 using Hexalith.Timesheets.Contracts.ValueObjects;
 using Hexalith.Timesheets.Server.ActivityTypes;
 using Hexalith.Timesheets.Server.Authorization;
+using Hexalith.Timesheets.Server.MagicLinks;
 using Hexalith.Timesheets.Server.TimeEntries;
 
 namespace Hexalith.Timesheets.Server.TimesheetPeriods;
@@ -62,36 +63,44 @@ public sealed class TimesheetPeriodSubmissionCommandService
 
         if (!authorization.IsAuthorized)
         {
-            return new(authorization, null, [], []);
-        }
-
-        bool missingId = false;
-        var candidate = command;
-        if (command.TimeEntryIds is { } ids && ids.Any(id => id is null))
-        {
-            missingId = true;
-            candidate = command with { TimeEntryIds = [.. ids.Where(id => id is not null)] };
+            return new(TimesheetPeriodApprovalCommandService.SafeAuthorization(authorization), null, [], []);
         }
 
         TimesheetsDomainResult aggregatePrecheck = TimesheetPeriod.Handle(
-            candidate,
+            command,
             periodState,
             context.Tenant,
             context.Actor,
             submittedAtUtc,
             periodPolicy);
 
-        if (!aggregatePrecheck.IsSuccess)
+        List<TimeEntryId> orderedEntryIds = DistinctInOrder((command.TimeEntryIds ?? []).OfType<TimeEntryId>());
+        IReadOnlyList<TimesheetsFieldError> rosterErrors = [];
+        TimesheetPeriodSubmitted? submittedEvent = aggregatePrecheck.Events.OfType<TimesheetPeriodSubmitted>().SingleOrDefault();
+        if (submittedEvent is null)
         {
-            return new(authorization, aggregatePrecheck, [], []);
+            if (aggregatePrecheck.Events is not [TimesheetsRejection rejection] || orderedEntryIds.Count == 0
+                || !rejection.FieldErrors.All(error => error.Field == "timeEntryIds"))
+            {
+                return new(authorization, aggregatePrecheck, [], []);
+            }
+
+            // Only derive a boundary for guidance on the usable IDs. The rejection from
+            // the actual roster is retained, and this candidate can never be admitted.
+            rosterErrors = rejection.FieldErrors;
+            var guidanceCandidate = TimesheetPeriod.Handle(command with { TimeEntryIds = orderedEntryIds },
+                periodState, context.Tenant, context.Actor, submittedAtUtc, periodPolicy);
+            if (guidanceCandidate.Events is not [TimesheetPeriodSubmitted candidate])
+            {
+                return new(authorization, aggregatePrecheck, [], []);
+            }
+
+            submittedEvent = candidate;
         }
 
         // Derive the period boundary from the accepted aggregate event so entry
         // validation uses the exact boundary that will be recorded, and so a second
         // tenant time-zone resolution can never diverge from the emitted evidence.
-        TimesheetPeriodSubmitted submittedEvent = aggregatePrecheck.Events
-            .OfType<TimesheetPeriodSubmitted>()
-            .Single();
         TenantLocalPeriodBoundary boundary = new(
             submittedEvent.PeriodKind,
             submittedEvent.PeriodKey,
@@ -99,7 +108,6 @@ public sealed class TimesheetPeriodSubmissionCommandService
             submittedEvent.LocalEndDate,
             submittedEvent.TenantTimeZoneId);
 
-        List<TimeEntryId> orderedEntryIds = DistinctInOrder(candidate.TimeEntryIds);
         List<TimesheetPeriodBlockingEntryGuidance> blocking = [];
         List<TimeEntrySubmissionEntryResult> entryResults = [];
 
@@ -118,11 +126,11 @@ public sealed class TimesheetPeriodSubmissionCommandService
                 cancellationToken).ConfigureAwait(false);
         }
 
-        if (blocking.Count > 0 || missingId)
+        if (blocking.Count > 0 || rosterErrors.Count > 0)
         {
             return new(
                 authorization,
-                RejectPeriod(blocking, missingId),
+                RejectPeriod(blocking, rosterErrors),
                 entryResults,
                 blocking)
             {
@@ -191,7 +199,7 @@ public sealed class TimesheetPeriodSubmissionCommandService
         bool hideInaccessibleEntries,
         CancellationToken cancellationToken)
     {
-        if (state?.IsRecorded != true)
+        if (state?.IsRecorded != true || !TimesheetPeriodLineage.IsEntryOwner(timeEntryId))
         {
             blocking.Add(Guidance(timeEntryId, "timeEntryId", "missing", "Entry needs correction."));
             return;
@@ -233,7 +241,7 @@ public sealed class TimesheetPeriodSubmissionCommandService
             blocking.Add(Guidance(timeEntryId, "approvalState", "invalid-transition", "Entry needs correction."));
         }
 
-        if (!TryResolveActivityTypeScope(state, catalog, timeEntryId, out TimesheetPeriodBlockingEntryGuidance? activityGuidance))
+        if (!TryResolveActivityTypeScope(context.Tenant, state, catalog, timeEntryId, out TimesheetPeriodBlockingEntryGuidance? activityGuidance))
         {
             blocking.Add(activityGuidance);
         }
@@ -262,6 +270,7 @@ public sealed class TimesheetPeriodSubmissionCommandService
     }
 
     private static bool TryResolveActivityTypeScope(
+        TenantReference? tenant,
         TimeEntryState state,
         ActivityTypeCatalogReadModel catalog,
         TimeEntryId timeEntryId,
@@ -269,18 +278,26 @@ public sealed class TimesheetPeriodSubmissionCommandService
     {
         guidance = Guidance(timeEntryId, "activityTypeId", "unknown", "Entry needs correction.");
 
-        if (catalog.ProjectionFreshness.State != ProjectionFreshnessState.Fresh)
+        if (catalog.ProjectionFreshness?.State != ProjectionFreshnessState.Fresh
+            || catalog.Items is null || catalog.Items.Any(item => item?.ActivityTypeId is null))
         {
             guidance = Guidance(timeEntryId, "activityTypeCatalog", "not-fresh", "Projection is rebuilding.");
             return false;
         }
 
-        ActivityTypeCatalogItem? selected = catalog.Items
-            .SingleOrDefault(item => item.ActivityTypeId == state.ActivityTypeId);
+        ActivityTypeCatalogItem[] matches = catalog.Items.Where(item => item.ActivityTypeId == state.ActivityTypeId).Take(2).ToArray();
 
-        if (selected is null)
+        if (matches is not [var selected])
         {
-            guidance = Guidance(timeEntryId, "activityTypeId", "not-found", "Entry needs correction.");
+            guidance = Guidance(timeEntryId, "activityTypeId", matches.Length == 0 ? "not-found" : "ambiguous", "Entry needs correction.");
+            return false;
+        }
+
+        if (selected.Scope != state.ActivityTypeScope
+            || selected.Scope is not (ActivityTypeScope.Tenant or ActivityTypeScope.Project)
+            || selected.Scope == ActivityTypeScope.Tenant && selected.Project is not null)
+        {
+            guidance = Guidance(timeEntryId, "activityTypeId", "scope-mismatch", "Entry needs correction.");
             return false;
         }
 
@@ -305,18 +322,32 @@ public sealed class TimesheetPeriodSubmissionCommandService
             return false;
         }
 
+        if (state.Target is not { } target)
+        {
+            guidance = Guidance(timeEntryId, "target", "required", "Entry needs correction.");
+            return false;
+        }
+
+        if (!MagicLinkConfirmationCapabilityCommandService.IsAllowedByProjectPolicy(
+                tenant, target, selected.ActivityTypeId, selected.Scope, catalog, out var policyRejection))
+        {
+            if (policyRejection?.Events is [TimesheetsRejection { FieldErrors: [var field] }])
+            {
+                guidance = Guidance(timeEntryId, field.Field, field.Code, field.Message);
+            }
+
+            return false;
+        }
+
         return true;
     }
 
     private static TimesheetsDomainResult RejectPeriod(
-        IReadOnlyList<TimesheetPeriodBlockingEntryGuidance> blocking, bool missingId = false)
+        IReadOnlyList<TimesheetPeriodBlockingEntryGuidance> blocking, IReadOnlyList<TimesheetsFieldError>? rosterErrors = null)
     {
         List<TimesheetsFieldError> errors = blocking.Select(static item => new TimesheetsFieldError(
             $"entries[{item.TimeEntryId.Value}].{item.Field}", item.Code, item.Guidance)).ToList();
-        if (missingId)
-        {
-            errors.Add(new("timeEntryIds", "required", "Every Time Entry ID is required."));
-        }
+        errors.AddRange(rosterErrors ?? []);
 
         return TimesheetsDomainResult.Rejection([
             new(

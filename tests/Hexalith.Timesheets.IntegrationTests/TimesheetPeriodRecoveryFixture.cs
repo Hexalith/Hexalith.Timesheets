@@ -50,7 +50,7 @@ internal sealed class TimesheetPeriodRecoveryFixture : IDisposable
 
     internal TimesheetPeriodRecoveryFixture(ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>? storage = null,
         DateTimeOffset? now = null, bool hideStatuses = false, string authorityVersion = "v1",
-        TenantTimesheetPeriodPolicy? periodPolicy = null)
+        TenantTimesheetPeriodPolicy? periodPolicy = null, bool useDefaultPeriodPolicy = false)
     {
         Storage = storage ?? new();
         Gateway = new(Storage, Contributor.PartyId)
@@ -74,9 +74,7 @@ internal sealed class TimesheetPeriodRecoveryFixture : IDisposable
             .Returns(ValueTask.FromResult<TenantTimesheetPeriodPolicy?>(periodPolicy ?? TenantTimesheetPeriodPolicy.DefaultUtc));
         var catalog = Substitute.For<ITimesheetPeriodActivityCatalogReader>();
         catalog.ReadAsync(Arg.Any<TimesheetsRequestContext>(), Arg.Any<CancellationToken>())
-            .Returns(new ActivityTypeCatalogReadModel(
-                [new(new("delivery"), ActivityTypeScope.Tenant, null, "Delivery", true, BillableState.Billable)],
-                ProjectionFreshnessMetadata.Fresh));
+            .Returns(_ => ValueTask.FromResult(Catalog));
         var projection = Substitute.For<ITimesheetPeriodSummaryProjectionReader>();
         projection.ReadAsync(Arg.Any<TimesheetsRequestContext>(), Arg.Any<TimesheetPeriodId>(), Arg.Any<CancellationToken>())
             .Returns(_ => ValueTask.FromResult(Summary));
@@ -85,12 +83,17 @@ internal sealed class TimesheetPeriodRecoveryFixture : IDisposable
             .Returns(call => ApprovalAuthorityResolutionResult.Allowed(new(call.Arg<ApprovalAuthorityResolutionRequest>().Action,
                 ApprovalAuthoritySource.TenantAdministrator, ApprovalAuthorityDecisionState.Allowed, "review", authorityVersion,
                 ProjectionFreshnessMetadata.Fresh)));
-        _services = new ServiceCollection()
+        var services = new ServiceCollection();
+        if (!useDefaultPeriodPolicy)
+        {
+            services.AddSingleton(policies);
+        }
+
+        _services = services
             .AddSingleton<IEventStoreGatewayClient>(Gateway.Client)
             .AddSingleton(Substitute.For<IReadModelStore>())
             .AddSingleton(Substitute.For<IReadModelBatchStore>())
             .AddSingleton(Guard)
-            .AddSingleton(policies)
             .AddSingleton(catalog)
             .AddSingleton(projection)
             .AddSingleton(Authority)
@@ -113,21 +116,28 @@ internal sealed class TimesheetPeriodRecoveryFixture : IDisposable
     internal ITimesheetsApprovalAuthorityResolver Authority { get; }
     internal string? FixedVerifiedActor { get; set; }
     internal TimesheetPeriodSummaryReadModel? Summary { get; set; }
+    internal ActivityTypeCatalogReadModel Catalog { get; set; } = new(
+        [new(new("delivery"), ActivityTypeScope.Tenant, null, "Delivery", true, BillableState.Billable)],
+        ProjectionFreshnessMetadata.Fresh)
+    {
+        ProjectPolicy = new(Tenant, true, [])
+    };
     internal TimesheetPeriodDurableCoordinator Commands => _scope.ServiceProvider.GetRequiredService<TimesheetPeriodDurableCoordinator>();
     internal TimesheetPeriodSummaryQueryService Reader => _scope.ServiceProvider.GetRequiredService<TimesheetPeriodSummaryQueryService>();
     internal IServiceScope CreateScope() => _services.CreateScope();
 
     internal static TimesheetsRequestContext Context(PartyReference? actor = null)
-        => TimesheetsRequestContext.ForProjectWorkflow(Tenant, actor ?? Contributor, "period-test");
+        => new(Tenant, actor ?? Contributor, "period-test");
 
     internal static SubmitTimesheetPeriod Submission(params TimeEntryId[] ids)
         => new(new("period-2026-06"), Contributor,
             new(TimesheetPeriodKind.Monthly, new DateOnly(2026, 6, 20)), ids);
 
-    internal Task SeedEntryAsync(TimeEntryId id, bool preSubmitted = false, bool invalid = false)
+    internal Task SeedEntryAsync(TimeEntryId id, bool preSubmitted = false, bool invalid = false,
+        TimeEntryTargetReference? target = null, PartyReference? contributor = null, ActivityTypeScope scope = ActivityTypeScope.Tenant)
     {
-        var captured = new StoredTimeEntryRecorded(new(id, TimeEntryTargetReference.ForProject(new("project")), Contributor,
-            new("delivery"), ActivityTypeScope.Tenant, new DateOnly(2026, invalid ? 5 : 6, 20), 45, BillableState.Billable,
+        var captured = new StoredTimeEntryRecorded(new(id, target ?? TimeEntryTargetReference.ForProject(new("project")),
+            contributor ?? Contributor, new("delivery"), scope, new DateOnly(2026, invalid ? 5 : 6, 20), 45, BillableState.Billable,
             TimeEntryApprovalState.Draft, ContributorCategory.Employee, AiEffortMetrics.Unavailable));
         return SeedAsync(id.Value, preSubmitted
             ? [captured, new StoredTimeEntrySubmitted(new(id, Contributor, Tenant, Start.AddMinutes(-11),
@@ -135,7 +145,7 @@ internal sealed class TimesheetPeriodRecoveryFixture : IDisposable
             : [captured]);
     }
 
-    internal async Task CorrectAndResubmitAsync(TimeEntryId id)
+    internal async Task CorrectAndResubmitAsync(TimeEntryId id, TimeEntryTargetReference? target = null)
     {
         var before = await EventsAsync(id.Value);
         TimeEntryState state = new();
@@ -164,7 +174,7 @@ internal sealed class TimesheetPeriodRecoveryFixture : IDisposable
             }
         }
 
-        var command = new CorrectRejectedTimeEntry(id, new("correction"), state.Target!, Contributor, state.ActivityTypeId!,
+        var command = new CorrectRejectedTimeEntry(id, new("correction"), target ?? state.Target!, Contributor, state.ActivityTypeId!,
             state.ServiceDate, 60, state.BillableState, state.ContributorCategory, state.AiMetrics);
         var corrected = TimeEntry.Handle(command, id, state, Contributor, Tenant, Start.AddHours(3), state.ActivityTypeScope)
             .Events.ShouldHaveSingleItem().ShouldBeOfType<TimeEntryCorrected>();

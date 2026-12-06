@@ -744,7 +744,10 @@ public sealed class TimesheetPeriodAuthorizationTests
                     true,
                     BillableState.Billable)
             ],
-            ProjectionFreshnessMetadata.Fresh);
+            ProjectionFreshnessMetadata.Fresh)
+        {
+            ProjectPolicy = new(Tenant(), true, [])
+        };
 
     private static ActivityTypeCatalogReadModel StaleCatalog()
         => FreshCatalog() with { ProjectionFreshness = ProjectionFreshnessMetadata.Stale("catalog-checkpoint") };

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 using Hexalith.EventStore.Contracts.Commands;
@@ -71,29 +72,41 @@ internal sealed class TimesheetPeriodJournal
         var journal = new TimesheetPeriodJournal();
         foreach (StreamReadEvent item in events)
         {
+            if (item is null || item.SequenceNumber != journal.Sequence + 1
+                || string.IsNullOrWhiteSpace(item.EventTypeName))
+            {
+                throw InvalidJournal();
+            }
+
             journal.Sequence = item.SequenceNumber;
             switch (item.EventTypeName.Split(',', 2)[0])
             {
                 case var type when type == typeof(TimesheetPeriodOperationAdmitted).FullName:
                     var admitted = Decode<TimesheetPeriodOperationAdmitted>(item);
-                    if (admitted.Intent.Tenant != tenant || admitted.Intent.PeriodId != id
+                    if (admitted.Intent is not { Actor: not null, Contributor: not null } intent
+                        || intent.Tenant != tenant || intent.PeriodId != id
+                        || admitted.PeriodDecision is null || admitted.Boundary is null || admitted.Entries is null
                         || admitted.ExpectedPeriodSequence != item.SequenceNumber
                         || !TimesheetPeriodLineage.IsStep(item,
-                            TimesheetPeriodLineage.Step(tenant, id, admitted.Intent.DecisionId, "admit"), admitted.Intent.Actor))
+                            TimesheetPeriodLineage.Step(tenant, id, intent.DecisionId, "admit"), intent.Actor))
                     {
                         throw InvalidJournal();
                     }
 
-                    if (item.SequenceNumber == 1 && admitted.Intent.Submission is { } submission
+                    if (item.SequenceNumber == 1 && intent.Submission is { Period: { } period } submission
                         && admitted.PeriodDecision.Event is TimesheetPeriodSubmitted submitted
-                        && submission.Contributor == admitted.Intent.Contributor && submitted.Contributor == submission.Contributor
+                        && submission.Contributor == intent.Contributor && submitted.Contributor == submission.Contributor
                         && submitted.Tenant == tenant && submitted.TimesheetPeriodId == id
-                        && submitted.Submitter == admitted.Intent.Actor && submitted.SubmittedAtUtc.Offset == TimeSpan.Zero
+                        && submitted.Submitter == intent.Actor && submitted.SubmittedAtUtc.Offset == TimeSpan.Zero
                         && submitted.PeriodState == TimesheetPeriodApprovalState.Submitted
-                        && submitted.IncludedTimeEntryIds.SequenceEqual(submission.TimeEntryIds)
+                        && period.PeriodKind is TimesheetPeriodKind.Weekly or TimesheetPeriodKind.Monthly
+                        && period.PeriodKind == submitted.PeriodKind && period.LocalAnchorDate >= submitted.LocalStartDate
+                        && period.LocalAnchorDate <= submitted.LocalEndDate
+                        && HasCanonicalBoundary(submitted) && !string.IsNullOrWhiteSpace(submitted.TenantTimeZoneId)
                         && admitted.Boundary == new TenantLocalPeriodBoundary(submitted.PeriodKind, submitted.PeriodKey,
                             submitted.LocalStartDate, submitted.LocalEndDate, submitted.TenantTimeZoneId)
                         && HasRoster(admitted, submission.TimeEntryIds)
+                        && submitted.IncludedTimeEntryIds is { } submittedIds && submittedIds.SequenceEqual(submission.TimeEntryIds)
                         && HasSubmissionEffects(admitted, submitted))
                     {
                         journal.Submission = admitted;
@@ -101,7 +114,7 @@ internal sealed class TimesheetPeriodJournal
                     else if (item.SequenceNumber == 3 && journal.SubmissionWritten && admitted.Intent.DecisionId is not null
                         && admitted.Intent.Contributor == journal.Contributor && admitted.Boundary == journal.State.Boundary
                         && HasRoster(admitted, journal.State.IncludedTimeEntryIds)
-                        && MatchesReview(admitted, journal.State.IncludedTimeEntryIds))
+                        && MatchesReview(admitted, journal.State))
                     {
                         journal.Review = admitted;
                     }
@@ -153,44 +166,65 @@ internal sealed class TimesheetPeriodJournal
         return journal;
     }
 
-    private static bool HasRoster(TimesheetPeriodOperationAdmitted admitted, IReadOnlyList<TimeEntryId> ids)
-        => admitted.Entries.Count == ids.Count && ids.Distinct().Count() == ids.Count
-            && admitted.Entries.Select(item => item.EntryId).SequenceEqual(ids)
-            && admitted.Entries.All(item => item.ExpectedSequence > 0 && TimesheetPeriodLineage.IsEntryOwner(item.EntryId));
+    private static bool HasCanonicalBoundary(TimesheetPeriodSubmitted submitted)
+    {
+        var start = submitted.LocalStartDate;
+        var end = submitted.LocalEndDate;
+        return submitted.PeriodKind switch
+        {
+            TimesheetPeriodKind.Weekly => end.DayNumber - start.DayNumber == 6
+                && submitted.PeriodKey == string.Create(CultureInfo.InvariantCulture, $"{start:yyyy-MM-dd}/{end:yyyy-MM-dd}"),
+            TimesheetPeriodKind.Monthly => start.Day == 1
+                && end == new DateOnly(start.Year, start.Month, DateTime.DaysInMonth(start.Year, start.Month))
+                && submitted.PeriodKey == string.Create(CultureInfo.InvariantCulture, $"{start:yyyy-MM}"),
+            _ => false
+        };
+    }
+
+    private static bool HasRoster(TimesheetPeriodOperationAdmitted admitted, IReadOnlyList<TimeEntryId>? ids)
+        => ids is { Count: > 0 } && admitted.Entries.Count == ids.Count && ids.Distinct().Count() == ids.Count
+            && admitted.Entries.All(item => item is not null && item.ExpectedSequence > 0 && TimesheetPeriodLineage.IsEntryOwner(item.EntryId))
+            && admitted.Entries.Select(item => item.EntryId).SequenceEqual(ids);
 
     private static bool HasSubmissionEffects(TimesheetPeriodOperationAdmitted admitted, TimesheetPeriodSubmitted submitted)
         => admitted.Entries.All(effect => effect.Approve is null && effect.Reject is null
             && (effect.PreSubmitted is { } preSubmitted
-                ? effect.Submit is null && preSubmitted.Event.TimeEntryId == effect.EntryId
+                ? effect.Submit is null && preSubmitted is { Event: not null, Sequence: > 0 }
+                    && preSubmitted.Sequence <= effect.ExpectedSequence && !string.IsNullOrWhiteSpace(preSubmitted.MessageId)
+                    && preSubmitted.Event.TimeEntryId == effect.EntryId
                     && preSubmitted.Event.Tenant == submitted.Tenant && preSubmitted.Event.ApprovalState == TimeEntryApprovalState.Submitted
                 : effect.Submit == new TimeEntrySubmitted(effect.EntryId, submitted.Submitter, submitted.Tenant,
                     submitted.SubmittedAtUtc, new(submitted.TimesheetPeriodId.Value),
                     TimeEntrySubmissionScope.TimesheetPeriod, TimeEntryApprovalState.Submitted)));
 
-    private static bool MatchesReview(TimesheetPeriodOperationAdmitted admitted, IReadOnlyList<TimeEntryId> ids)
-        => admitted.PeriodDecision.Event switch
+    private static bool MatchesReview(TimesheetPeriodOperationAdmitted admitted, TimesheetPeriodState state)
+    {
+        var intent = admitted.Intent;
+        var decision = admitted.PeriodDecision.Event;
+        // Check the persisted decision against the pure aggregate as well as against each
+        // entry's expected transition. Equality by itself also accepts matching nulls.
+        var planned = decision switch
         {
-            TimesheetPeriodApproved approved => admitted.Intent.Approval is not null
-                && approved.TimesheetPeriodId == admitted.Intent.PeriodId && approved.Tenant == admitted.Intent.Tenant
-                && approved.Contributor == admitted.Intent.Contributor && approved.Approver == admitted.Intent.Actor
-                && approved.TimesheetPeriodApprovalDecisionId == admitted.Intent.DecisionId
-                && approved.PeriodState == TimesheetPeriodApprovalState.Approved && approved.DecidedAtUtc.Offset == TimeSpan.Zero
-                && approved.IncludedTimeEntryIds.SequenceEqual(ids)
-                && admitted.Entries.All(effect => effect.Submit is null && effect.Reject is null && effect.PreSubmitted is null
+            TimesheetPeriodApproved approved when intent.Approval is { } command =>
+                TimesheetPeriod.Handle(command, state, intent.Actor, intent.Tenant, approved.DecidedAtUtc, approved.AuthoritySource),
+            TimesheetPeriodRejected rejected when intent.Rejection is { RejectedEntries: { Count: > 0 } } command =>
+                TimesheetPeriod.Handle(command, state, intent.Actor, intent.Tenant, rejected.DecidedAtUtc, rejected.AuthoritySource),
+            _ => null
+        };
+        if (planned?.Events is not [var replayed] || !TimesheetPeriodLineage.Same(replayed, decision))
+        {
+            return false;
+        }
+
+        return decision switch
+        {
+            TimesheetPeriodApproved approved => admitted.Entries.All(effect =>
+                effect.Submit is null && effect.Reject is null && effect.PreSubmitted is null
                     && effect.Approve == new TimeEntryApproved(effect.EntryId, approved.Approver, approved.Tenant,
                         approved.DecidedAtUtc, new(approved.TimesheetPeriodApprovalDecisionId.Value),
                         TimeEntryApprovalState.Approved, approved.AuthoritySource, TimeEntryApprovalScope.TimesheetPeriod)),
-            TimesheetPeriodRejected rejected => admitted.Intent.Rejection is { } intent
-                && rejected.TimesheetPeriodId == admitted.Intent.PeriodId && rejected.Tenant == admitted.Intent.Tenant
-                && rejected.Contributor == admitted.Intent.Contributor && rejected.Approver == admitted.Intent.Actor
-                && rejected.TimesheetPeriodApprovalDecisionId == admitted.Intent.DecisionId
-                && rejected.PeriodState == TimesheetPeriodApprovalState.Rejected && rejected.DecidedAtUtc.Offset == TimeSpan.Zero
-                && rejected.Reason == intent.Reason
-                && rejected.RejectedEntries.SequenceEqual(intent.RejectedEntries)
-                && rejected.AffectedTimeEntryIds.SequenceEqual(intent.RejectedEntries.Select(item => item.TimeEntryId))
-                && rejected.AffectedTimeEntryIds.Distinct().Count() == rejected.AffectedTimeEntryIds.Count
-                && rejected.AffectedTimeEntryIds.All(ids.Contains)
-                && admitted.Entries.All(effect => effect.Submit is null && effect.Approve is null && effect.PreSubmitted is null
+            TimesheetPeriodRejected rejected => admitted.Entries.All(effect =>
+                effect.Submit is null && effect.Approve is null && effect.PreSubmitted is null
                     && effect.Reject == (rejected.RejectedEntries.SingleOrDefault(item => item.TimeEntryId == effect.EntryId) is { } selected
                         ? new TimeEntryRejected(effect.EntryId, rejected.Approver, rejected.Tenant,
                             rejected.DecidedAtUtc, new(rejected.TimesheetPeriodApprovalDecisionId.Value),
@@ -198,9 +232,11 @@ internal sealed class TimesheetPeriodJournal
                         : null)),
             _ => false
         };
+    }
 
     private static T Decode<T>(StreamReadEvent item) where T : class
-        => item.SerializationFormat == "json" && TimeEntryOwnerReplay.HasSupportedEventMetadata(item)
+        => string.Equals(item.SerializationFormat, "json", StringComparison.OrdinalIgnoreCase)
+            && item.Payload is not null && TimeEntryOwnerReplay.HasSupportedEventMetadata(item)
             ? JsonSerializer.Deserialize<T>(item.Payload, TimeEntryOwnerReplay.StrictJsonOptions) ?? throw InvalidJournal()
             : throw InvalidJournal();
 

@@ -3,12 +3,6 @@ using Hexalith.Timesheets.Server.Authorization;
 
 namespace Hexalith.Timesheets.Server.TimesheetPeriods;
 
-public enum TimesheetPeriodSummaryQueryOutcome
-{
-    NotFoundOrDenied = 0,
-    Disclosed = 1
-}
-
 public sealed record TimesheetPeriodSummaryQueryResult(
     TimesheetsAuthorizationDecision Authorization,
     TimesheetPeriodSummaryReadModel? Summary,
@@ -30,4 +24,8 @@ public sealed record TimesheetPeriodSummaryQueryResult(
 
     public static TimesheetPeriodSummaryQueryResult NotFoundOrDenied(TimesheetsAuthorizationDecision authorization)
         => new(authorization, null, TimesheetPeriodSummaryQueryOutcome.NotFoundOrDenied);
+
+    /// <summary>Returns a transport outage without inferring any owner details.</summary>
+    internal static TimesheetPeriodSummaryQueryResult Unavailable(TimesheetsAuthorizationDecision authorization)
+        => new(authorization, null, TimesheetPeriodSummaryQueryOutcome.Unavailable);
 }

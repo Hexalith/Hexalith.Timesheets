@@ -19,11 +19,11 @@ internal static class TimesheetPeriodLineage
         => Prefix + MagicLinkDurableSubmissionService.CreateMessageId(id.Value);
 
     /// <summary>Checks whether the aggregate address is reserved for period workflow.</summary>
-    internal static bool IsPeriodOwner(string owner) => owner.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase);
+    internal static bool IsPeriodOwner(string? owner) => owner?.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase) == true;
 
     /// <summary>Rejects entry addresses that collide with reserved streams or are not valid EventStore IDs.</summary>
-    internal static bool IsEntryOwner(TimeEntryId id)
-        => id.Value is { Length: > 0 and <= 256 } value
+    internal static bool IsEntryOwner(TimeEntryId? id)
+        => id?.Value is { Length: > 0 and <= 256 } value
             && char.IsAsciiLetterOrDigit(value[0]) && char.IsAsciiLetterOrDigit(value[^1])
             && value.All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-')
             && !IsPeriodOwner(value) && !ApprovedTimeExportReceipt.IsReceiptOwner(value);

@@ -1,9 +1,10 @@
-using System.Text.Json;
-
 using Hexalith.Timesheets.Contracts.Events.TimesheetPeriods;
 using Hexalith.Timesheets.Contracts.Models;
 using Hexalith.Timesheets.Contracts.ValueObjects;
 using Hexalith.Timesheets.Server.Authorization;
+
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Hexalith.Timesheets.Server.TimesheetPeriods;
 
@@ -13,6 +14,7 @@ public sealed class TimesheetPeriodSummaryQueryService
     private readonly ITimesheetsAccessGuard _accessGuard;
     private readonly ITimesheetPeriodSummaryProjectionReader _projectionReader;
     private readonly TimesheetPeriodRecovery? _recovery;
+    private readonly ILogger _logger;
 
     /// <summary>Creates a projection-only reader that withholds unverified completion.</summary>
     public TimesheetPeriodSummaryQueryService(
@@ -27,6 +29,16 @@ public sealed class TimesheetPeriodSummaryQueryService
         ITimesheetsAccessGuard accessGuard,
         ITimesheetPeriodSummaryProjectionReader projectionReader,
         TimesheetPeriodRecovery? recovery)
+        : this(accessGuard, projectionReader, recovery, null)
+    {
+    }
+
+    /// <summary>Creates a reader with authoritative verification and safe operational diagnostics.</summary>
+    public TimesheetPeriodSummaryQueryService(
+        ITimesheetsAccessGuard accessGuard,
+        ITimesheetPeriodSummaryProjectionReader projectionReader,
+        TimesheetPeriodRecovery? recovery,
+        ILogger<TimesheetPeriodSummaryQueryService>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(accessGuard);
         ArgumentNullException.ThrowIfNull(projectionReader);
@@ -34,6 +46,7 @@ public sealed class TimesheetPeriodSummaryQueryService
         _accessGuard = accessGuard;
         _projectionReader = projectionReader;
         _recovery = recovery;
+        _logger = (ILogger?)logger ?? NullLogger.Instance;
     }
 
     public async ValueTask<TimesheetPeriodSummaryQueryResult> ReadAsync(
@@ -53,32 +66,26 @@ public sealed class TimesheetPeriodSummaryQueryService
         }
 
         TimesheetPeriodJournal? journal = null;
-        TimesheetPeriodOperationStatus fallback = TimesheetPeriodOperationStatus.Unavailable;
         if (_recovery is not null)
         {
             try
             {
                 journal = await _recovery.ReadPeriodAsync(tenant, timesheetPeriodId, cancellationToken).ConfigureAwait(false);
-                // A projection alone is never evidence of a complete operation.
-                fallback = TimesheetPeriodOperationStatus.NotAdmitted;
             }
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
-                fallback = exception is InvalidOperationException or JsonException
-                    ? TimesheetPeriodOperationStatus.Conflict : TimesheetPeriodOperationStatus.Unavailable;
+                bool malformed = PeriodRecoveryDiagnostics.IsMalformedReplay(exception);
+                PeriodRecoveryDiagnostics.Observe(_logger, "summary-owner", malformed ? "malformed" : "unavailable");
+                return malformed ? TimesheetPeriodSummaryQueryResult.NotFoundOrDenied(tenantDecision)
+                    : TimesheetPeriodSummaryQueryResult.Unavailable(tenantDecision);
             }
-        }
 
-        var contributor = journal?.Contributor;
-        TimesheetsAuthorizationDecision? summaryDecision = null;
-        if (contributor is not null)
-        {
-            summaryDecision = await _accessGuard.AuthorizeAsync(
-                new(context, TimesheetsOperation.ProjectionRead) { Contributor = contributor },
-                cancellationToken).ConfigureAwait(false);
-            if (!summaryDecision.IsAuthorized)
+            if (journal.Contributor is not { } contributor
+                || !(await _accessGuard.AuthorizeAsync(
+                    new(context, TimesheetsOperation.ProjectionRead) { Contributor = contributor },
+                    cancellationToken).ConfigureAwait(false)).IsAuthorized)
             {
-                return TimesheetPeriodSummaryQueryResult.NotFoundOrDenied(summaryDecision);
+                return TimesheetPeriodSummaryQueryResult.NotFoundOrDenied(tenantDecision);
             }
         }
 
@@ -90,59 +97,85 @@ public sealed class TimesheetPeriodSummaryQueryService
         catch (Exception) when (!cancellationToken.IsCancellationRequested)
         {
             // A missing projection cannot erase an admitted operation.
+            PeriodRecoveryDiagnostics.Observe(_logger, "summary-projection", "unavailable");
         }
 
-        if (projected is not null && (projected.Tenant != tenant || projected.TimesheetPeriodId != timesheetPeriodId))
+        if (projected is not null && (projected.Tenant != tenant || projected.TimesheetPeriodId != timesheetPeriodId
+            || projected.ProjectionFreshness is null || projected.IncludedTimeEntryIds is null
+            || projected.IncludedTimeEntryIds.Any(id => !TimesheetPeriodLineage.IsEntryOwner(id))))
         {
             projected = null;
         }
 
-        contributor ??= projected?.Contributor;
-        if (contributor is null)
+        if (_recovery is null)
         {
-            return TimesheetPeriodSummaryQueryResult.NotFoundOrDenied(tenantDecision);
+            if (projected?.Contributor is not { } projectedContributor
+                || !(await _accessGuard.AuthorizeAsync(
+                    new(context, TimesheetsOperation.ProjectionRead) { Contributor = projectedContributor },
+                    cancellationToken).ConfigureAwait(false)).IsAuthorized)
+            {
+                return TimesheetPeriodSummaryQueryResult.NotFoundOrDenied(tenantDecision);
+            }
+
+            return TimesheetPeriodSummaryQueryResult.Disclosed(Withhold(projected));
         }
 
-        summaryDecision ??= await _accessGuard.AuthorizeAsync(
-            new TimesheetsAuthorizationRequest(context, TimesheetsOperation.ProjectionRead) { Contributor = contributor },
-            cancellationToken).ConfigureAwait(false);
-        if (!summaryDecision.IsAuthorized)
-        {
-            return TimesheetPeriodSummaryQueryResult.NotFoundOrDenied(summaryDecision);
-        }
-
-        if (journal is not { Submission: { } submission } || _recovery is null)
-        {
-            return TimesheetPeriodSummaryQueryResult.Disclosed(Withhold(projected!, fallback));
-        }
-
+        var submission = journal!.Submission!;
         TimesheetPeriodSubmitted header = submission.PeriodDecision.Submitted!;
         bool matchesHeader = MatchesHeader(projected, header);
         TimesheetPeriodSummaryReadModel summary = matchesHeader
-            ? Withhold(projected!, fallback)
+            ? Withhold(projected!)
             : new(header.TimesheetPeriodId, header.Tenant, header.Contributor, header.Submitter, header.SubmittedAtUtc,
                 header.PeriodKind, header.PeriodKey, header.LocalStartDate, header.LocalEndDate,
                 header.TenantTimeZoneId, header.IncludedTimeEntryIds, TimesheetPeriodApprovalState.Unknown,
                 ProjectionFreshnessMetadata.Unavailable());
 
+        // Cache successful and failed observations alike, for this request only. Each
+        // admission still independently checks its historical cut and disclosure scope.
+        Dictionary<TimeEntryId, Task<PeriodEntryHistory>> observations = [];
+        Task<PeriodEntryHistory> Observe(TimeEntryId id)
+        {
+            if (!observations.TryGetValue(id, out var owner))
+            {
+                owner = _recovery.ReadEntryAsync(tenant, id, cancellationToken);
+                observations.Add(id, owner);
+            }
+
+            return owner;
+        }
+
         var submitted = await _recovery.ReconcileAsync(context, submission, journal.SubmissionWritten,
-            TimesheetsOperation.ProjectionRead, cancellationToken).ConfigureAwait(false);
+            TimesheetsOperation.ProjectionRead, cancellationToken, Observe).ConfigureAwait(false);
         PeriodOperationReconciliation? reviewed = journal.Review is { } review
             ? await _recovery.ReconcileAsync(context, review, journal.ReviewWritten,
-                TimesheetsOperation.ProjectionRead, cancellationToken).ConfigureAwait(false)
+                TimesheetsOperation.ProjectionRead, cancellationToken, Observe).ConfigureAwait(false)
             : null;
 
-        bool submissionCompleted = submitted.Status == TimesheetPeriodOperationStatus.Completed;
-        bool reviewCompleted = submissionCompleted && reviewed?.Status == TimesheetPeriodOperationStatus.Completed;
-        var verifiedEntries = reviewed?.VerifiedEntries ?? submitted.VerifiedEntries;
-        var decision = reviewCompleted && verifiedEntries.Count == header.IncludedTimeEntryIds.Count
+        int rosterCount = header.IncludedTimeEntryIds.Count;
+        var submissionStatus = DisclosableStatus(submitted, rosterCount);
+        bool submissionCompleted = submissionStatus == TimesheetPeriodOperationStatus.Completed;
+        var reviewStatus = reviewed is null ? TimesheetPeriodOperationStatus.NotAdmitted
+            : reviewed.Status == TimesheetPeriodOperationStatus.Conflict ? reviewed.Status
+            : !submissionCompleted ? submissionStatus : DisclosableStatus(reviewed, rosterCount);
+        bool reviewCompleted = reviewStatus == TimesheetPeriodOperationStatus.Completed;
+        var disclosableSubmissions = submitted.VerifiedEntries.Select(item => item.TimeEntryId).ToHashSet();
+        var verifiedEntries = reviewed is null ? submitted.VerifiedEntries
+            : reviewed.VerifiedEntries.Where(item => disclosableSubmissions.Contains(item.TimeEntryId)).ToArray();
+        var decision = reviewCompleted
             ? journal.Review!.PeriodDecision.ToReviewEvidence() : null;
         var projectedDecision = matchesHeader ? projected!.ProjectedPeriodDecision ?? projected.PeriodDecision : null;
+        var projectedState = projected?.ProjectedPeriodState ?? TimesheetPeriodApprovalState.Unknown;
+        if (matchesHeader && projectedState == TimesheetPeriodApprovalState.Unknown)
+        {
+            projectedState = projected!.PeriodState;
+        }
         return TimesheetPeriodSummaryQueryResult.Disclosed(summary with
         {
-            SubmissionStatus = submitted.Status,
-            ReviewStatus = reviewed is null ? TimesheetPeriodOperationStatus.NotAdmitted
-                : submissionCompleted ? reviewed.Status : submitted.Status,
+            SubmissionStatus = submissionStatus,
+            ReviewStatus = reviewStatus,
+            ProjectedPeriodState = matchesHeader && (projectedState == TimesheetPeriodApprovalState.Submitted
+                || decision is not null && projectedState == decision.PeriodState)
+                ? projectedState : TimesheetPeriodApprovalState.Unknown,
             PeriodState = reviewCompleted ? journal.State.PeriodState
                 : submissionCompleted ? TimesheetPeriodApprovalState.Submitted : TimesheetPeriodApprovalState.Unknown,
             PeriodDecision = decision,
@@ -154,16 +187,19 @@ public sealed class TimesheetPeriodSummaryQueryService
         });
     }
 
-    private static TimesheetPeriodSummaryReadModel Withhold(TimesheetPeriodSummaryReadModel projected,
-        TimesheetPeriodOperationStatus status) => projected with
+    private static TimesheetPeriodOperationStatus DisclosableStatus(PeriodOperationReconciliation proof, int rosterCount)
+        => proof.Status == TimesheetPeriodOperationStatus.Completed && proof.VerifiedEntries.Count != rosterCount
+            ? TimesheetPeriodOperationStatus.Unavailable : proof.Status;
+
+    private static TimesheetPeriodSummaryReadModel Withhold(TimesheetPeriodSummaryReadModel projected) => projected with
     {
-        ProjectedPeriodState = projected.ProjectedPeriodState == TimesheetPeriodApprovalState.Unknown
-            ? projected.PeriodState : projected.ProjectedPeriodState,
+        ProjectedPeriodState = TimesheetPeriodApprovalState.Unknown,
         ProjectedPeriodDecision = null,
         PeriodState = TimesheetPeriodApprovalState.Unknown,
-        SubmissionStatus = status,
-        ReviewStatus = status,
+        SubmissionStatus = TimesheetPeriodOperationStatus.Unavailable,
+        ReviewStatus = TimesheetPeriodOperationStatus.Unavailable,
         PeriodDecision = null,
+        BlockingGuidance = [],
         AffectedEntryIds = [],
         EntrySummaries = [],
         IncompleteEntryEvidenceIds = projected.IncludedTimeEntryIds

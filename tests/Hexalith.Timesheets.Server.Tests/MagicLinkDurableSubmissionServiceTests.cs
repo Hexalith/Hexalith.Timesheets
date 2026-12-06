@@ -123,6 +123,86 @@ public sealed class MagicLinkDurableSubmissionServiceTests
         await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
     }
 
+    /// <summary>Retries transient observations for the same transport attempt and never dispatches it again.</summary>
+    [Theory]
+    [InlineData(408)]
+    [InlineData(429)]
+    [InlineData(503)]
+    public async Task ScopedDispatchRetriesTransientStatusReadsWithoutRedispatch(int statusCode)
+    {
+        const string Correlation = "scoped-period-step";
+        IEventStoreGatewayClient gateway = GatewayWithAcceptedSubmission();
+        var statusMessageIds = new List<string>();
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                string messageId = call.ArgAt<string>(1);
+                statusMessageIds.Add(messageId);
+                return statusMessageIds.Count switch
+                {
+                    1 => Task.FromException<CommandStatusQueryResponse?>(new EventStoreGatewayException(statusCode, "fixture")),
+                    2 => Task.FromResult<CommandStatusQueryResponse?>(null),
+                    _ => Task.FromResult<CommandStatusQueryResponse?>(new(Correlation, nameof(CommandStatus.Completed),
+                        (int)CommandStatus.Completed, null, messageId))
+                };
+            });
+        var clock = new PollingTestTimeProvider();
+        var service = new MagicLinkDurableSubmissionService(gateway,
+            Options.Create(new MagicLinkSubmissionPollingOptions
+            {
+                Timeout = TimeSpan.FromMilliseconds(80), PollInterval = TimeSpan.FromMilliseconds(10)
+            }), null, clock);
+        CancellationToken token = TestContext.Current.CancellationToken;
+        Task dispatch = service.DispatchScopedStepAsync(Correlation, "tenant-1", "time-entry-1", Intent(), token);
+
+        for (int poll = 0; poll < 2; poll++)
+        {
+            dispatch.IsCompleted.ShouldBeFalse();
+            await clock.WaitForPollAsync(token);
+            clock.Advance(TimeSpan.FromMilliseconds(10));
+        }
+
+        await dispatch.WaitAsync(TimeSpan.FromSeconds(2), token);
+        statusMessageIds.Count.ShouldBe(3);
+        string attemptedId = statusMessageIds.Distinct().ShouldHaveSingleItem();
+        attemptedId.ShouldNotBe(Correlation);
+        await gateway.Received(1).SubmitWorkloadCommandAsync(
+            Arg.Is<SubmitCommandRequest>(request => request.MessageId == attemptedId && request.CorrelationId == Correlation),
+            Arg.Any<CancellationToken>());
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        await gateway.DidNotReceive().ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>A stalled scoped status read cannot extend the operation deadline or trigger another submission.</summary>
+    [Fact]
+    public async Task ScopedDispatchStopsStatusReadAtOriginalDeadline()
+    {
+        IEventStoreGatewayClient gateway = GatewayWithAcceptedSubmission();
+        var stalled = new TaskCompletionSource<CommandStatusQueryResponse?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken statusToken = default;
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                statusToken = call.ArgAt<CancellationToken>(2);
+                return stalled.Task;
+            });
+        var clock = new PollingTestTimeProvider();
+        TimeSpan timeout = TimeSpan.FromMilliseconds(80);
+        var service = new MagicLinkDurableSubmissionService(gateway,
+            Options.Create(new MagicLinkSubmissionPollingOptions { Timeout = timeout, PollInterval = TimeSpan.FromMilliseconds(10) }),
+            null, clock);
+        CancellationToken token = TestContext.Current.CancellationToken;
+        Task dispatch = service.DispatchScopedStepAsync("scoped-period-step", "tenant-1", "time-entry-1", Intent(), token);
+        dispatch.IsCompleted.ShouldBeFalse();
+
+        clock.Advance(timeout);
+        await dispatch.WaitAsync(TimeSpan.FromSeconds(2), token);
+
+        statusToken.IsCancellationRequested.ShouldBeTrue();
+        await gateway.Received(1).GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

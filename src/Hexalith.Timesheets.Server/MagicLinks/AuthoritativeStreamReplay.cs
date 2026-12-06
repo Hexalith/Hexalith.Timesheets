@@ -47,7 +47,8 @@ internal static class AuthoritativeStreamReplay
                 return [];
             }
 
-            if (!string.Equals(page.Tenant, tenant.TenantId, StringComparison.Ordinal)
+            if (page is null || page.Metadata is null || page.Events is null || page.Events.Any(item => item is null)
+                || !string.Equals(page.Tenant, tenant.TenantId, StringComparison.Ordinal)
                 || !string.Equals(page.Domain, TimesheetsEventStoreIntegration.DomainName, StringComparison.Ordinal)
                 || !string.Equals(page.AggregateId, aggregateId, StringComparison.Ordinal)
                 || page.Metadata.FromSequence != fromSequence

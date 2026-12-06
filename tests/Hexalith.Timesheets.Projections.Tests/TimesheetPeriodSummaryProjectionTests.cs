@@ -1,5 +1,9 @@
-using Hexalith.Timesheets.Contracts.Events.TimeEntries;
+using System.Text;
+
+using Hexalith.EventStore.Contracts.Events;
+using Hexalith.EventStore.Contracts.Security;
 using Hexalith.Timesheets.Contracts.Events.MagicLinks;
+using Hexalith.Timesheets.Contracts.Events.TimeEntries;
 using Hexalith.Timesheets.Contracts.Events.TimesheetPeriods;
 using Hexalith.Timesheets.Contracts.Models;
 using Hexalith.Timesheets.Contracts.Models.MagicLinks;
@@ -124,6 +128,8 @@ public sealed class TimesheetPeriodSummaryProjectionTests
 
         model.ShouldNotBeNull();
         model.PeriodState.ShouldBe(TimesheetPeriodApprovalState.Unknown);
+        model.SubmissionStatus.ShouldBe(TimesheetPeriodOperationStatus.Unavailable);
+        model.ReviewStatus.ShouldBe(TimesheetPeriodOperationStatus.Unavailable);
         model.ProjectedPeriodState.ShouldBe(TimesheetPeriodApprovalState.Submitted);
         model.PeriodKind.ShouldBe(TimesheetPeriodKind.Monthly);
         model.PeriodKey.ShouldBe("2026-06");
@@ -137,6 +143,157 @@ public sealed class TimesheetPeriodSummaryProjectionTests
         model.EntrySummaries.Single(item => item.TimeEntryId == draft).ProjectionFreshness.Cursor.ShouldBe("entry:1");
         model.EntrySummaries.Single(item => item.TimeEntryId == submitted).ProjectionFreshness.Cursor.ShouldBe("entry:2");
         model.IncompleteEntryEvidenceIds.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(ProjectionFreshness.Rebuilding, ProjectionFreshnessState.Rebuilding)]
+    [InlineData(ProjectionFreshness.Unavailable, ProjectionFreshnessState.Unavailable)]
+    [InlineData(ProjectionFreshness.Unknown, ProjectionFreshnessState.Unknown)]
+    [InlineData(ProjectionFreshness.Degraded, ProjectionFreshnessState.Degraded)]
+    public void UnusableCheckpointDoesNotPublishEntryCursor(ProjectionFreshness checkpoint, ProjectionFreshnessState expected)
+    {
+        TimeEntryId entry = new("entry-1");
+        var model = Projector().Project("tenant-1", PeriodId(),
+            [Event("recorded", 1, Recorded(entry)), Event("period", 2, PeriodSubmitted(entry))],
+            FreshCheckpoint(2) with { Freshness = checkpoint }).ShouldNotBeNull();
+
+        model.ProjectionFreshness.State.ShouldBe(expected);
+        model.ProjectionFreshness.Cursor.ShouldBeNull();
+        var summary = model.EntrySummaries.ShouldHaveSingleItem();
+        summary.ProjectionFreshness.State.ShouldBe(expected);
+        summary.ProjectionFreshness.Cursor.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReasonFreeRejectionMarkerFillsOnlyItsOwnerSequence(bool hasProtectionMetadata)
+    {
+        TimeEntryId entry = new("entry-1");
+        TimeEntryId sibling = new("entry-2");
+        string? protection = hasProtectionMetadata
+            ? EventStorePayloadProtectionMetadataCarrier.Serialize(EventStorePayloadProtectionMetadata.Unprotected()) : null;
+        var model = Projector().Project("tenant-1", PeriodId(),
+            [Event("recorded", 1, Recorded(entry)), Event("sibling-recorded", 1, Recorded(sibling)),
+                Event("rejection", 2, Marker(MarkerMetadata(entry), "{}", protection)),
+                Event("submitted", 3, EntrySubmitted(entry)), Event("period", 2, PeriodSubmitted(entry, sibling))],
+            FreshCheckpoint(3)).ShouldNotBeNull();
+
+        model.IncompleteEntryEvidenceIds.ShouldBeEmpty();
+        var summaries = model.EntrySummaries.ToDictionary(item => item.TimeEntryId);
+        summaries[entry].ApprovalState.ShouldBe(TimeEntryApprovalState.Submitted);
+        summaries[entry].ProjectionFreshness.Cursor.ShouldBe("entry:3");
+        summaries[sibling].ApprovalState.ShouldBe(TimeEntryApprovalState.Draft);
+        summaries[sibling].ProjectionFreshness.Cursor.ShouldBe("entry:1");
+    }
+
+    [Theory]
+    [InlineData("nonempty", false)]
+    [InlineData("nonempty", true)]
+    [InlineData("different-owner", false)]
+    [InlineData("different-owner", true)]
+    public void DuplicateMessageCannotHideAnIncompatibleRejectionMarker(string conflict, bool reverse)
+    {
+        TimeEntryId entry = new("entry-1");
+        var metadata = MarkerMetadata(entry);
+        var valid = Event("rejection", 2, Marker(metadata));
+        var invalid = Event("rejection", 2, conflict == "nonempty"
+            ? Marker(metadata, "{\"reason\":\"private\"}")
+            : Marker(metadata with { AggregateId = "other-owner" }));
+        TimesheetPeriodProjectionEvent[] deliveries = reverse ? [invalid, valid] : [valid, invalid];
+
+        var exception = Should.Throw<InvalidOperationException>(() => Projector().Project("tenant-1", PeriodId(),
+            [Event("recorded", 1, Recorded(entry)), .. deliveries, Event("submitted", 3, EntrySubmitted(entry)),
+                Event("period", 2, PeriodSubmitted(entry))], FreshCheckpoint(3)));
+        exception.Message.ShouldBe(conflict == "nonempty"
+            ? "Time Entry rejection envelope does not contain a reason-free marker."
+            : "Time Entry rejection message has conflicting deliveries.");
+    }
+
+    [Fact]
+    public void ExactDuplicateRejectionMarkersContributeOnlyOneSequence()
+    {
+        TimeEntryId entry = new("entry-1");
+        var metadata = MarkerMetadata(entry);
+        var model = Projector().Project("tenant-1", PeriodId(),
+            [Event("recorded", 1, Recorded(entry)), Event("rejection", 2, Marker(metadata)),
+                Event("rejection", 2, Marker(metadata)), Event("submitted", 3, EntrySubmitted(entry)),
+                Event("period", 2, PeriodSubmitted(entry))], FreshCheckpoint(3)).ShouldNotBeNull();
+
+        model.IncompleteEntryEvidenceIds.ShouldBeEmpty();
+        model.EntrySummaries.ShouldHaveSingleItem().ProjectionFreshness.Cursor.ShouldBe("entry:3");
+    }
+
+    [Fact]
+    public void RejectionWithoutEventStoreEnvelopeCannotFillAnOwnerSequence()
+    {
+        TimeEntryId entry = new("entry-1");
+        var model = Projector().Project("tenant-1", PeriodId(),
+            [Event("recorded", 1, Recorded(entry)), Event("rejection", 2, new MagicLinkCommitRejected()),
+                Event("submitted", 3, EntrySubmitted(entry)), Event("period", 2, PeriodSubmitted(entry))],
+            FreshCheckpoint(3)).ShouldNotBeNull();
+
+        model.IncompleteEntryEvidenceIds.ShouldBe([entry]);
+        model.EntrySummaries.ShouldHaveSingleItem().ProjectionFreshness.Cursor.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("tenant")]
+    [InlineData("domain")]
+    [InlineData("sequence")]
+    [InlineData("message")]
+    [InlineData("aggregate")]
+    [InlineData("metadata-version")]
+    [InlineData("payload-version")]
+    [InlineData("format")]
+    public void RejectsMarkerWithIncompatibleEnvelopeProvenance(string invalidField)
+    {
+        TimeEntryId entry = new("entry-1");
+        var metadata = MarkerMetadata(entry);
+        metadata = invalidField switch
+        {
+            "tenant" => metadata with { TenantId = "tenant-2" },
+            "domain" => metadata with { Domain = "other-domain" },
+            "sequence" => MarkerMetadata(entry, sequence: 3),
+            "message" => MarkerMetadata(entry, messageId: "different-message"),
+            "aggregate" => metadata with { AggregateId = null! },
+            "metadata-version" => MarkerMetadata(entry, version: 2),
+            "payload-version" => metadata with { PayloadVersion = 2 },
+            "format" => metadata with { SerializationFormat = "binary" },
+            _ => throw new ArgumentOutOfRangeException(nameof(invalidField))
+        };
+
+        AssertInvalidMarker(entry, Marker(metadata)).Message
+            .ShouldBe("Time Entry rejection envelope does not match the delivered evidence.");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not-json")]
+    [InlineData("{\"state\":\"Protected\",\"metadataVersion\":1,\"scheme\":\"example\"}")]
+    [InlineData("{\"state\":\"ProviderOpaque\",\"metadataVersion\":1}")]
+    [InlineData("{\"state\":\"Unprotected\",\"metadataVersion\":2}")]
+    public void RejectsMarkerWithoutRecognizedUnprotectedPayload(string protection)
+    {
+        TimeEntryId entry = new("entry-1");
+
+        AssertInvalidMarker(entry, Marker(MarkerMetadata(entry), "{}", protection)).Message
+            .ShouldBe("Time Entry rejection envelope does not match the delivered evidence.");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not-json")]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("{\"reason\":\"protected text\"}")]
+    public void NormalizesMarkerPayloadFailuresWithoutRetainingThePayload(string payload)
+    {
+        TimeEntryId entry = new("entry-1");
+        var exception = AssertInvalidMarker(entry, Marker(MarkerMetadata(entry), payload));
+
+        exception.Message.ShouldBe("Time Entry rejection envelope does not contain a reason-free marker.");
+        exception.InnerException.ShouldBeNull();
     }
 
     [Fact]
@@ -309,6 +466,22 @@ public sealed class TimesheetPeriodSummaryProjectionTests
 
     private static TimesheetPeriodProjectionEvent Event(string messageId, long sequence, object payload)
         => new(messageId, sequence, payload, "tenant-1");
+
+    private static EventMetadata MarkerMetadata(TimeEntryId entry, string messageId = "rejection", long sequence = 2, int version = 1)
+        => new(messageId, entry.Value, "timesheets", "tenant-1", "timesheets", sequence, sequence,
+            new DateTimeOffset(2026, 6, 19, 12, 0, 0, TimeSpan.Zero), "correlation-1", "command-1", "actor-1",
+            "1.0.0", typeof(MagicLinkCommitRejected).FullName!, version, "JSON");
+
+    private static EventEnvelope Marker(EventMetadata metadata, string payload = "{}", string? protection = null)
+        => new(metadata, Encoding.UTF8.GetBytes(payload), protection is null ? null : new Dictionary<string, string>
+        {
+            [EventStorePayloadProtectionMetadataCarrier.ExtensionKey] = protection
+        });
+
+    private static InvalidOperationException AssertInvalidMarker(TimeEntryId entry, EventEnvelope marker)
+        => Should.Throw<InvalidOperationException>(() => Projector().Project("tenant-1", PeriodId(),
+            [Event("recorded", 1, Recorded(entry)), Event("rejection", 2, marker),
+                Event("submitted", 3, EntrySubmitted(entry)), Event("period", 2, PeriodSubmitted(entry))], FreshCheckpoint(3)));
 
     private static TimesheetPeriodSubmitted PeriodSubmitted(params TimeEntryId[] ids)
         => new(

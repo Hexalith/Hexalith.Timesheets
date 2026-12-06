@@ -282,6 +282,19 @@ public sealed class TimesheetPeriodAggregateTests
     }
 
     [Fact]
+    public void RejectionReportsMissingAndDuplicateSelectionsTogether()
+    {
+        var command = RejectCommand();
+        var selected = command.RejectedEntries.Single();
+        var rejection = SingleRejection(TimesheetPeriod.Handle(
+            command with { RejectedEntries = [selected, null!, selected] }, SubmittedState(),
+            Approver(), Tenant(), DecidedAtUtc(), AuthoritySource(ApprovalAuthorityAction.PeriodRejection)));
+
+        rejection.FieldErrors.ShouldContain(error => error.Field == "rejectedEntries[1].timeEntryId" && error.Code == "required");
+        rejection.FieldErrors.ShouldContain(error => error.Field == "rejectedEntries" && error.Code == "distinct");
+    }
+
+    [Fact]
     public void ApproveDuplicateSamePeriodDecisionIsNoop()
     {
         TimesheetPeriodState state = SubmittedState();

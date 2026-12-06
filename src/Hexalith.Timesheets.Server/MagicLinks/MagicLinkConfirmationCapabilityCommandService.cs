@@ -851,6 +851,16 @@ public sealed class MagicLinkConfirmationCapabilityCommandService
         ActivityTypeId activityTypeId,
         ActivityTypeCatalogReadModel catalog,
         out TimesheetsDomainResult? rejection)
+        => IsAllowedByProjectPolicy(tenant, target, activityTypeId, ActivityTypeScope.Tenant, catalog, out rejection);
+
+    /// <summary>Checks the allowlist for the selected Activity Type's established ownership scope.</summary>
+    internal static bool IsAllowedByProjectPolicy(
+        TenantReference? tenant,
+        TimeEntryTargetReference target,
+        ActivityTypeId activityTypeId,
+        ActivityTypeScope scope,
+        ActivityTypeCatalogReadModel catalog,
+        out TimesheetsDomainResult? rejection)
     {
         rejection = null;
         // A Work identifier provides no Project authority. Apply no inferred Project lookup.
@@ -878,7 +888,9 @@ public sealed class MagicLinkConfirmationCapabilityCommandService
         }
 
         if (matches is [{ IsRestricted: true } restriction]
-            && !restriction.AllowedTenantActivityTypeIds.Contains(activityTypeId))
+            && !(scope == ActivityTypeScope.Tenant
+                ? restriction.AllowedTenantActivityTypeIds.Contains(activityTypeId)
+                : scope == ActivityTypeScope.Project && restriction.AllowedProjectActivityTypeIds.Contains(activityTypeId)))
         {
             rejection = Reject(TimesheetsRejectionCode.ActivityTypeScopeMismatch,
                 "Activity Type is excluded by Project policy.", "activityTypeId", "project-restricted");

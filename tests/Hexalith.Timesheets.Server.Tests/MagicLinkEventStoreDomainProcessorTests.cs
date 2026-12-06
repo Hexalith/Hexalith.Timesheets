@@ -25,6 +25,7 @@ using Hexalith.Timesheets.Server.Policies;
 using Hexalith.Timesheets.Server.Runtime;
 using Hexalith.Timesheets.Server.TimeEntries;
 using Hexalith.Timesheets.Server.TimeEntries.Commands;
+using Hexalith.Timesheets.Server.TimesheetPeriods;
 
 using Shouldly;
 using NSubstitute;
@@ -715,6 +716,42 @@ public sealed class MagicLinkEventStoreDomainProcessorTests
         owner.IsRecorded.ShouldBeTrue();
         owner.ServiceDate.ShouldBe(command.ServiceDate);
         owner.BillableState.ShouldBe(billableState);
+    }
+
+    /// <summary>A verified non-period owner command cannot write a domain event or a rejection into a period journal.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task ReservedPeriodOwnerIsIsolatedFromNonPeriodCommands(bool upperCase, bool unknownCommand)
+    {
+        string ownerId = TimesheetPeriodLineage.Owner(new("week-1"));
+        if (upperCase)
+        {
+            ownerId = ownerId.ToUpperInvariant();
+        }
+
+        TimeEntryRecorded recorded = Recorded() with { TimeEntryId = new(ownerId) };
+        var catalog = new ActivityTypeCatalogReadModel([new(recorded.ActivityTypeId, ActivityTypeScope.Tenant,
+            null, "Delivery", true, BillableState.Billable)], ProjectionFreshnessMetadata.Fresh);
+        var (loader, service, external, guard) = ExpiryDependencies(partyAllowed: true, catalog: catalog);
+        var processor = new MagicLinkEventStoreDomainProcessor(loader, service, external, TimeProvider.System);
+        var command = new SubmitExternalTimeEntry(recorded.TimeEntryId, recorded.Target, recorded.Contributor,
+            recorded.ActivityTypeId, recorded.ServiceDate, recorded.DurationMinutes, recorded.BillableState,
+            new("external", "source-1"));
+        var intent = new CommitTimeEntryRecord(command, new("tenant-1"), recorded.Contributor, DateTimeOffset.UnixEpoch);
+        CommandEnvelope envelope = Envelope(unknownCommand ? "unknown-command" : typeof(CommitTimeEntryRecord).FullName!) with
+        {
+            AggregateId = ownerId,
+            Payload = JsonSerializer.SerializeToUtf8Bytes(intent, JsonSerializerOptions.Web)
+        };
+
+        DomainResult result = await processor.ProcessAsync(envelope, null, TestContext.Current.CancellationToken);
+
+        result.IsRejection.ShouldBeFalse();
+        result.Events.ShouldBeEmpty();
+        await guard.DidNotReceive().AuthorizeAsync(Arg.Any<TimesheetsAuthorizationRequest>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
