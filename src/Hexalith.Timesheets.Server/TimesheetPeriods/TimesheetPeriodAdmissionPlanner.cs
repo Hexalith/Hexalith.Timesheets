@@ -110,8 +110,9 @@ internal sealed class TimesheetPeriodAdmissionPlanner(
                 TimesheetPeriodApprovalCommandService.SafeAuthority(authorization), null, [], []));
         }
 
+        var observe = recovery.ObserveEntries(intent.Tenant, token);
         PeriodOperationReconciliation reconciliation = await recovery.ReconcileAsync(context, prior, true,
-            TimesheetsOperation.Command, token).ConfigureAwait(false);
+            TimesheetsOperation.Command, token, observe).ConfigureAwait(false);
         if (reconciliation.Status != TimesheetPeriodOperationStatus.Completed)
         {
             const string guidance = "Refresh the period evidence before reviewing.";
@@ -126,7 +127,12 @@ internal sealed class TimesheetPeriodAdmissionPlanner(
         }
 
         IReadOnlyList<TimeEntryId> roster = journal.State.IncludedTimeEntryIds;
-        var reviewOwners = await ReadRosterAsync(intent.Tenant, roster, token).ConfigureAwait(false);
+        Dictionary<TimeEntryId, PeriodEntryHistory?> reviewOwners = [];
+        foreach (TimeEntryId id in roster)
+        {
+            reviewOwners.Add(id, await observe(id).ConfigureAwait(false));
+        }
+
         var reviewStates = States(reviewOwners);
         TimesheetPeriodSummaryReadModel? summary = await summaries.ReadAsync(context, intent.PeriodId, token).ConfigureAwait(false);
         if (summary is not null && (summary.EntrySummaries is null || summary.EntrySummaries.Any(item =>

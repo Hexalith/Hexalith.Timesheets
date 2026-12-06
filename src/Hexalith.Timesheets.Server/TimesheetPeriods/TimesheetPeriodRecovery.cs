@@ -1,3 +1,4 @@
+using Hexalith.EventStore.Contracts.Commands;
 using Hexalith.EventStore.Contracts.Streams;
 using Hexalith.Timesheets.Contracts.Events.TimeEntries;
 using Hexalith.Timesheets.Contracts.Models;
@@ -40,14 +41,53 @@ public sealed class TimesheetPeriodRecovery(
 
         StreamReadEvent[] events = await AuthoritativeStreamReplay.ReadAsync(tenant, id.Value,
             transport.ReadStoredEventsAsync, token, requireExactEvidence: true).ConfigureAwait(false);
+        return FoldEntry(events, tenant, id);
+    }
+
+    /// <summary>Reads exact local evidence without calling back into the active entry actor.</summary>
+    internal static PeriodEntryHistory FoldCurrentEntry(DomainServiceCurrentState? current, TenantReference tenant, TimeEntryId id)
+        => FoldEntry(TimesheetPeriodActorCut.Read(current, tenant, id.Value), tenant, id);
+
+    /// <summary>Shares the same successful or failed read between checks in one read-only phase.</summary>
+    internal Func<TimeEntryId, Task<PeriodEntryHistory>> ObserveEntries(TenantReference tenant, CancellationToken token)
+    {
+        Dictionary<TimeEntryId, Task<PeriodEntryHistory>> observations = [];
+        return id =>
+        {
+            if (!observations.TryGetValue(id, out var owner))
+            {
+                owner = ReadEntryAsync(tenant, id, token);
+                observations.Add(id, owner);
+            }
+
+            return owner;
+        };
+    }
+
+    private static PeriodEntryHistory FoldEntry(StreamReadEvent[] events, TenantReference tenant, TimeEntryId id)
+    {
         var state = TimeEntryOwnerReplay.Fold(events, tenant, id, requireExactEvidence: true);
-        if (state.IsRecorded && (!state.MatchesConfirmationTenant(tenant) || state.TimeEntryId != id))
+        if (state.HasAmbiguousMagicLinkTerminalHistory
+            || state.IsRecorded && (!state.MatchesConfirmationTenant(tenant) || state.TimeEntryId != id))
         {
             throw new InvalidOperationException("Incompatible Time Entry owner history.");
         }
 
         return new(events, state);
     }
+
+    /// <summary>Combines independent evidence without downgrading an authorized conflict or uncertainty.</summary>
+    internal static TimesheetPeriodOperationStatus RequireSubmission(
+        TimesheetPeriodOperationStatus submission, TimesheetPeriodOperationStatus review)
+        => (submission, review) switch
+        {
+            (TimesheetPeriodOperationStatus.Conflict, _) or (_, TimesheetPeriodOperationStatus.Conflict)
+                => TimesheetPeriodOperationStatus.Conflict,
+            (TimesheetPeriodOperationStatus.Unavailable, _) or (_, TimesheetPeriodOperationStatus.Unavailable)
+                => TimesheetPeriodOperationStatus.Unavailable,
+            (TimesheetPeriodOperationStatus.Completed, _) => review,
+            _ => submission
+        };
 
     /// <summary>Rechecks contributor and target authorization for a reconstructed owner.</summary>
     internal ValueTask<TimesheetsAuthorizationDecision> AuthorizeEntryAsync(TimesheetsRequestContext context,
@@ -76,11 +116,13 @@ public sealed class TimesheetPeriodRecovery(
     /// <summary>Reads each owner, checks the admitted cut and effect lineage, and retains only verified entry evidence.</summary>
     internal async Task<PeriodOperationReconciliation> ReconcileAsync(TimesheetsRequestContext context,
         TimesheetPeriodOperationAdmitted admission, bool periodWritten, TimesheetsOperation operation, CancellationToken token,
-        Func<TimeEntryId, Task<PeriodEntryHistory>>? observe = null)
+        Func<TimeEntryId, Task<PeriodEntryHistory>>? observe = null,
+        Func<PeriodEntryEffect, PeriodEntryHistory, Task<bool>>? isReadbackLag = null)
     {
         List<TimeEntryId> missing = [];
         List<TimesheetPeriodEntrySummary> entries = [];
         bool unavailable = false;
+        bool onlyTransientUnavailability = true;
         bool conflict = false;
         foreach (PeriodEntryEffect effect in admission.Entries)
         {
@@ -89,27 +131,31 @@ public sealed class TimesheetPeriodRecovery(
                 PeriodEntryHistory owner = await (observe?.Invoke(effect.EntryId)
                     ?? ReadEntryAsync(admission.Intent.Tenant, effect.EntryId, token)).ConfigureAwait(false);
                 var result = MatchEntry(admission, effect, owner, out var cut);
+                if (cut is null && owner.Events.LongLength < effect.ExpectedSequence && isReadbackLag is not null
+                    && await isReadbackLag(effect, owner).ConfigureAwait(false))
+                {
+                    unavailable = true;
+                    continue;
+                }
+
                 if (cut is null
                     || !(await AuthorizeEntryAsync(context, admission.Intent.Contributor, cut, operation, token)
                         .ConfigureAwait(false)).IsAuthorized)
                 {
                     PeriodRecoveryDiagnostics.Observe(_logger, "entry-scope", "opaque");
                     unavailable = true;
+                    onlyTransientUnavailability = false;
                     continue;
                 }
 
-                // Historical scope establishes the operation's evidence. It does not grant
-                // access to a newer target or contributor, nor may conflict disclose that scope.
                 var current = owner.State;
-                bool canDisclose = current.Contributor == cut.Contributor && current.Target == cut.Target
-                    || current.Contributor is { } currentContributor
-                    && (await AuthorizeEntryAsync(context, currentContributor, current, operation, token)
-                        .ConfigureAwait(false)).IsAuthorized;
+                bool canDisclose = await AuthorizeCurrentEntryAsync(context, cut, current, operation, token).ConfigureAwait(false);
                 if (!canDisclose && (operation != TimesheetsOperation.ProjectionRead
                     || result == TimesheetPeriodOperationStatus.Conflict))
                 {
                     PeriodRecoveryDiagnostics.Observe(_logger, "current-entry-scope", "opaque");
                     unavailable = true;
+                    onlyTransientUnavailability = false;
                     continue;
                 }
 
@@ -140,17 +186,29 @@ public sealed class TimesheetPeriodRecovery(
             }
             catch (Exception exception) when (!token.IsCancellationRequested)
             {
-                PeriodRecoveryDiagnostics.Observe(_logger, "entry-replay", PeriodRecoveryDiagnostics.IsMalformedReplay(exception)
-                    ? "malformed" : "unavailable");
+                bool malformed = PeriodRecoveryDiagnostics.IsMalformedReplay(exception);
+                PeriodRecoveryDiagnostics.Observe(_logger, "entry-replay", malformed ? "malformed" : "unavailable");
                 unavailable = true;
+                onlyTransientUnavailability &= !malformed
+                    && MagicLinkDurableSubmissionService.IsRetryableGatewayFailure(exception, token, includeAllServerErrors: true);
             }
         }
 
         return new(conflict ? TimesheetPeriodOperationStatus.Conflict
             : unavailable ? TimesheetPeriodOperationStatus.Unavailable
             : !periodWritten || missing.Count > 0 ? TimesheetPeriodOperationStatus.Pending
-            : TimesheetPeriodOperationStatus.Completed, periodWritten, missing, entries);
+            : TimesheetPeriodOperationStatus.Completed, periodWritten, missing, entries)
+        {
+            HasOnlyTransientUnavailability = unavailable && onlyTransientUnavailability && !conflict
+        };
     }
+
+    /// <summary>Rechecks a changed owner scope before disclosing evidence about it.</summary>
+    internal async ValueTask<bool> AuthorizeCurrentEntryAsync(TimesheetsRequestContext context, TimeEntryState cut,
+        TimeEntryState current, TimesheetsOperation operation, CancellationToken token)
+        => current.Contributor == cut.Contributor && current.Target == cut.Target
+            || current.Contributor is { } currentContributor
+            && (await AuthorizeEntryAsync(context, currentContributor, current, operation, token).ConfigureAwait(false)).IsAuthorized;
 
     /// <summary>Proves an effect at its exact sequence or a pre-submitted member at the admitted history cut.</summary>
     internal static TimesheetPeriodOperationStatus MatchEntry(
@@ -166,7 +224,7 @@ public sealed class TimesheetPeriodRecovery(
 
         cut = TimeEntryOwnerReplay.Fold(history[..(int)effect.ExpectedSequence], intent.Tenant,
             effect.EntryId, requireExactEvidence: true);
-        if (!cut.IsRecorded || cut.Contributor != intent.Contributor
+        if (!cut.IsRecorded || cut.Contributor != intent.Contributor || cut.HasAmbiguousMagicLinkTerminalHistory
             || !cut.MatchesConfirmationTenant(intent.Tenant))
         {
             return TimesheetPeriodOperationStatus.Conflict;
@@ -187,10 +245,7 @@ public sealed class TimesheetPeriodRecovery(
                 return TimesheetPeriodOperationStatus.Conflict;
             }
 
-            var recorded = history[preSubmitted.Sequence - 1];
-            return recorded.MessageId == preSubmitted.MessageId && recorded.CorrelationId == preSubmitted.CorrelationId
-                && recorded.CausationId == preSubmitted.CausationId && recorded.UserId == preSubmitted.UserId
-                && Equals(TimeEntryOwnerReplay.ReadOwnerEvent(recorded, intent.Tenant, effect.EntryId, true), preSubmitted.Event)
+            return PreSubmitted(intent.Tenant, effect.EntryId, history, (int)effect.ExpectedSequence) == preSubmitted
                 ? TimesheetPeriodOperationStatus.Completed : TimesheetPeriodOperationStatus.Conflict;
         }
 
@@ -215,13 +270,19 @@ public sealed class TimesheetPeriodRecovery(
 
     /// <summary>Gets the last submission transition which established the current admitted entry state.</summary>
     internal static PeriodEntrySubmissionEvidence? PreSubmitted(TenantReference tenant, TimeEntryId id, PeriodEntryHistory owner)
+        => PreSubmitted(tenant, id, owner.Events, owner.Events.Length);
+
+    private static PeriodEntrySubmissionEvidence? PreSubmitted(TenantReference tenant, TimeEntryId id,
+        StreamReadEvent[] history, int cutSequence)
     {
-        foreach (StreamReadEvent item in owner.Events.Reverse())
+        for (int i = cutSequence - 1; i >= 0; i--)
         {
-            if (TimeEntryOwnerReplay.ReadOwnerEvent(item, tenant, id, true) is TimeEntrySubmitted submitted
-                && submitted.ApprovalState == TimeEntryApprovalState.Submitted)
+            var item = history[i];
+            if (TimeEntryOwnerReplay.ReadOwnerEvent(item, tenant, id, true) is TimeEntrySubmitted submitted)
             {
-                return new(item.SequenceNumber, item.MessageId, item.CorrelationId, item.CausationId, item.UserId, submitted);
+                return submitted.ApprovalState == TimeEntryApprovalState.Submitted
+                    ? new(item.SequenceNumber, item.MessageId, item.CorrelationId, item.CausationId, item.UserId, submitted)
+                    : null;
             }
         }
 

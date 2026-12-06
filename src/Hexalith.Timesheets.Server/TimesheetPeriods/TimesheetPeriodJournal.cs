@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text.Json;
 
 using Hexalith.EventStore.Contracts.Commands;
-using Hexalith.EventStore.Contracts.Security;
 using Hexalith.EventStore.Contracts.Streams;
 using Hexalith.Timesheets.Contracts.Events.TimeEntries;
 using Hexalith.Timesheets.Contracts.Events.TimesheetPeriods;
@@ -38,42 +37,19 @@ internal sealed class TimesheetPeriodJournal
     internal PartyReference? Contributor => Submission?.Intent.Contributor;
 
     /// <summary>Uses the currently serialized actor turn instead of querying its locked owner stream.</summary>
-    internal static TimesheetPeriodJournal FoldCurrent(DomainServiceCurrentState? current, TenantReference tenant, TimesheetPeriodId id,
-        string domain)
-    {
-        if (current is null)
-        {
-            return new();
-        }
-
-        string owner = TimesheetPeriodLineage.Owner(id);
-        if (current.LastSnapshotSequence != 0 || current.SnapshotState is not null
-            || current.CurrentSequence != current.Events.Count
-            || current.Events.Where((item, index) => item.Metadata.SequenceNumber != index + 1
-                || item.Metadata.TenantId != tenant.TenantId || item.Metadata.Domain != domain
-                || item.Metadata.AggregateId != owner).Any())
-        {
-            throw InvalidJournal();
-        }
-
-        return Fold(current.Events.Select(item => new StreamReadEvent(item.Metadata.SequenceNumber,
-            item.Metadata.EventTypeName, item.Payload, item.Metadata.SerializationFormat, item.Metadata.MetadataVersion,
-            item.Metadata.MessageId, item.Metadata.CorrelationId, item.Metadata.CausationId, item.Metadata.Timestamp,
-            item.Metadata.UserId, EventStorePayloadProtectionMetadataCarrier.Read(item.Extensions))
-        {
-            PayloadVersion = item.Metadata.PayloadVersion,
-            GlobalPosition = item.Metadata.GlobalPosition
-        }).ToArray(), tenant, id);
-    }
+    internal static TimesheetPeriodJournal FoldCurrent(DomainServiceCurrentState? current, TenantReference tenant, TimesheetPeriodId id)
+        => Fold(TimesheetPeriodActorCut.Read(current, tenant, TimesheetPeriodLineage.Owner(id)), tenant, id);
 
     /// <summary>Validates journal order, binding and the kind and exact payload of each grouped effect.</summary>
     internal static TimesheetPeriodJournal Fold(StreamReadEvent[] events, TenantReference tenant, TimesheetPeriodId id)
     {
         var journal = new TimesheetPeriodJournal();
+        HashSet<string> messageIds = new(StringComparer.Ordinal);
         foreach (StreamReadEvent item in events)
         {
             if (item is null || item.SequenceNumber != journal.Sequence + 1
-                || string.IsNullOrWhiteSpace(item.EventTypeName))
+                || string.IsNullOrWhiteSpace(item.EventTypeName) || string.IsNullOrWhiteSpace(item.MessageId)
+                || !messageIds.Add(item.MessageId))
             {
                 throw InvalidJournal();
             }
@@ -83,7 +59,7 @@ internal sealed class TimesheetPeriodJournal
             {
                 case var type when type == typeof(TimesheetPeriodOperationAdmitted).FullName:
                     var admitted = Decode<TimesheetPeriodOperationAdmitted>(item);
-                    if (admitted.Intent is not { Actor: not null, Contributor: not null } intent
+                    if (admitted.Intent is not { IsWellFormed: true } intent
                         || intent.Tenant != tenant || intent.PeriodId != id
                         || admitted.PeriodDecision is null || admitted.Boundary is null || admitted.Entries is null
                         || admitted.ExpectedPeriodSequence != item.SequenceNumber

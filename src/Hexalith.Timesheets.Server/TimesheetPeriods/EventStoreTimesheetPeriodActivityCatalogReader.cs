@@ -10,7 +10,10 @@ internal sealed class EventStoreTimesheetPeriodActivityCatalogReader(
 {
     /// <inheritdoc />
     public async ValueTask<ActivityTypeCatalogReadModel> ReadAsync(TimesheetsRequestContext context, CancellationToken cancellationToken)
-        => context.Tenant is { } tenant
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return context.Tenant is { } tenant
             ? await loader.LoadCatalogForTenantAsync(tenant, cancellationToken).ConfigureAwait(false)
             : new([], ProjectionFreshnessMetadata.Unavailable());
+    }
 }

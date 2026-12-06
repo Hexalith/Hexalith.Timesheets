@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using Hexalith.EventStore.Client.Events;
 using Hexalith.EventStore.Client.Gateway;
 using Hexalith.EventStore.Contracts.Streams;
 
@@ -12,7 +13,8 @@ internal static partial class PeriodRecoveryDiagnostics
 {
     /// <summary>Distinguishes incompatible replay evidence from a failed transport read.</summary>
     internal static bool IsMalformedReplay(Exception exception)
-        => exception is InvalidOperationException or JsonException or ArgumentException
+        => exception is InvalidOperationException or JsonException or ArgumentException or FormatException
+            or NotSupportedException or EventPayloadEvolutionException
             or EventStoreGatewayException { ReasonCode: StreamReplayReasonCodes.MissingEvent or StreamReplayReasonCodes.CorruptEvent }
             or EventStoreGatewayException { StatusCode: >= 200 and < 300 };
 

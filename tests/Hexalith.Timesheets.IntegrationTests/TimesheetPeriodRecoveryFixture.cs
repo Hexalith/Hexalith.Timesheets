@@ -50,7 +50,7 @@ internal sealed class TimesheetPeriodRecoveryFixture : IDisposable
 
     internal TimesheetPeriodRecoveryFixture(ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>? storage = null,
         DateTimeOffset? now = null, bool hideStatuses = false, string authorityVersion = "v1",
-        TenantTimesheetPeriodPolicy? periodPolicy = null, bool useDefaultPeriodPolicy = false)
+        TenantTimesheetPeriodPolicy? periodPolicy = null, bool useDefaultPeriodPolicy = false, TimeSpan? pollingTimeout = null)
     {
         Storage = storage ?? new();
         Gateway = new(Storage, Contributor.PartyId)
@@ -100,7 +100,7 @@ internal sealed class TimesheetPeriodRecoveryFixture : IDisposable
             .AddSingleton<TimeProvider>(new IntegrationTestTimeProvider(now ?? Start))
             .Configure<MagicLinkSubmissionPollingOptions>(options =>
             {
-                options.Timeout = hideStatuses ? TimeSpan.FromMilliseconds(350) : TimeSpan.FromSeconds(4);
+                options.Timeout = pollingTimeout ?? (hideStatuses ? TimeSpan.FromMilliseconds(350) : TimeSpan.FromSeconds(4));
                 options.PollInterval = TimeSpan.FromMilliseconds(10);
             })
             .AddTimesheetsServerKernel()
@@ -192,10 +192,14 @@ internal sealed class TimesheetPeriodRecoveryFixture : IDisposable
             Start.AddMinutes(correlationId is null ? 1 : 2), new("supplier", correlationId ?? "confirmation")))], correlationId);
 
     internal static string EntryStepCorrelation(TimesheetPeriodId period, TimesheetPeriodApprovalDecisionId? decision, TimeEntryId id)
+        => StepCorrelation(period, decision, "entry", id);
+
+    internal static string StepCorrelation(TimesheetPeriodId period, TimesheetPeriodApprovalDecisionId? decision,
+        string stage, TimeEntryId? id = null)
     {
         // The EventStore correlation is the ULID encoding of the first 128 bits of the scoped step hash.
         byte[] key = JsonSerializer.SerializeToUtf8Bytes(
-            new[] { "period-workflow-v1", Tenant.TenantId, period.Value, decision?.Value, "entry", id.Value });
+            new[] { "period-workflow-v1", Tenant.TenantId, period.Value, decision?.Value, stage, id?.Value });
         var number = new BigInteger(SHA256.HashData(key).AsSpan(0, 16), isUnsigned: true, isBigEndian: true);
         return string.Create(26, number, (characters, value) =>
         {

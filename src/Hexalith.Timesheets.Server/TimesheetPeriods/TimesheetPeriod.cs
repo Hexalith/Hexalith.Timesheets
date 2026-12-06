@@ -201,15 +201,7 @@ public static class TimesheetPeriod
         TimesheetPeriodApprovalState resultingState,
         List<TimesheetsFieldError> errors)
     {
-        if (timesheetPeriodId is null || string.IsNullOrWhiteSpace(timesheetPeriodId.Value))
-        {
-            errors.Add(new("timesheetPeriodId", "required", "Timesheet Period ID is required."));
-        }
-
-        if (decisionId is null || string.IsNullOrWhiteSpace(decisionId.Value))
-        {
-            errors.Add(new("timesheetPeriodApprovalDecisionId", "required", "Timesheet Period approval decision ID is required."));
-        }
+        ValidateDecisionIdentity(timesheetPeriodId, decisionId, errors);
 
         if (approver is null || string.IsNullOrWhiteSpace(approver.PartyId))
         {
@@ -264,6 +256,34 @@ public static class TimesheetPeriod
         if (state.Contributor is null || string.IsNullOrWhiteSpace(state.Contributor.PartyId))
         {
             errors.Add(new("state.contributor", "required", "Submitted Timesheet Period contributor evidence is required."));
+        }
+    }
+
+    /// <summary>Validates caller-supplied review fields without consulting any owner state.</summary>
+    internal static IReadOnlyList<TimesheetsFieldError> ValidateReviewInput(TimesheetPeriodId? id,
+        TimesheetPeriodApprovalDecisionId? decisionId, RejectTimesheetPeriod? rejection)
+    {
+        List<TimesheetsFieldError> errors = [];
+        ValidateDecisionIdentity(id, decisionId, errors);
+        if (rejection is not null)
+        {
+            ValidatePeriodRejectionShape(rejection, rejection.RejectedEntries ?? [], errors);
+        }
+
+        return errors;
+    }
+
+    private static void ValidateDecisionIdentity(TimesheetPeriodId? id, TimesheetPeriodApprovalDecisionId? decisionId,
+        List<TimesheetsFieldError> errors)
+    {
+        if (id is null || string.IsNullOrWhiteSpace(id.Value))
+        {
+            errors.Add(new("timesheetPeriodId", "required", "Timesheet Period ID is required."));
+        }
+
+        if (decisionId is null || string.IsNullOrWhiteSpace(decisionId.Value))
+        {
+            errors.Add(new("timesheetPeriodApprovalDecisionId", "required", "Timesheet Period approval decision ID is required."));
         }
     }
 
@@ -324,6 +344,25 @@ public static class TimesheetPeriod
         IReadOnlyList<TimeEntryId> affectedEntryIds,
         List<TimesheetsFieldError> errors)
     {
+        ValidatePeriodRejectionShape(command, rejectedEntries, errors);
+        if (state?.IsSubmitted != true)
+        {
+            return;
+        }
+
+        HashSet<TimeEntryId> included = state.IncludedTimeEntryIds.ToHashSet();
+        foreach (TimeEntryId affectedId in affectedEntryIds)
+        {
+            if (!included.Contains(affectedId))
+            {
+                errors.Add(new("rejectedEntries.timeEntryId", "not-in-period", "Rejected Time Entry must be included in the submitted Timesheet Period."));
+            }
+        }
+    }
+
+    private static void ValidatePeriodRejectionShape(RejectTimesheetPeriod command,
+        IReadOnlyList<TimesheetPeriodSelectedEntryRejectionEvidence> rejectedEntries, List<TimesheetsFieldError> errors)
+    {
         ValidatePeriodRejectionReason(command.Reason, "reason", errors);
 
         if (rejectedEntries.Count == 0)
@@ -332,7 +371,8 @@ public static class TimesheetPeriod
             return;
         }
 
-        if (affectedEntryIds.Count != rejectedEntries.Count(entry => entry?.TimeEntryId is not null))
+        var ids = rejectedEntries.Select(entry => entry?.TimeEntryId).Where(id => id is not null);
+        if (ids.Distinct().Count() != ids.Count())
         {
             errors.Add(new("rejectedEntries", "distinct", "Rejected Time Entries must be distinct."));
         }
@@ -348,19 +388,6 @@ public static class TimesheetPeriod
             ValidateEntryRejectionReason(rejected?.Reason, $"rejectedEntries[{i}].reason", errors);
         }
 
-        if (state?.IsSubmitted != true)
-        {
-            return;
-        }
-
-        HashSet<TimeEntryId> included = state.IncludedTimeEntryIds.ToHashSet();
-        foreach (TimeEntryId affectedId in affectedEntryIds)
-        {
-            if (!included.Contains(affectedId))
-            {
-                errors.Add(new("rejectedEntries.timeEntryId", "not-in-period", "Rejected Time Entry must be included in the submitted Timesheet Period."));
-            }
-        }
     }
 
     private static void ValidatePeriodRejectionReason(

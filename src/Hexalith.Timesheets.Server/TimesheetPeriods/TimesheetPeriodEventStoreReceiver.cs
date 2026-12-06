@@ -9,6 +9,7 @@ using Hexalith.Timesheets.Contracts.ValueObjects;
 using Hexalith.Timesheets.ReadModels.TimeEntries;
 using Hexalith.Timesheets.Server.Authorization;
 using Hexalith.Timesheets.Server.MagicLinks;
+using Hexalith.Timesheets.Server.Runtime;
 using Hexalith.Timesheets.Server.TimeEntries;
 
 using Microsoft.Extensions.Logging;
@@ -39,6 +40,14 @@ public sealed class TimesheetPeriodEventStoreReceiver
     /// <summary>Processes only exact owner-bound, authorized intents at the actor's current sequence.</summary>
     internal async Task<DomainResult> ProcessAsync(CommandEnvelope envelope, object? currentState, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
+        if (envelope is null || envelope.Domain != TimesheetsEventStoreIntegration.DomainName
+            || string.IsNullOrWhiteSpace(envelope.MessageId) || !Accepts(envelope.CommandType)
+            || envelope.Payload is not { Length: > 0 })
+        {
+            return DomainResult.NoOp();
+        }
+
         try
         {
             var state = DomainStateReplay.SnapshotAware(currentState);
@@ -49,10 +58,10 @@ public sealed class TimesheetPeriodEventStoreReceiver
             bool admission = envelope.CommandType == typeof(AdmitTimesheetPeriodOperation).FullName;
             DomainResult result = admission
                 ? await AdmitAsync(envelope, state,
-                    JsonSerializer.Deserialize<AdmitTimesheetPeriodOperation>(envelope.Payload, TimeEntryOwnerReplay.StrictJsonOptions)!, token)
+                    JsonSerializer.Deserialize<AdmitTimesheetPeriodOperation>(envelope.Payload, TimeEntryOwnerReplay.StrictJsonOptions), token)
                     .ConfigureAwait(false)
                 : await CommitAsync(envelope, state,
-                    JsonSerializer.Deserialize<CommitTimesheetPeriodEffect>(envelope.Payload, TimeEntryOwnerReplay.StrictJsonOptions)!, token)
+                    JsonSerializer.Deserialize<CommitTimesheetPeriodEffect>(envelope.Payload, TimeEntryOwnerReplay.StrictJsonOptions), token)
                     .ConfigureAwait(false);
             if (result.Events.Count == 0)
             {
@@ -71,8 +80,13 @@ public sealed class TimesheetPeriodEventStoreReceiver
     }
 
     private async Task<DomainResult> AdmitAsync(CommandEnvelope envelope, DomainServiceCurrentState? current,
-        AdmitTimesheetPeriodOperation requested, CancellationToken token)
+        AdmitTimesheetPeriodOperation? requested, CancellationToken token)
     {
+        if (requested is not { IsWellFormed: true })
+        {
+            return DomainResult.NoOp();
+        }
+
         var intent = requested.Canonicalize();
         long sequence = current?.CurrentSequence ?? 0;
         if (intent.Tenant.TenantId != envelope.TenantId || !MagicLinkEventStoreDomainProcessor.HasVerifiedActor(envelope, intent.Actor.PartyId)
@@ -90,7 +104,7 @@ public sealed class TimesheetPeriodEventStoreReceiver
             return DomainResult.NoOp();
         }
 
-        var journal = TimesheetPeriodJournal.FoldCurrent(current, intent.Tenant, intent.PeriodId, envelope.Domain);
+        var journal = TimesheetPeriodJournal.FoldCurrent(current, intent.Tenant, intent.PeriodId);
         if (journal.Sequence != sequence || journal.Contributor is { } contributor && contributor != intent.Contributor)
         {
             return DomainResult.NoOp();
@@ -101,15 +115,20 @@ public sealed class TimesheetPeriodEventStoreReceiver
     }
 
     private async Task<DomainResult> CommitAsync(CommandEnvelope envelope, DomainServiceCurrentState? current,
-        CommitTimesheetPeriodEffect step, CancellationToken token)
+        CommitTimesheetPeriodEffect? step, CancellationToken token)
     {
+        if (step is not { Tenant: not null, Actor: not null, Contributor: not null, PeriodId: not null, ExpectedSequence: > 0 }
+            || step.EntryId is { } entry && !TimesheetPeriodLineage.IsEntryOwner(entry))
+        {
+            return DomainResult.NoOp();
+        }
+
         long sequence = current?.CurrentSequence ?? 0;
         string owner = step.EntryId?.Value ?? TimesheetPeriodLineage.Owner(step.PeriodId);
         string logicalStep = TimesheetPeriodLineage.Step(step.Tenant, step.PeriodId, step.DecisionId,
             step.EntryId is null ? "period" : "entry", step.EntryId);
         if (step.Tenant.TenantId != envelope.TenantId || !MagicLinkEventStoreDomainProcessor.HasVerifiedActor(envelope, step.Actor.PartyId)
-            || envelope.AggregateId != owner || envelope.CorrelationId != logicalStep || step.ExpectedSequence != sequence
-            || step.EntryId is { } entry && !TimesheetPeriodLineage.IsEntryOwner(entry))
+            || envelope.AggregateId != owner || envelope.CorrelationId != logicalStep || step.ExpectedSequence != sequence)
         {
             return DomainResult.NoOp();
         }
@@ -122,7 +141,7 @@ public sealed class TimesheetPeriodEventStoreReceiver
         }
 
         var journal = step.EntryId is null
-            ? TimesheetPeriodJournal.FoldCurrent(current, step.Tenant, step.PeriodId, envelope.Domain)
+            ? TimesheetPeriodJournal.FoldCurrent(current, step.Tenant, step.PeriodId)
             : await _recovery.ReadPeriodAsync(step.Tenant, step.PeriodId, token).ConfigureAwait(false);
         var admitted = step.DecisionId is null ? journal.Submission : journal.Review;
         if (admitted is null || admitted.Intent.DecisionId != step.DecisionId || admitted.Intent.Actor != step.Actor
@@ -145,7 +164,16 @@ public sealed class TimesheetPeriodEventStoreReceiver
                 return DomainResult.NoOp();
             }
 
-            var proof = await _recovery.ReconcileAsync(context, admitted, false, TimesheetsOperation.Command, token).ConfigureAwait(false);
+            var observe = _recovery.ObserveEntries(step.Tenant, token);
+            if (step.DecisionId is not null && (journal.Submission is not { } prerequisite
+                || (await _recovery.ReconcileAsync(context, prerequisite, journal.SubmissionWritten,
+                    TimesheetsOperation.Command, token, observe).ConfigureAwait(false)).Status != TimesheetPeriodOperationStatus.Completed))
+            {
+                return DomainResult.NoOp();
+            }
+
+            var proof = await _recovery.ReconcileAsync(context, admitted, false, TimesheetsOperation.Command, token, observe)
+                .ConfigureAwait(false);
             return proof.Status == TimesheetPeriodOperationStatus.Pending
                 ? DomainResult.Success([admitted.PeriodDecision]) : DomainResult.NoOp();
         }
@@ -159,11 +187,24 @@ public sealed class TimesheetPeriodEventStoreReceiver
 
         // The EventStore actor already holds this owner's turn. Reading its own stream via
         // the gateway would try to enter the same actor again. Revalidate at the actual actor cut.
-        TimeEntryState? cut = DomainStateReplay.Rehydrate<TimeEntryState>(current);
-        if (cut is not { IsRecorded: true } || cut.TimeEntryId != step.EntryId || cut.Contributor != step.Contributor
-            || !cut.MatchesConfirmationTenant(step.Tenant)
+        var history = TimesheetPeriodRecovery.FoldCurrentEntry(current, step.Tenant, step.EntryId);
+        if (TimesheetPeriodRecovery.MatchEntry(admitted, effect, history, out var cut) != TimesheetPeriodOperationStatus.Pending
+            || cut is null
             || !(await _recovery.AuthorizeEntryAsync(context, step.Contributor, cut, TimesheetsOperation.Command, token)
                 .ConfigureAwait(false)).IsAuthorized)
+        {
+            return DomainResult.NoOp();
+        }
+
+        if (step.DecisionId is not null
+            && (journal.SubmissionWritten is false
+                || journal.Submission is not { } submission
+                || submission.Entries.SingleOrDefault(effect => effect.EntryId == step.EntryId) is not { } prior
+                || TimesheetPeriodRecovery.MatchEntry(submission, prior, history, out var priorCut) != TimesheetPeriodOperationStatus.Completed
+                || priorCut is null
+                || (priorCut.Target != cut.Target || priorCut.Contributor != cut.Contributor)
+                && !(await _recovery.AuthorizeEntryAsync(context, step.Contributor, priorCut, TimesheetsOperation.Command, token)
+                    .ConfigureAwait(false)).IsAuthorized))
         {
             return DomainResult.NoOp();
         }

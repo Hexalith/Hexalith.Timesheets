@@ -49,6 +49,7 @@ public sealed class TimesheetPeriodSummaryQueryService
         _logger = (ILogger?)logger ?? NullLogger.Instance;
     }
 
+    /// <summary>Reads a tenant-scoped summary and withholds whole-period completion unless exact owner evidence supports it.</summary>
     public async ValueTask<TimesheetPeriodSummaryQueryResult> ReadAsync(
         TimesheetsRequestContext context,
         TimesheetPeriodId timesheetPeriodId,
@@ -130,33 +131,20 @@ public sealed class TimesheetPeriodSummaryQueryService
                 header.TenantTimeZoneId, header.IncludedTimeEntryIds, TimesheetPeriodApprovalState.Unknown,
                 ProjectionFreshnessMetadata.Unavailable());
 
-        // Cache successful and failed observations alike, for this request only. Each
-        // admission still independently checks its historical cut and disclosure scope.
-        Dictionary<TimeEntryId, Task<PeriodEntryHistory>> observations = [];
-        Task<PeriodEntryHistory> Observe(TimeEntryId id)
-        {
-            if (!observations.TryGetValue(id, out var owner))
-            {
-                owner = _recovery.ReadEntryAsync(tenant, id, cancellationToken);
-                observations.Add(id, owner);
-            }
-
-            return owner;
-        }
+        var observe = _recovery.ObserveEntries(tenant, cancellationToken);
 
         var submitted = await _recovery.ReconcileAsync(context, submission, journal.SubmissionWritten,
-            TimesheetsOperation.ProjectionRead, cancellationToken, Observe).ConfigureAwait(false);
+            TimesheetsOperation.ProjectionRead, cancellationToken, observe).ConfigureAwait(false);
         PeriodOperationReconciliation? reviewed = journal.Review is { } review
             ? await _recovery.ReconcileAsync(context, review, journal.ReviewWritten,
-                TimesheetsOperation.ProjectionRead, cancellationToken, Observe).ConfigureAwait(false)
+                TimesheetsOperation.ProjectionRead, cancellationToken, observe).ConfigureAwait(false)
             : null;
 
         int rosterCount = header.IncludedTimeEntryIds.Count;
         var submissionStatus = DisclosableStatus(submitted, rosterCount);
         bool submissionCompleted = submissionStatus == TimesheetPeriodOperationStatus.Completed;
         var reviewStatus = reviewed is null ? TimesheetPeriodOperationStatus.NotAdmitted
-            : reviewed.Status == TimesheetPeriodOperationStatus.Conflict ? reviewed.Status
-            : !submissionCompleted ? submissionStatus : DisclosableStatus(reviewed, rosterCount);
+            : TimesheetPeriodRecovery.RequireSubmission(submissionStatus, DisclosableStatus(reviewed, rosterCount));
         bool reviewCompleted = reviewStatus == TimesheetPeriodOperationStatus.Completed;
         var disclosableSubmissions = submitted.VerifiedEntries.Select(item => item.TimeEntryId).ToHashSet();
         var verifiedEntries = reviewed is null ? submitted.VerifiedEntries

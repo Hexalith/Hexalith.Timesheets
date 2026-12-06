@@ -67,6 +67,12 @@ public sealed class TimesheetPeriodApprovalCommandService
             return new(authorization, SafeAuthority(authority), null, [], []);
         }
 
+        if (RejectInvalidInput(authorization, authority, command.TimesheetPeriodId,
+                command.TimesheetPeriodApprovalDecisionId, null) is { } invalid)
+        {
+            return invalid;
+        }
+
         List<TimesheetPeriodBlockingEntryGuidance> blocking = [];
         if (periodState?.Tenant != context.Tenant || !HasExactSummary(periodProjection, periodState, entryStates))
         {
@@ -162,18 +168,19 @@ public sealed class TimesheetPeriodApprovalCommandService
             return new(authorization, SafeAuthority(authority), null, [], []);
         }
 
+        if (RejectInvalidInput(authorization, authority, command.TimesheetPeriodId,
+                command.TimesheetPeriodApprovalDecisionId, command) is { } invalid)
+        {
+            return invalid;
+        }
+
         List<TimesheetPeriodBlockingEntryGuidance> blocking = [];
         if (periodState?.Tenant != context.Tenant || !HasExactSummary(periodProjection, periodState, entryStates))
         {
             AddPeriodProjectionBlock(periodState, blocking);
         }
 
-        IReadOnlyList<TimesheetPeriodSelectedEntryRejectionEvidence> rejectedEntries = command.RejectedEntries ?? [];
-        if (rejectedEntries.Any(entry => entry?.TimeEntryId is null))
-        {
-            return new(authorization, authority, TimesheetPeriod.Handle(command, periodState, context.Actor,
-                context.Tenant, decidedAtUtc, authority.SourceAttribution), [], blocking);
-        }
+        IReadOnlyList<TimesheetPeriodSelectedEntryRejectionEvidence> rejectedEntries = command.RejectedEntries;
 
         foreach (TimesheetPeriodSelectedEntryRejectionEvidence rejectedEntry in rejectedEntries)
         {
@@ -428,6 +435,22 @@ public sealed class TimesheetPeriodApprovalCommandService
                     item.Code,
                     item.Guidance)).ToArray())
         ]);
+
+    /// <summary>Returns matching period and field guidance for invalid review input after the caller's access gate.</summary>
+    internal static TimesheetPeriodApprovalCommandResult? RejectInvalidInput(TimesheetsAuthorizationDecision authorization,
+        ApprovalAuthorityResolutionResult? authority, TimesheetPeriodId? id, TimesheetPeriodApprovalDecisionId? decisionId,
+        RejectTimesheetPeriod? rejection)
+    {
+        var errors = TimesheetPeriod.ValidateReviewInput(id, decisionId, rejection);
+        if (errors.Count == 0)
+        {
+            return null;
+        }
+
+        return new(authorization, authority, TimesheetsDomainResult.Rejection(
+            [new(TimesheetsRejectionCode.ValidationFailed, "Timesheet Period review failed validation.", errors)]), [],
+            errors.Select(error => Guidance(new("period-evidence"), error.Field, error.Code, error.Message)).ToArray());
+    }
 
     /// <summary>Maps an authorization denial to safe, low-disclosure user copy.</summary>
     internal static TimesheetsAuthorizationDecision SafeAuthorization(TimesheetsAuthorizationDecision decision)

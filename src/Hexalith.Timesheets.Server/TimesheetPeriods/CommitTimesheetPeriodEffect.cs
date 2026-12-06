@@ -9,8 +9,8 @@ namespace Hexalith.Timesheets.Server.TimesheetPeriods;
 /// <param name="Contributor">The contributor bound to the admitted operation.</param>
 /// <param name="PeriodId">The logical period ID.</param>
 /// <param name="DecisionId">The review reservation, or null for submission.</param>
-/// <param name="ExpectedSequence">The caller-replayed fence, rechecked against admission before use.</param>
 /// <param name="EntryId">The entry owner, or null for the grouped period owner.</param>
+/// <param name="ExpectedSequence">The caller-replayed fence, rechecked against admission before use.</param>
 public sealed record CommitTimesheetPeriodEffect(
     TenantReference Tenant,
     PartyReference Actor,

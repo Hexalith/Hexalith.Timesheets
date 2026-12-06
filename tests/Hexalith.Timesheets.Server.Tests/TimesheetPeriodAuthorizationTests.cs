@@ -540,6 +540,122 @@ public sealed class TimesheetPeriodAuthorizationTests
         result.AuthorityResolution.Reason.ShouldNotContain("self approval", Case.Insensitive);
     }
 
+    [Theory]
+    [InlineData("approval")]
+    [InlineData("correction")]
+    [InlineData("lock")]
+    [InlineData("summary-tenant")]
+    [InlineData("context-tenant")]
+    [InlineData("review-status")]
+    [InlineData("period-state")]
+    public async Task PeriodReviewRequiresFreshSummaryParityWithTheTenantAndOwnerStates(string mismatch)
+    {
+        var service = new TimesheetPeriodApprovalCommandService(AllowingGuard(), AllowingAuthority(ApprovalAuthorityAction.PeriodApproval));
+        TimeEntryId entry = new("summary-parity");
+        var context = Context();
+        var summary = FreshPeriodProjection(entry);
+        summary = mismatch switch
+        {
+            "approval" => summary with { EntrySummaries = [summary.EntrySummaries[0] with { ApprovalState = TimeEntryApprovalState.Draft }] },
+            "correction" => summary with { EntrySummaries = [summary.EntrySummaries[0] with { CorrectionState = TimeEntryCorrectionState.Corrected }] },
+            "lock" => summary with { EntrySummaries = [summary.EntrySummaries[0] with { LockState = TimeEntryLockState.LockedFromDirectEdit }] },
+            "summary-tenant" => summary with { Tenant = new("another-tenant") },
+            "review-status" => summary with { ReviewStatus = TimesheetPeriodOperationStatus.Completed },
+            "period-state" => summary with { PeriodState = TimesheetPeriodApprovalState.Rejected },
+            _ => summary
+        };
+        if (mismatch == "context-tenant")
+        {
+            context = context with { Tenant = new("another-tenant") };
+        }
+
+        var result = await service.ApproveAsync(context, new(PeriodId(), PeriodDecisionId()), SubmittedPeriodState(entry),
+            new Dictionary<TimeEntryId, TimeEntryState?> { [entry] = SubmittedState(entry) }, summary, DecidedAtUtc(),
+            TestContext.Current.CancellationToken);
+
+        result.PeriodResult!.IsRejection.ShouldBeTrue();
+        result.EntryResults.ShouldBeEmpty();
+        result.BlockingGuidance.ShouldContain(item => item.Field == "projectionFreshness" && item.Code == "not-fresh");
+    }
+
+    [Theory]
+    [InlineData("approval-decision", "timesheetPeriodApprovalDecisionId")]
+    [InlineData("approval-period", "timesheetPeriodId")]
+    [InlineData("rejection-decision", "timesheetPeriodApprovalDecisionId")]
+    [InlineData("rejection-period", "timesheetPeriodId")]
+    [InlineData("rejection-null-selection", "rejectedEntries")]
+    [InlineData("rejection-empty-selection", "rejectedEntries")]
+    [InlineData("rejection-null-entry", "rejectedEntries[0].timeEntryId")]
+    public async Task DirectReviewReturnsAlignedFieldGuidanceForMalformedInput(string scenario, string expectedField)
+    {
+        TimeEntryId entry = new("invalid-entry");
+        var token = TestContext.Current.CancellationToken;
+        var guard = AllowingGuard();
+        var service = new TimesheetPeriodApprovalCommandService(guard,
+            AllowingAuthority(scenario.StartsWith("approval", StringComparison.Ordinal)
+                ? ApprovalAuthorityAction.PeriodApproval : ApprovalAuthorityAction.PeriodRejection));
+        var context = Context();
+        var period = SubmittedPeriodState(entry);
+        var entries = new Dictionary<TimeEntryId, TimeEntryState?> { [entry] = SubmittedState(entry) };
+        var summary = StalePeriodProjection(entry);
+        var approval = new ApproveTimesheetPeriod(scenario.EndsWith("-period", StringComparison.Ordinal) ? null! : PeriodId(),
+            scenario.EndsWith("-decision", StringComparison.Ordinal) ? null! : PeriodDecisionId());
+        var rejection = new RejectTimesheetPeriod(approval.TimesheetPeriodId, approval.TimesheetPeriodApprovalDecisionId,
+            scenario switch
+            {
+                "rejection-null-selection" => null!,
+                "rejection-empty-selection" => [],
+                "rejection-null-entry" => [null!],
+                _ => [new(entry, new("entry reason"))]
+            }, new("period reason"));
+        bool approve = scenario.StartsWith("approval", StringComparison.Ordinal);
+        var result = await ReviewAsync();
+
+        var errors = result.PeriodResult!.Events.ShouldHaveSingleItem().ShouldBeOfType<TimesheetsRejection>().FieldErrors;
+        errors.ShouldContain(item => item.Field == expectedField && item.Code == "required");
+        result.BlockingGuidance.Select(item => (item.Field, item.Code, item.Guidance))
+            .ShouldBe(errors.Select(item => (item.Field, item.Code, item.Message)));
+        result.EntryResults.ShouldBeEmpty();
+
+        guard.AuthorizeAsync(Arg.Any<TimesheetsAuthorizationRequest>(), Arg.Any<CancellationToken>())
+            .Returns(TimesheetsAuthorizationDecision.Denied(TimesheetsDenialCategory.NonMember, "private scope"));
+        var denied = await ReviewAsync();
+        denied.PeriodResult.ShouldBeNull();
+        denied.BlockingGuidance.ShouldBeEmpty();
+
+        ValueTask<TimesheetPeriodApprovalCommandResult> ReviewAsync() => approve
+            ? service.ApproveAsync(context, approval, period, entries, summary, DecidedAtUtc(), token)
+            : service.RejectAsync(context, rejection, period, entries, summary, DecidedAtUtc(), token);
+    }
+
+    [Fact]
+    public async Task DirectPeriodSubmissionDenialUsesSafeCopyBeforePlanningEntries()
+    {
+        var guard = AllowingGuard();
+        guard.AuthorizeAsync(Arg.Is<TimesheetsAuthorizationRequest>(request => request.Contributor == Contributor()),
+            Arg.Any<CancellationToken>()).Returns(TimesheetsAuthorizationDecision.Denied(
+                TimesheetsDenialCategory.NonMember, "private contributor and membership"));
+        TimesheetPeriodSubmissionCommandService service = new(guard);
+        TimeEntryId entry = new("entry-denied");
+        var result = await service.SubmitAsync(Context(), Command(entry), null,
+            new Dictionary<TimeEntryId, TimeEntryState?> { [entry] = RecordedState(entry) },
+            FreshCatalog(), Policy(), SubmittedAtUtc(), TestContext.Current.CancellationToken);
+
+        result.Authorization.Reason.ShouldBe("Access denied for this action.");
+        result.PeriodResult.ShouldBeNull();
+        result.EntryResults.ShouldBeEmpty();
+        result.BlockingGuidance.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task PeriodActivityCatalogReaderRejectsNullContext()
+    {
+        EventStoreTimesheetPeriodActivityCatalogReader reader = new(null!);
+        var exception = await Should.ThrowAsync<ArgumentNullException>(
+            () => reader.ReadAsync(null!, TestContext.Current.CancellationToken).AsTask());
+        exception.ParamName.ShouldBe("context");
+    }
+
     private static ITimesheetsAccessGuard AllowingGuard()
     {
         ITimesheetsAccessGuard guard = Substitute.For<ITimesheetsAccessGuard>();

@@ -36,6 +36,22 @@ public sealed record AdmitTimesheetPeriodOperation(
     internal TimesheetPeriodApprovalDecisionId? DecisionId =>
         Approval?.TimesheetPeriodApprovalDecisionId ?? Rejection?.TimesheetPeriodApprovalDecisionId;
 
+    /// <summary>Checks the shape required at the workload boundary before reading any owner.</summary>
+    [JsonIgnore]
+    internal bool IsWellFormed => Tenant is not null && Actor is not null && Contributor is not null
+        && (Submission, Approval, Rejection) switch
+        {
+            ({ TimesheetPeriodId: not null, Period: not null, TimeEntryIds: { Count: > 0 } ids } submission, null, null)
+                => submission.Contributor == Contributor && ids.All(TimesheetPeriodLineage.IsEntryOwner)
+                    && ids.Distinct().Count() == ids.Count,
+            (null, { TimesheetPeriodId: not null, TimesheetPeriodApprovalDecisionId: not null }, null) => true,
+            (null, null, { TimesheetPeriodId: not null, TimesheetPeriodApprovalDecisionId: not null,
+                Reason: not null, RejectedEntries: { Count: > 0 } entries })
+                => entries.All(entry => entry is { Reason: not null } && TimesheetPeriodLineage.IsEntryOwner(entry.TimeEntryId))
+                    && entries.Select(entry => entry.TimeEntryId).Distinct().Count() == entries.Count,
+            _ => false
+        };
+
     /// <summary>Normalizes only the dimensions where order is not part of intent.</summary>
     internal AdmitTimesheetPeriodOperation Canonicalize() => this with
     {

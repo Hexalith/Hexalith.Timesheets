@@ -1,12 +1,17 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using Hexalith.EventStore.Client.Events;
 using Hexalith.EventStore.Client.Gateway;
 using Hexalith.EventStore.Contracts.Commands;
+using Hexalith.EventStore.Contracts.Events;
+using Hexalith.EventStore.Contracts.Results;
 using Hexalith.EventStore.Contracts.Streams;
-using Hexalith.EventStore.Server.Events;
 using Hexalith.Timesheets.Contracts.Commands.TimesheetPeriods;
+using Hexalith.Timesheets.Contracts.Events.MagicLinks;
 using Hexalith.Timesheets.Contracts.Events.Rejections;
 using Hexalith.Timesheets.Contracts.Events.TimeEntries;
 using Hexalith.Timesheets.Contracts.Models;
@@ -22,6 +27,9 @@ using Hexalith.Timesheets.Server.MagicLinks;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using Shouldly;
+
+using ContractEventEnvelope = Hexalith.EventStore.Contracts.Events.EventEnvelope;
+using EventEnvelope = Hexalith.EventStore.Server.Events.EventEnvelope;
 
 using static Hexalith.Timesheets.IntegrationTests.TimesheetPeriodRecoveryFixture;
 
@@ -101,6 +109,60 @@ public sealed class TimesheetPeriodRecoveryTests
         denied.Authorization.DenialCategory.ShouldBe(TimesheetsDenialCategory.NonMember);
         denied.PeriodResult.ShouldBeNull();
         fixture.Gateway.Client.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task DurableReviewReturnsFieldGuidanceForMissingIdsAndSelectionsAfterAuthorization()
+    {
+        using var fixture = new TimesheetPeriodRecoveryFixture();
+        TimeEntryId entry = new("missing-review-fields");
+        var submit = Submission(entry);
+        await fixture.SeedEntryAsync(entry);
+        (await fixture.Commands.SubmitAsync(Context(), submit, Token)).IsCompleted.ShouldBeTrue();
+        string owner = fixture.Storage.Keys.Single(key => key.Owner.StartsWith("period-workflow-", StringComparison.Ordinal)).Owner;
+        var approval = new ApproveTimesheetPeriod(submit.TimesheetPeriodId, new("review-fields"));
+        var rejection = new RejectTimesheetPeriod(submit.TimesheetPeriodId, approval.TimesheetPeriodApprovalDecisionId,
+            [new(entry, new("entry reason"))], new("period reason"));
+        fixture.Gateway.Client.ClearReceivedCalls();
+
+        Check(await fixture.Commands.ApproveAsync(Context(Approver), approval with { TimesheetPeriodId = null! }, Token), "timesheetPeriodId");
+        Check(await fixture.Commands.ApproveAsync(Context(Approver), approval with { TimesheetPeriodApprovalDecisionId = null! }, Token),
+            "timesheetPeriodApprovalDecisionId");
+        Check(await fixture.Commands.RejectAsync(Context(Approver), rejection with { TimesheetPeriodId = null! }, Token), "timesheetPeriodId");
+        Check(await fixture.Commands.RejectAsync(Context(Approver), rejection with { TimesheetPeriodApprovalDecisionId = null! }, Token),
+            "timesheetPeriodApprovalDecisionId");
+        Check(await fixture.Commands.RejectAsync(Context(Approver), rejection with { RejectedEntries = null! }, Token), "rejectedEntries");
+        fixture.Guard.AuthorizeAsync(Arg.Is<TimesheetsAuthorizationRequest>(request => request.Contributor == Contributor),
+            Arg.Any<CancellationToken>()).Returns(TimesheetsAuthorizationDecision.Denied("private contributor"));
+        Check(await fixture.Commands.ApproveAsync(Context(Approver), approval with { TimesheetPeriodApprovalDecisionId = null! }, Token),
+            "timesheetPeriodApprovalDecisionId");
+        Check(await fixture.Commands.ApproveAsync(Context(Approver), new(new("missing-period"), null!), Token),
+            "timesheetPeriodApprovalDecisionId");
+        Check(await fixture.Commands.RejectAsync(Context(Approver), rejection with { RejectedEntries = null! }, Token), "rejectedEntries");
+        Check(await fixture.Commands.RejectAsync(Context(Approver),
+            rejection with { TimesheetPeriodId = new("missing-period"), RejectedEntries = null! }, Token), "rejectedEntries");
+        fixture.Gateway.Client.ReceivedCalls().ShouldBeEmpty();
+        (await fixture.EventsAsync(owner)).Length.ShouldBe(2);
+        (await fixture.EventsAsync(entry.Value)).Length.ShouldBe(2);
+
+        fixture.Guard.AuthorizeAsync(Arg.Any<TimesheetsAuthorizationRequest>(), Arg.Any<CancellationToken>())
+            .Returns(TimesheetsAuthorizationDecision.Denied(TimesheetsDenialCategory.NonMember, "private"));
+        fixture.Gateway.Client.ClearReceivedCalls();
+        var denied = await fixture.Commands.ApproveAsync(Context(Approver), approval with { TimesheetPeriodId = null! }, Token);
+        denied.PeriodResult.ShouldBeNull();
+        denied.BlockingGuidance.ShouldBeEmpty();
+        fixture.Gateway.Client.ReceivedCalls().ShouldBeEmpty();
+
+        static void Check(TimesheetPeriodApprovalCommandResult result, string field)
+        {
+            result.EntryResults.ShouldBeEmpty();
+            result.AuthorityResolution.ShouldBeNull();
+            var error = result.PeriodResult!.Events.ShouldHaveSingleItem().ShouldBeOfType<TimesheetsRejection>().FieldErrors.ShouldHaveSingleItem();
+            error.Field.ShouldBe(field);
+            error.Code.ShouldBe("required");
+            var guidance = result.BlockingGuidance.ShouldHaveSingleItem();
+            (guidance.Field, guidance.Code, guidance.Guidance).ShouldBe((error.Field, error.Code, error.Message));
+        }
     }
 
     [Fact]
@@ -279,6 +341,8 @@ public sealed class TimesheetPeriodRecoveryTests
     [InlineData("weekly-key")]
     [InlineData("monthly-length")]
     [InlineData("monthly-key")]
+    [InlineData("blank-message")]
+    [InlineData("duplicate-message")]
     public async Task JournalRejectsMalformedAdmissionsWithoutConfusingThemWithOutage(string variant)
     {
         using var fixture = new TimesheetPeriodRecoveryFixture();
@@ -303,6 +367,10 @@ public sealed class TimesheetPeriodRecoveryTests
             if (variant == "case-insensitive-format")
             {
                 events[0] = events[0] with { SerializationFormat = "JSON" };
+            }
+            else if (variant is "blank-message" or "duplicate-message")
+            {
+                events[0] = events[0] with { MessageId = variant == "blank-message" ? " " : events[1].MessageId };
             }
             else
             {
@@ -545,7 +613,7 @@ public sealed class TimesheetPeriodRecoveryTests
 
     [Theory]
     [InlineData(1)]
-    [InlineData(3)]
+    [InlineData(2)]
     public async Task InterruptedReviewRetainsSiblingProofAndOriginalAttributionAcrossFaultAndRevocation(int readThatFails)
     {
         using var fixture = new TimesheetPeriodRecoveryFixture();
@@ -562,7 +630,8 @@ public sealed class TimesheetPeriodRecoveryTests
         (await fixture.Commands.ApproveAsync(Context(Approver), approve, Token)).RecoveryStatus.ShouldBe(TimesheetPeriodOperationStatus.Pending);
         var approvedSibling = (await fixture.EventsAsync(first.Value))[^1];
 
-        using var restarted = new TimesheetPeriodRecoveryFixture(fixture.Storage, Start.AddDays(1), authorityVersion: "v2");
+        using var restarted = new TimesheetPeriodRecoveryFixture(fixture.Storage, Start.AddDays(1), authorityVersion: "v2",
+            pollingTimeout: TimeSpan.FromMilliseconds(350));
         int reads = 0;
         restarted.Gateway.Readback = page => page.AggregateId == second.Value && ++reads >= readThatFails
             ? throw new EventStoreGatewayException(503, "readback fault while rechecking owner evidence") : page;
@@ -571,7 +640,10 @@ public sealed class TimesheetPeriodRecoveryTests
         partial.AuthorityResolution!.SourceAttribution!.PolicyVersion.ShouldBe("v1");
         partial.EntryResults.ShouldHaveSingleItem().TimeEntryId.ShouldBe(first);
         partial.PeriodResult.ShouldBeNull();
-        (await restarted.EventsAsync(second.Value)).Length.ShouldBe(2);
+        // The second observation is post-dispatch. A persisted but unreadable entry
+        // must be withheld just like a write that never reached the owner.
+        var secondHistory = await restarted.EventsAsync(second.Value);
+        secondHistory.Length.ShouldBe(readThatFails == 1 ? 2 : 3);
 
         restarted.Gateway.Readback = page => page;
         restarted.Authority.ResolveAsync(Arg.Any<ApprovalAuthorityResolutionRequest>(), Arg.Any<CancellationToken>())
@@ -582,13 +654,20 @@ public sealed class TimesheetPeriodRecoveryTests
         denied.AuthorityResolution!.IsAllowed.ShouldBeFalse();
         denied.AuthorityResolution.Reason.ShouldNotContain("private upstream reason");
         denied.EntryResults.ShouldBeEmpty();
-        (await restarted.EventsAsync(second.Value)).Length.ShouldBe(2);
+        (await restarted.EventsAsync(second.Value)).Length.ShouldBe(secondHistory.Length);
 
         using var restored = new TimesheetPeriodRecoveryFixture(fixture.Storage, Start.AddDays(2), authorityVersion: "v3");
         (await restored.Commands.ApproveAsync(Context(Approver), approve, Token)).IsCompleted.ShouldBeTrue();
         SameEvent((await restored.EventsAsync(first.Value))[^1], approvedSibling);
         (await restored.EventsAsync(owner)).Length.ShouldBe(4);
-        var secondEffect = Decode<StoredTimeEntryApproved>((await restored.EventsAsync(second.Value))[^1]).Event;
+        var restoredHistory = await restored.EventsAsync(second.Value);
+        restoredHistory.Length.ShouldBe(3);
+        if (secondHistory.Length == 3)
+        {
+            SameEvent(restoredHistory[^1], secondHistory[^1]);
+        }
+
+        var secondEffect = Decode<StoredTimeEntryApproved>(restoredHistory[^1]).Event;
         secondEffect.AuthoritySource.PolicyVersion.ShouldBe("v1");
         secondEffect.DecidedAtUtc.ShouldBe(Start);
     }
@@ -636,6 +715,16 @@ public sealed class TimesheetPeriodRecoveryTests
             reads[id.Value].ShouldBe(1);
         }
 
+        reads.Clear();
+        var commandRetry = await fixture.Commands.RejectAsync(Context(Approver), reject, Token);
+        commandRetry.RecoveryStatus.ShouldBe(TimesheetPeriodOperationStatus.Conflict);
+        commandRetry.PeriodResult.ShouldBeNull();
+        commandRetry.EntryResults.ShouldBeEmpty();
+        foreach (var id in roster)
+        {
+            reads[id.Value].ShouldBe(1);
+        }
+
         var retried = (await fixture.Reader.ReadAsync(Context(Approver), submit.TimesheetPeriodId, Token)).Summary.ShouldNotBeNull();
         retried.SubmissionStatus.ShouldBe(TimesheetPeriodOperationStatus.Completed);
         retried.ReviewStatus.ShouldBe(TimesheetPeriodOperationStatus.Conflict);
@@ -664,9 +753,21 @@ public sealed class TimesheetPeriodRecoveryTests
         complete.ReviewStatus.ShouldBe(TimesheetPeriodOperationStatus.Completed);
         complete.PeriodDecision!.PeriodRejectionReason.ShouldBe(reject.Reason);
 
+        // The extra event does not change approval state, but it duplicates the affected review step.
+        await fixture.ConfirmExternallyAsync(hidden, EntryStepCorrelation(submit.TimesheetPeriodId,
+            reject.TimesheetPeriodApprovalDecisionId, hidden));
+        (await fixture.Commands.RejectAsync(Context(Approver), reject, Token)).RecoveryStatus
+            .ShouldBe(TimesheetPeriodOperationStatus.Conflict);
+        (await fixture.Reader.ReadAsync(Context(Approver), submit.TimesheetPeriodId, Token)).Summary!.ReviewStatus
+            .ShouldBe(TimesheetPeriodOperationStatus.Conflict);
+
         fixture.Guard.AuthorizeAsync(Arg.Is<TimesheetsAuthorizationRequest>(request => request.Work != null
                 && request.Work.WorkId == "new-target"), Arg.Any<CancellationToken>())
             .Returns(TimesheetsAuthorizationDecision.Denied("private new work"));
+        var withheldCommand = await fixture.Commands.RejectAsync(Context(Approver), reject, Token);
+        withheldCommand.RecoveryStatus.ShouldBe(TimesheetPeriodOperationStatus.Unavailable);
+        withheldCommand.PeriodResult.ShouldBeNull();
+        withheldCommand.EntryResults.ShouldBeEmpty();
         var withheld = (await fixture.Reader.ReadAsync(Context(Approver), submit.TimesheetPeriodId, Token)).Summary.ShouldNotBeNull();
         withheld.ReviewStatus.ShouldBe(TimesheetPeriodOperationStatus.Unavailable);
         withheld.PeriodState.ShouldNotBe(TimesheetPeriodApprovalState.Rejected);
@@ -675,7 +776,7 @@ public sealed class TimesheetPeriodRecoveryTests
         withheld.ProjectedPeriodDecision.ShouldBeNull();
         withheld.AffectedEntryIds.ShouldBeEmpty();
         withheld.EntrySummaries.Select(item => item.TimeEntryId).ShouldBe([visible]);
-        (await fixture.EventsAsync(hidden.Value)).Length.ShouldBe(5);
+        (await fixture.EventsAsync(hidden.Value)).Length.ShouldBe(6);
         (await fixture.EventsAsync(visible.Value)).Length.ShouldBe(2);
         (await fixture.EventsAsync(owner)).Length.ShouldBe(4);
     }
@@ -1407,6 +1508,681 @@ public sealed class TimesheetPeriodRecoveryTests
         deniedAuth.Authorization.IsAuthorized.ShouldBeFalse();
         deniedAuth.Authorization.Reason.ShouldBe("Access denied for this action.");
         deniedAuth.Authorization.Reason.ShouldNotContain("secret-tenant-membership-row-99");
+    }
+
+    [Theory]
+    [InlineData("bad/entry")]
+    [InlineData("-not-an-owner")]
+    [InlineData("period-workflow-01ARZ3NDEKTSV4RRFFQ69G5FAV")]
+    [InlineData("finance-export-01ARZ3NDEKTSV4RRFFQ69G5FAV")]
+    public async Task InvalidOrReservedEntryAddressesCannotAdmitOrWrite(string entryId)
+    {
+        using var fixture = new TimesheetPeriodRecoveryFixture();
+        TimeEntryId valid = new("valid-member");
+        await fixture.SeedEntryAsync(valid);
+        var result = await fixture.Commands.SubmitAsync(Context(), Submission(valid, new(entryId)), Token);
+        result.RecoveryStatus.ShouldBe(TimesheetPeriodOperationStatus.NotAdmitted);
+        result.ValidTimeEntryIds.ShouldBe([valid]);
+        result.BlockingGuidance.ShouldContain(item => item.TimeEntryId.Value == entryId);
+        fixture.Gateway.Submitted.ShouldBeNull();
+        fixture.Gateway.Client.ReceivedCalls().ShouldNotContain(call => call.GetArguments()
+            .OfType<StreamReadRequest>().Any(request => request.AggregateId == entryId));
+        fixture.Storage.Keys.ShouldNotContain(key => key.Owner == entryId);
+        (await fixture.EventsAsync(valid.Value)).ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task DirectMalformedPeriodCommandsDoNotChangeEitherOwner()
+    {
+        using var fixture = new TimesheetPeriodRecoveryFixture(pollingTimeout: TimeSpan.FromMilliseconds(250));
+        TimeEntryId entry = new("direct-malformed");
+        var submit = Submission(entry);
+        await fixture.SeedEntryAsync(entry);
+        fixture.Gateway.InterruptBeforeDispatch = _ => true;
+        (await fixture.Commands.SubmitAsync(Context(), submit, Token)).RecoveryStatus.ShouldBe(TimesheetPeriodOperationStatus.Unavailable);
+        string owner = fixture.Gateway.Submitted!.AggregateId;
+        fixture.Gateway.InterruptBeforeDispatch = _ => false;
+        var approval = new ApproveTimesheetPeriod(submit.TimesheetPeriodId, new("approval"));
+        var admission = new AdmitTimesheetPeriodOperation(Tenant, Contributor, Contributor, submit);
+        var grouped = new CommitTimesheetPeriodEffect(Tenant, Contributor, Contributor, submit.TimesheetPeriodId, null, null, 1);
+        string admitStep = StepCorrelation(submit.TimesheetPeriodId, null, "admit");
+        string groupedStep = StepCorrelation(submit.TimesheetPeriodId, null, "period");
+        foreach (object? intent in new object?[]
+        {
+            null, admission with { Tenant = null! }, admission with { Actor = null! }, admission with { Contributor = null! },
+            admission with { Submission = submit with { TimeEntryIds = [null!] } },
+            admission with { Submission = submit with { Period = null! } },
+            admission with { Approval = approval }
+        })
+        {
+            await SubmitDirectAsync(fixture, owner, admitStep, intent, typeof(AdmitTimesheetPeriodOperation));
+            (await fixture.EventsAsync(owner)).ShouldBeEmpty();
+        }
+
+        await SubmitDirectAsync(fixture, owner, admitStep, admission, typeof(AdmitTimesheetPeriodOperation), expectedEvents: 1);
+        var admissionEvent = (await fixture.EventsAsync(owner)).ShouldHaveSingleItem();
+        admissionEvent.EventTypeName.ShouldEndWith(".TimesheetPeriodOperationAdmitted");
+        var groupedBefore = (await fixture.EventsAsync(entry.Value)).ShouldHaveSingleItem();
+        object? eligibleCut = null;
+        fixture.Gateway.BeforeOwnerState = (_, state) => eligibleCut = state;
+        foreach (object? effect in new object?[]
+        {
+            null, grouped with { Tenant = null! }, grouped with { Actor = null! }, grouped with { Contributor = null! },
+            grouped with { PeriodId = null! }, grouped with { ExpectedSequence = 0 },
+            grouped with { EntryId = new(owner) }
+        })
+        {
+            await SubmitDirectAsync(fixture, owner, groupedStep, effect, typeof(CommitTimesheetPeriodEffect));
+            SameEvent((await fixture.EventsAsync(owner)).ShouldHaveSingleItem(), admissionEvent);
+        }
+
+        // Exercise the receiver itself on a well-formed grouped effect at its exact fence.
+        // Sending an unrecognized type through the processor would only test its routing fallback.
+        using var scope = fixture.CreateScope();
+        var receiver = scope.ServiceProvider.GetRequiredService<TimesheetPeriodEventStoreReceiver>();
+        var process = typeof(TimesheetPeriodEventStoreReceiver).GetMethod("ProcessAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        eligibleCut.ShouldBeOfType<DomainServiceCurrentState>().CurrentSequence.ShouldBe(1);
+        var supported = fixture.Gateway.Submitted! with { Payload = JsonSerializer.SerializeToUtf8Bytes(grouped, JsonSerializerOptions.Web) };
+        var unsupported = supported with { CommandType = typeof(ApproveTimesheetPeriod).FullName! };
+        (await (Task<DomainResult>)process.Invoke(receiver, [supported, eligibleCut, Token])!).Events.ShouldHaveSingleItem();
+        (await (Task<DomainResult>)process.Invoke(receiver, [unsupported, eligibleCut, Token])!).Events.ShouldBeEmpty();
+        SameEvent((await fixture.EventsAsync(owner)).ShouldHaveSingleItem(), admissionEvent);
+        SameEvent((await fixture.EventsAsync(entry.Value)).ShouldHaveSingleItem(), groupedBefore);
+        fixture.Gateway.BeforeOwnerState = (_, state) => state;
+
+        (await fixture.Commands.SubmitAsync(Context(), submit, Token)).IsCompleted.ShouldBeTrue();
+        var submittedHistory = await fixture.EventsAsync(owner);
+        submittedHistory.Length.ShouldBe(2);
+        fixture.Summary = await fixture.BuildProjectionAsync(owner, submit);
+        var review = new AdmitTimesheetPeriodOperation(Tenant, Approver, Contributor, Approval: approval);
+        string reviewStep = StepCorrelation(submit.TimesheetPeriodId, approval.TimesheetPeriodApprovalDecisionId, "admit");
+        var reject = new RejectTimesheetPeriod(submit.TimesheetPeriodId, approval.TimesheetPeriodApprovalDecisionId,
+            [new(entry, new("entry reason"))], new("period reason"));
+        foreach (var malformed in new[]
+        {
+            review with { Approval = approval with { TimesheetPeriodApprovalDecisionId = null! } },
+            review with { Approval = approval with { TimesheetPeriodId = null! } },
+            review with { Approval = null, Rejection = reject with { RejectedEntries = null! } },
+            review with { Approval = null, Rejection = reject with { RejectedEntries = [null!] } }
+        })
+        {
+            await SubmitDirectAsync(fixture, owner, reviewStep, malformed, typeof(AdmitTimesheetPeriodOperation));
+            var unchanged = await fixture.EventsAsync(owner);
+            unchanged.Length.ShouldBe(2);
+            foreach (var (actual, expected) in unchanged.Zip(submittedHistory))
+            {
+                SameEvent(actual, expected);
+            }
+        }
+
+        await SubmitDirectAsync(fixture, owner, reviewStep, review, typeof(AdmitTimesheetPeriodOperation), expectedEvents: 1);
+        (await fixture.EventsAsync(owner)).Length.ShouldBe(3);
+        (await fixture.EventsAsync(entry.Value)).Length.ShouldBe(2);
+    }
+
+    [Theory]
+    [InlineData("snapshot")]
+    [InlineData("missing-events")]
+    [InlineData("null-event")]
+    [InlineData("missing-metadata")]
+    [InlineData("wrong-sequence")]
+    [InlineData("wrong-tenant")]
+    [InlineData("wrong-domain")]
+    [InlineData("wrong-owner")]
+    [InlineData("duplicate-message")]
+    [InlineData("non-json-event")]
+    [InlineData("unsupported-metadata")]
+    [InlineData("duplicate-step")]
+    [InlineData("ambiguous-terminal")]
+    public async Task DirectEntryCommitRejectsAnInexactActorCut(string variant)
+    {
+        using var fixture = new TimesheetPeriodRecoveryFixture(pollingTimeout: TimeSpan.FromMilliseconds(250));
+        TimeEntryId entry = new("malformed-cut");
+        var submit = Submission(entry);
+        await fixture.SeedEntryAsync(entry);
+        await fixture.ConfirmExternallyAsync(entry);
+        await fixture.ConfirmExternallyAsync(entry);
+        fixture.Gateway.InterruptBeforeDispatch = request => request.AggregateId == entry.Value;
+        (await fixture.Commands.SubmitAsync(Context(), submit, Token)).RecoveryStatus.ShouldBe(TimesheetPeriodOperationStatus.Pending);
+        fixture.Gateway.InterruptBeforeDispatch = _ => false;
+        var retained = await fixture.EventsAsync(entry.Value);
+        string correlation = EntryStepCorrelation(submit.TimesheetPeriodId, null, entry);
+        fixture.Gateway.BeforeOwnerState = (_, state) =>
+        {
+            var cut = state.ShouldBeOfType<DomainServiceCurrentState>();
+            var events = cut.Events.ToArray();
+            var item = events[1];
+            events[1] = variant switch
+            {
+                "null-event" => null!,
+                "missing-metadata" => (ContractEventEnvelope)RuntimeHelpers.GetUninitializedObject(typeof(ContractEventEnvelope)),
+                "wrong-sequence" => WithMetadata(item, sequence: 3),
+                "wrong-tenant" => new(item.Metadata with { TenantId = "other-tenant" }, item.Payload, item.Extensions),
+                "wrong-domain" => new(item.Metadata with { Domain = "other-domain" }, item.Payload, item.Extensions),
+                "wrong-owner" => new(item.Metadata with { AggregateId = "other-owner" }, item.Payload, item.Extensions),
+                "duplicate-message" => WithMetadata(item, messageId: events[0].Metadata.MessageId),
+                "non-json-event" => new(item.Metadata with { SerializationFormat = "binary" }, item.Payload, item.Extensions),
+                "unsupported-metadata" => WithMetadata(item, metadataVersion: 2),
+                "duplicate-step" => new(item.Metadata with { CorrelationId = correlation }, item.Payload, item.Extensions),
+                _ => item
+            };
+            if (variant == "ambiguous-terminal")
+            {
+                var terminal = new StoredMagicLinkRevoked(new MagicLinkConfirmationCapabilityRevoked(
+                    new("capability"), Tenant, Contributor, Start, new("source", "terminal")) { TimeEntryId = entry });
+                for (int i = 1; i < events.Length; i++)
+                {
+                    events[i] = new(events[i].Metadata with { EventTypeName = typeof(StoredMagicLinkRevoked).FullName! },
+                        JsonSerializer.SerializeToUtf8Bytes(terminal, JsonSerializerOptions.Web), events[i].Extensions);
+                }
+            }
+
+            return variant switch
+            {
+                "snapshot" => cut with { SnapshotState = new object(), Events = [], LastSnapshotSequence = 3 },
+                "missing-events" => cut with { Events = null! },
+                _ => cut with { Events = events }
+            };
+        };
+        var effect = new CommitTimesheetPeriodEffect(Tenant, Contributor, Contributor, submit.TimesheetPeriodId, null, entry, 3);
+        await SubmitDirectAsync(fixture, entry.Value, correlation, effect);
+        var unchanged = await fixture.EventsAsync(entry.Value);
+        unchanged.Length.ShouldBe(retained.Length);
+        foreach (var (actual, expected) in unchanged.Zip(retained))
+        {
+            SameEvent(actual, expected);
+        }
+    }
+
+    [Theory]
+    [InlineData("admit")]
+    [InlineData("period")]
+    [InlineData("entry")]
+    [InlineData("roster-after-period")]
+    [InlineData("short-roster-after-period")]
+    public async Task PostDispatchReadbackRetriesDelayedVisibilityAndTransientOutageWithoutRedispatch(string stage)
+    {
+        using var fixture = new TimesheetPeriodRecoveryFixture();
+        TimeEntryId entry = new("visibility");
+        var submit = Submission(entry);
+        await fixture.SeedEntryAsync(entry);
+        (await fixture.Commands.SubmitAsync(Context(), submit, Token)).IsCompleted.ShouldBeTrue();
+        string owner = fixture.Storage.Keys.Single(key => key.Owner.StartsWith("period-workflow-", StringComparison.Ordinal)).Owner;
+        fixture.Summary = await fixture.BuildProjectionAsync(owner, submit);
+        fixture.Gateway.Client.ClearReceivedCalls();
+        int reads = 0;
+        bool groupedObserved = false;
+        var (readOwner, receiptSequence) = stage switch
+        {
+            "admit" => (owner, 3),
+            "period" => (owner, 4),
+            _ => (entry.Value, 3)
+        };
+        fixture.Gateway.Readback = page =>
+        {
+            if (stage is "roster-after-period" or "short-roster-after-period")
+            {
+                groupedObserved |= page.AggregateId == owner && page.Metadata.LatestSequence == 4;
+                if (groupedObserved && page.AggregateId == entry.Value && ++reads <= 2)
+                {
+                    if (stage == "short-roster-after-period")
+                    {
+                        return HideTail(page, 1);
+                    }
+
+                    throw new EventStoreGatewayException(503, "temporary roster gateway fault");
+                }
+
+                return page;
+            }
+
+            if (page.AggregateId != readOwner || page.Metadata.LatestSequence < receiptSequence)
+            {
+                return page;
+            }
+
+            return ++reads switch
+            {
+                1 => throw new EventStoreGatewayException(503, "temporary owner gateway fault"),
+                2 => HideTail(page, stage == "entry" ? 1 : receiptSequence - 1),
+                _ => page
+            };
+        };
+        var approve = new ApproveTimesheetPeriod(submit.TimesheetPeriodId, new("delayed-review"));
+        var result = await fixture.Commands.ApproveAsync(Context(Approver), approve, Token);
+        result.IsCompleted.ShouldBeTrue();
+        reads.ShouldBeGreaterThanOrEqualTo(3);
+        fixture.Gateway.Client.ReceivedCalls().SelectMany(call => call.GetArguments().OfType<SubmitCommandRequest>())
+            .Select(request => request.CorrelationId).ShouldBe(
+            [StepCorrelation(submit.TimesheetPeriodId, approve.TimesheetPeriodApprovalDecisionId, "admit"),
+                StepCorrelation(submit.TimesheetPeriodId, approve.TimesheetPeriodApprovalDecisionId, "period"),
+                EntryStepCorrelation(submit.TimesheetPeriodId, approve.TimesheetPeriodApprovalDecisionId, entry)]);
+        (await fixture.EventsAsync(owner)).Length.ShouldBe(4);
+        (await fixture.EventsAsync(entry.Value)).Length.ShouldBe(3);
+        Decode<StoredTimeEntryApproved>((await fixture.EventsAsync(entry.Value))[^1]).Event.DecidedAtUtc.ShouldBe(Start);
+    }
+
+    [Theory]
+    [InlineData("outage")]
+    [InlineData("format")]
+    [InlineData("unsupported")]
+    [InlineData("evolution")]
+    public async Task ReviewAdmissionReadbackKeepsOnlySafeAttributionOnFailure(string failure)
+    {
+        using var fixture = new TimesheetPeriodRecoveryFixture(pollingTimeout: TimeSpan.FromMilliseconds(250));
+        TimeEntryId entry = new("unconfirmed-admission");
+        var submit = Submission(entry);
+        await fixture.SeedEntryAsync(entry);
+        (await fixture.Commands.SubmitAsync(Context(), submit, Token)).IsCompleted.ShouldBeTrue();
+        string owner = fixture.Storage.Keys.Single(key => key.Owner.StartsWith("period-workflow-", StringComparison.Ordinal)).Owner;
+        fixture.Summary = await fixture.BuildProjectionAsync(owner, submit);
+        int reads = 0;
+        fixture.Gateway.Readback = page =>
+        {
+            if (page.AggregateId != owner || page.Metadata.LatestSequence != 3)
+            {
+                return page;
+            }
+
+            reads++;
+            throw failure switch
+            {
+                "format" => new FormatException("invalid decode"),
+                "unsupported" => new NotSupportedException("invalid serialization"),
+                "evolution" => new EventPayloadEvolutionException("event", 2, 3, "invalid version"),
+                _ => new EventStoreGatewayException(503, "transient owner gateway fault")
+            };
+        };
+        var approve = new ApproveTimesheetPeriod(submit.TimesheetPeriodId, new("readback-safety"));
+        var result = await fixture.Commands.ApproveAsync(Context(Approver), approve, Token);
+        if (failure == "outage")
+        {
+            result.RecoveryStatus.ShouldBe(TimesheetPeriodOperationStatus.Unavailable);
+            result.AuthorityResolution!.SourceAttribution!.PolicyVersion.ShouldBe("v1");
+            reads.ShouldBeGreaterThan(1);
+        }
+        else
+        {
+            result.RecoveryStatus.ShouldBe(TimesheetPeriodOperationStatus.NotAdmitted);
+            result.AuthorityResolution.ShouldBeNull();
+            reads.ShouldBe(1);
+        }
+
+        result.PeriodResult.ShouldBeNull();
+        result.EntryResults.ShouldBeEmpty();
+        (await fixture.EventsAsync(owner)).Length.ShouldBe(3);
+        (await fixture.EventsAsync(entry.Value)).Length.ShouldBe(2);
+    }
+
+    [Theory]
+    [InlineData("admission-outage", 3, 2)]
+    [InlineData("grouped-outage", 4, 2)]
+    [InlineData("entry-outage", 4, 3)]
+    [InlineData("entry-visible", 4, 3)]
+    public async Task ContributorRevocationDuringReadbackWithholdsAllAttribution(string stage, int periodSequence, int entrySequence)
+    {
+        using var fixture = new TimesheetPeriodRecoveryFixture(pollingTimeout: TimeSpan.FromMilliseconds(250));
+        TimeEntryId entry = new("revoked-readback");
+        var submit = Submission(entry);
+        var approve = new ApproveTimesheetPeriod(submit.TimesheetPeriodId, new("revoked-review"));
+        var opaque = await fixture.Commands.ApproveAsync(Context(Approver), approve, Token);
+        await fixture.SeedEntryAsync(entry);
+        (await fixture.Commands.SubmitAsync(Context(), submit, Token)).IsCompleted.ShouldBeTrue();
+        string owner = fixture.Storage.Keys.Single(key => key.Owner.StartsWith("period-workflow-", StringComparison.Ordinal)).Owner;
+        fixture.Summary = await fixture.BuildProjectionAsync(owner, submit);
+        bool revoked = false;
+        fixture.Guard.AuthorizeAsync(Arg.Is<TimesheetsAuthorizationRequest>(request => request.Contributor == Contributor
+                && request.Project == null && request.Work == null), Arg.Any<CancellationToken>())
+            .Returns(_ => revoked ? TimesheetsAuthorizationDecision.Denied("private contributor") : TimesheetsAuthorizationDecision.Allowed());
+        fixture.Gateway.Readback = page =>
+        {
+            bool revokeHere = stage.StartsWith("entry-", StringComparison.Ordinal)
+                ? page.AggregateId == entry.Value && page.Metadata.LatestSequence == entrySequence
+                : page.AggregateId == owner && page.Metadata.LatestSequence == periodSequence;
+            if (revokeHere)
+            {
+                revoked = true;
+                if (stage.EndsWith("-outage", StringComparison.Ordinal))
+                {
+                    throw new EventStoreGatewayException(503, "readback unavailable");
+                }
+            }
+
+            return page;
+        };
+
+        var result = await fixture.Commands.ApproveAsync(Context(Approver), approve, Token);
+
+        revoked.ShouldBeTrue();
+        result.ShouldBe(opaque);
+        result.AuthorityResolution.ShouldBeNull();
+        result.EntryResults.ShouldBeEmpty();
+        (await fixture.EventsAsync(owner)).Length.ShouldBe(periodSequence);
+        (await fixture.EventsAsync(entry.Value)).Length.ShouldBe(entrySequence);
+    }
+
+    [Theory]
+    [InlineData("transport")]
+    [InlineData("corrupt")]
+    [InlineData("denied")]
+    [InlineData("conflict")]
+    public async Task AVerifiedSiblingIsRetainedOnlyForTransientLossAndWithCurrentAuthorization(string finalRead)
+    {
+        using var fixture = new TimesheetPeriodRecoveryFixture();
+        TimeEntryId first = new("verified-a");
+        TimeEntryId second = new("verified-b");
+        var submit = Submission(first, second);
+        await fixture.SeedEntryAsync(first, target: TimeEntryTargetReference.ForProject(new("first-target")));
+        await fixture.SeedEntryAsync(second);
+        (await fixture.Commands.SubmitAsync(Context(), submit, Token)).IsCompleted.ShouldBeTrue();
+        string owner = fixture.Storage.Keys.Single(key => key.Owner.StartsWith("period-workflow-", StringComparison.Ordinal)).Owner;
+        fixture.Summary = await fixture.BuildProjectionAsync(owner, submit);
+        var approve = new ApproveTimesheetPeriod(submit.TimesheetPeriodId, new("verified-review"));
+        int firstReads = 0;
+        bool revoked = false;
+        fixture.Guard.AuthorizeAsync(Arg.Is<TimesheetsAuthorizationRequest>(request => request.Project != null
+                && request.Project.ProjectId == "first-target"), Arg.Any<CancellationToken>())
+            .Returns(_ => revoked ? TimesheetsAuthorizationDecision.Denied("private target") : TimesheetsAuthorizationDecision.Allowed());
+        fixture.Gateway.Readback = page =>
+        {
+            if (page.AggregateId != first.Value || page.Metadata.LatestSequence < 3 || ++firstReads == 1 || finalRead == "conflict")
+            {
+                return page;
+            }
+
+            if (finalRead == "corrupt")
+            {
+                throw new EventStoreGatewayException(500, "incompatible owner history", reasonCode: StreamReplayReasonCodes.CorruptEvent);
+            }
+
+            revoked = finalRead == "denied";
+            throw new EventStoreGatewayException(503, "transport failed on final read");
+        };
+        if (finalRead == "conflict")
+        {
+            fixture.Gateway.BeforeSubmitAsync = async request =>
+            {
+                if (request.AggregateId == second.Value)
+                {
+                    await fixture.ConfirmExternallyAsync(first,
+                        EntryStepCorrelation(submit.TimesheetPeriodId, approve.TimesheetPeriodApprovalDecisionId, first));
+                }
+            };
+        }
+
+        var result = await fixture.Commands.ApproveAsync(Context(Approver), approve, Token);
+
+        firstReads.ShouldBe(2);
+        result.RecoveryStatus.ShouldBe(finalRead == "conflict"
+            ? TimesheetPeriodOperationStatus.Conflict : TimesheetPeriodOperationStatus.Unavailable);
+        result.PeriodResult.ShouldBeNull();
+        result.EntryResults.Select(item => item.TimeEntryId).ShouldBe(finalRead == "transport" ? [first, second] : [second]);
+        (await fixture.EventsAsync(owner)).Length.ShouldBe(4);
+        (await fixture.EventsAsync(first.Value)).Length.ShouldBe(finalRead == "conflict" ? 4 : 3);
+        (await fixture.EventsAsync(second.Value)).Length.ShouldBe(3);
+    }
+
+    [Fact]
+    public async Task PendingSubmissionPreventsReviewAdmissionEvenAfterGroupedSubmission()
+    {
+        using var fixture = new TimesheetPeriodRecoveryFixture(pollingTimeout: TimeSpan.FromMilliseconds(250));
+        TimeEntryId first = new("pending-a");
+        TimeEntryId second = new("pending-b");
+        await fixture.SeedEntryAsync(first);
+        await fixture.SeedEntryAsync(second);
+        var submit = Submission(first, second);
+        fixture.Gateway.InterruptBeforeDispatch = request => request.AggregateId == second.Value;
+        (await fixture.Commands.SubmitAsync(Context(), submit, Token)).RecoveryStatus.ShouldBe(TimesheetPeriodOperationStatus.Pending);
+        string owner = fixture.Storage.Keys.Single(key => key.Owner.StartsWith("period-workflow-", StringComparison.Ordinal)).Owner;
+        fixture.Summary = await fixture.BuildProjectionAsync(owner, submit);
+        fixture.Gateway.InterruptBeforeDispatch = _ => false;
+        fixture.Gateway.Client.ClearReceivedCalls();
+        var approval = new ApproveTimesheetPeriod(submit.TimesheetPeriodId, new("block-review"));
+
+        var result = await fixture.Commands.ApproveAsync(Context(Approver), approval, Token);
+
+        result.RecoveryStatus.ShouldBe(TimesheetPeriodOperationStatus.Pending);
+        result.BlockingGuidance.ShouldHaveSingleItem().Field.ShouldBe("projectionFreshness");
+        result.EntryResults.ShouldBeEmpty();
+        fixture.Gateway.Client.ReceivedCalls().ShouldNotContain(call => call.GetArguments().OfType<SubmitCommandRequest>().Any());
+        (await fixture.EventsAsync(owner)).Length.ShouldBe(2);
+        (await fixture.EventsAsync(first.Value)).Length.ShouldBe(2);
+        (await fixture.EventsAsync(second.Value)).ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task DirectReviewEffectsRequireCompleteSubmissionLiveAuthorityAndLocalSubmissionLineage()
+    {
+        using var fixture = new TimesheetPeriodRecoveryFixture(pollingTimeout: TimeSpan.FromMilliseconds(250));
+        TimeEntryId first = new("receiver-entry-a");
+        TimeEntryId second = new("receiver-entry-b");
+        await fixture.SeedEntryAsync(first);
+        await fixture.SeedEntryAsync(second);
+        var submit = Submission(first, second);
+        (await fixture.Commands.SubmitAsync(Context(), submit, Token)).IsCompleted.ShouldBeTrue();
+        string owner = fixture.Storage.Keys.Single(key => key.Owner.StartsWith("period-workflow-", StringComparison.Ordinal)).Owner;
+        fixture.Summary = await fixture.BuildProjectionAsync(owner, submit);
+        var approval = new ApproveTimesheetPeriod(submit.TimesheetPeriodId, new("receiver-review"));
+        var decision = approval.TimesheetPeriodApprovalDecisionId;
+        fixture.Gateway.InterruptBeforeDispatch = request => request.CommandType == typeof(CommitTimesheetPeriodEffect).FullName;
+        (await fixture.Commands.ApproveAsync(Context(Approver), approval, Token)).RecoveryStatus.ShouldBe(TimesheetPeriodOperationStatus.Pending);
+        fixture.Gateway.InterruptBeforeDispatch = _ => false;
+        var grouped = new CommitTimesheetPeriodEffect(Tenant, Approver, Contributor, submit.TimesheetPeriodId, decision, null, 3);
+        var effect = grouped with { EntryId = first, ExpectedSequence = 2 };
+        string groupedStep = StepCorrelation(submit.TimesheetPeriodId, decision, "period");
+        string entryStep = EntryStepCorrelation(submit.TimesheetPeriodId, decision, first);
+        fixture.Gateway.Readback = page => page.AggregateId == second.Value ? HideTail(page, 1) : page;
+
+        await SubmitDirectAsync(fixture, owner, groupedStep, grouped);
+        await SubmitDirectAsync(fixture, first.Value, entryStep, effect);
+        var summary = (await fixture.Reader.ReadAsync(Context(Approver), submit.TimesheetPeriodId, Token)).Summary.ShouldNotBeNull();
+        summary.SubmissionStatus.ShouldBe(TimesheetPeriodOperationStatus.Pending);
+        summary.ReviewStatus.ShouldBe(TimesheetPeriodOperationStatus.Unavailable);
+        var unavailableReview = await fixture.Commands.ApproveAsync(Context(Approver), approval, Token);
+        unavailableReview.RecoveryStatus.ShouldBe(TimesheetPeriodOperationStatus.Unavailable);
+        unavailableReview.PeriodResult.ShouldBeNull();
+        fixture.Gateway.Readback = page => page;
+
+        bool authorityRevoked = true;
+        fixture.Authority.ResolveAsync(Arg.Any<ApprovalAuthorityResolutionRequest>(), Arg.Any<CancellationToken>())
+            .Returns(call => authorityRevoked
+                ? ApprovalAuthorityResolutionResult.Denied(TimesheetsDenialCategory.InsufficientRole, "private role",
+                    new(call.Arg<ApprovalAuthorityResolutionRequest>().Action, ApprovalAuthoritySource.TenantAdministrator,
+                        ApprovalAuthorityDecisionState.Denied, "review", "v2", ProjectionFreshnessMetadata.Fresh))
+                : ApprovalAuthorityResolutionResult.Allowed(new(call.Arg<ApprovalAuthorityResolutionRequest>().Action,
+                    ApprovalAuthoritySource.TenantAdministrator, ApprovalAuthorityDecisionState.Allowed, "review", "v2",
+                    ProjectionFreshnessMetadata.Fresh)));
+        await SubmitDirectAsync(fixture, owner, groupedStep, grouped);
+        (await fixture.EventsAsync(owner)).Length.ShouldBe(3);
+
+        authorityRevoked = false;
+        fixture.Gateway.InterruptBeforeDispatch = request => request.AggregateId == first.Value;
+        (await fixture.Commands.ApproveAsync(Context(Approver), approval, Token)).RecoveryStatus.ShouldBe(TimesheetPeriodOperationStatus.Pending);
+        fixture.Gateway.InterruptBeforeDispatch = _ => false;
+        (await fixture.EventsAsync(owner)).Length.ShouldBe(4);
+        authorityRevoked = true;
+        await SubmitDirectAsync(fixture, first.Value, entryStep, effect);
+        authorityRevoked = false;
+
+        bool targetRevoked = true;
+        fixture.Guard.AuthorizeAsync(Arg.Is<TimesheetsAuthorizationRequest>(request => request.Project != null),
+            Arg.Any<CancellationToken>()).Returns(_ => targetRevoked
+                ? TimesheetsAuthorizationDecision.Denied("private target") : TimesheetsAuthorizationDecision.Allowed());
+        await SubmitDirectAsync(fixture, first.Value, entryStep, effect);
+        targetRevoked = false;
+
+        fixture.Gateway.BeforeOwnerState = (_, state) =>
+        {
+            var cut = state.ShouldBeOfType<DomainServiceCurrentState>();
+            var events = cut.Events.ToArray();
+            var item = events[^1];
+            events[^1] = new(item.Metadata with { CorrelationId = "wrong-submission-step" }, item.Payload, item.Extensions);
+            return cut with { Events = events };
+        };
+        await SubmitDirectAsync(fixture, first.Value, entryStep, effect);
+        (await fixture.EventsAsync(first.Value)).Length.ShouldBe(2);
+        (await fixture.EventsAsync(second.Value)).Length.ShouldBe(2);
+        fixture.Gateway.BeforeOwnerState = (_, state) => state;
+
+        var complete = await fixture.Commands.ApproveAsync(Context(Approver), approval, Token);
+        complete.IsCompleted.ShouldBeTrue();
+        complete.AuthorityResolution!.SourceAttribution!.PolicyVersion.ShouldBe("v1");
+        (await fixture.EventsAsync(owner)).Length.ShouldBe(4);
+        foreach (var member in new[] { first, second })
+        {
+            var events = await fixture.EventsAsync(member.Value);
+            events.Length.ShouldBe(3);
+            Decode<StoredTimeEntryApproved>(events[^1]).Event.AuthoritySource.PolicyVersion.ShouldBe("v1");
+        }
+    }
+
+    [Fact]
+    public async Task ReviewPlannerUsesOneCutPerEntryAndReceiverReadsFreshEvidence()
+    {
+        using var fixture = new TimesheetPeriodRecoveryFixture();
+        TimeEntryId entry = new("one-cut");
+        var submit = Submission(entry);
+        await fixture.SeedEntryAsync(entry);
+        (await fixture.Commands.SubmitAsync(Context(), submit, Token)).IsCompleted.ShouldBeTrue();
+        string owner = fixture.Storage.Keys.Single(key => key.Owner.StartsWith("period-workflow-", StringComparison.Ordinal)).Owner;
+        fixture.Summary = await fixture.BuildProjectionAsync(owner, submit);
+        int reads = 0;
+        fixture.Gateway.Readback = page =>
+        {
+            if (page.AggregateId == entry.Value)
+            {
+                reads++;
+            }
+
+            return page;
+        };
+        fixture.Gateway.BeforeSubmitAsync = async request =>
+        {
+            if (request.CommandType == typeof(AdmitTimesheetPeriodOperation).FullName)
+            {
+                reads.ShouldBe(1);
+                // Invalidate the summary only after the caller has planned from its verified cut.
+                await fixture.ConfirmExternallyAsync(entry);
+            }
+        };
+
+        var result = await fixture.Commands.ApproveAsync(Context(Approver), new(submit.TimesheetPeriodId, new("new-cut")), Token);
+
+        result.IsCompleted.ShouldBeFalse();
+        reads.ShouldBe(2);
+        (await fixture.EventsAsync(owner)).Length.ShouldBe(2);
+        (await fixture.EventsAsync(entry.Value)).Length.ShouldBe(3);
+    }
+
+    [Fact]
+    public async Task PreSubmittedProofMustNameTheLatestSubmissionAtTheAdmittedCut()
+    {
+        using var fixture = new TimesheetPeriodRecoveryFixture(pollingTimeout: TimeSpan.FromMilliseconds(250));
+        TimeEntryId entry = new("resubmitted-member");
+        var submit = Submission(entry);
+        await fixture.SeedEntryAsync(entry, preSubmitted: true);
+        var old = (await fixture.EventsAsync(entry.Value))[^1];
+        await fixture.SeedAsync(entry.Value, [new StoredTimeEntryRejected(new(entry, Approver, Tenant, Start,
+            new("earlier-decision"), TimeEntryApprovalState.Rejected,
+            new(ApprovalAuthorityAction.EntryRejection, ApprovalAuthoritySource.TenantAdministrator,
+                ApprovalAuthorityDecisionState.Allowed, "review", "v1", ProjectionFreshnessMetadata.Fresh),
+            TimeEntryApprovalScope.IndividualEntry, new("earlier rejection")))]);
+        await fixture.CorrectAndResubmitAsync(entry);
+        fixture.Gateway.InterruptBeforeDispatch = request => request.CommandType == typeof(CommitTimesheetPeriodEffect).FullName;
+        (await fixture.Commands.SubmitAsync(Context(), submit, Token)).RecoveryStatus.ShouldBe(TimesheetPeriodOperationStatus.Pending);
+        string owner = fixture.Storage.Keys.Single(key => key.Owner.StartsWith("period-workflow-", StringComparison.Ordinal)).Owner;
+        fixture.Gateway.InterruptBeforeDispatch = _ => false;
+        var originalAdmission = (await fixture.EventsAsync(owner)).ShouldHaveSingleItem();
+        var changed = JsonNode.Parse(originalAdmission.Payload)!.AsObject();
+        var stale = changed["Entries"]![0]!["PreSubmitted"]!;
+        stale["Sequence"] = old.SequenceNumber;
+        stale["MessageId"] = old.MessageId;
+        stale["CorrelationId"] = old.CorrelationId;
+        stale["CausationId"] = old.CausationId;
+        stale["UserId"] = old.UserId;
+        stale["Event"] = JsonNode.Parse(old.Payload)!["Event"]!.DeepClone();
+        byte[] staleAdmission = JsonSerializer.SerializeToUtf8Bytes(changed);
+        fixture.Gateway.Readback = page => page.AggregateId == owner ? page with
+        {
+            Events = [page.Events[0] with { Payload = staleAdmission }]
+        } : page;
+
+        var result = await fixture.Commands.SubmitAsync(Context(), submit, Token);
+        result.RecoveryStatus.ShouldBe(TimesheetPeriodOperationStatus.Conflict);
+        result.PeriodResult.ShouldBeNull();
+        (await fixture.Reader.ReadAsync(Context(), submit.TimesheetPeriodId, Token)).Summary!.SubmissionStatus
+            .ShouldBe(TimesheetPeriodOperationStatus.Conflict);
+        fixture.Gateway.BeforeOwnerState = (_, state) =>
+        {
+            var cut = state.ShouldBeOfType<DomainServiceCurrentState>();
+            var item = cut.Events[0];
+            return cut with { Events = [new(item.Metadata, staleAdmission, item.Extensions)] };
+        };
+        var grouped = new CommitTimesheetPeriodEffect(Tenant, Contributor, Contributor, submit.TimesheetPeriodId, null, null, 1);
+        await SubmitDirectAsync(fixture, owner, StepCorrelation(submit.TimesheetPeriodId, null, "period"), grouped);
+        SameEvent((await fixture.EventsAsync(owner)).ShouldHaveSingleItem(), originalAdmission);
+        (await fixture.EventsAsync(entry.Value)).Length.ShouldBe(5);
+    }
+
+    [Fact]
+    public async Task ReadbackPollingStopsOnCallerCancellationWithoutRedispatch()
+    {
+        using var fixture = new TimesheetPeriodRecoveryFixture();
+        TimeEntryId entry = new("cancelled-readback");
+        var submit = Submission(entry);
+        await fixture.SeedEntryAsync(entry);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        int reads = 0;
+        fixture.Gateway.Readback = page =>
+        {
+            if (page.AggregateId!.StartsWith("period-workflow-", StringComparison.Ordinal))
+            {
+                reads++;
+                cancellation.Cancel();
+                return HideTail(page, 0);
+            }
+
+            return page;
+        };
+
+        await Should.ThrowAsync<OperationCanceledException>(() => fixture.Commands.SubmitAsync(Context(), submit, cancellation.Token));
+
+        reads.ShouldBe(1);
+        fixture.Gateway.Client.ReceivedCalls().SelectMany(call => call.GetArguments().OfType<SubmitCommandRequest>())
+            .ShouldHaveSingleItem();
+        string owner = fixture.Storage.Keys.Single(key => key.Owner.StartsWith("period-workflow-", StringComparison.Ordinal)).Owner;
+        (await fixture.EventsAsync(owner)).ShouldHaveSingleItem();
+        (await fixture.EventsAsync(entry.Value)).ShouldHaveSingleItem();
+    }
+
+    private static StreamReadPage HideTail(StreamReadPage page, int visible)
+        => page with
+        {
+            Events = page.Events.Take(visible).ToArray(),
+            Metadata = page.Metadata with { LatestSequence = visible, LastSequenceReturned = visible == 0 ? null : visible, EventCount = visible }
+        };
+
+    private static ContractEventEnvelope WithMetadata(ContractEventEnvelope item,
+        string? messageId = null, long? sequence = null, int? metadataVersion = null)
+    {
+        var metadata = item.Metadata;
+        return new(new EventMetadata(messageId ?? metadata.MessageId, metadata.AggregateId, metadata.AggregateType,
+            metadata.TenantId, metadata.Domain, sequence ?? metadata.SequenceNumber, metadata.GlobalPosition,
+            metadata.Timestamp, metadata.CorrelationId, metadata.CausationId, metadata.UserId, metadata.DomainServiceVersion,
+            metadata.EventTypeName, metadataVersion ?? metadata.MetadataVersion, metadata.SerializationFormat)
+        {
+            PayloadVersion = metadata.PayloadVersion
+        }, item.Payload, item.Extensions);
+    }
+
+    private static async Task SubmitDirectAsync(TimesheetPeriodRecoveryFixture fixture, string owner, string correlation,
+        object? effect, Type? commandType = null, int expectedEvents = 0)
+    {
+        string id = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+        await fixture.Gateway.Client.SubmitWorkloadCommandAsync(new(id, Tenant.TenantId, "timesheets", owner,
+            (commandType ?? typeof(CommitTimesheetPeriodEffect)).FullName!, JsonSerializer.SerializeToElement(effect, JsonSerializerOptions.Web),
+            correlation), Token);
+        (await fixture.Gateway.Client.GetWorkloadCommandStatusAsync(Tenant.TenantId, id, Token))!.EventCount.ShouldBe(expectedEvents);
     }
 
     private static Task<TimesheetPeriodApprovalCommandResult> ReviewAsync(TimesheetPeriodRecoveryFixture fixture,

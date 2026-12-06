@@ -27,6 +27,8 @@ internal sealed class FinanceReceiptActorGateway(ConcurrentDictionary<(string Te
 
     internal Func<CommandEnvelope, CommandEnvelope> BeforeProcess { get; set; } = envelope => envelope;
 
+    internal Func<CommandEnvelope, object?, object?> BeforeOwnerState { get; set; } = (_, state) => state;
+
     internal Func<Task>? OnMissingStream { get; init; }
 
     internal bool ReturnEmptyStreamPage { get; init; }
@@ -50,8 +52,12 @@ internal sealed class FinanceReceiptActorGateway(ConcurrentDictionary<(string Te
     internal void Connect(MagicLinkEventStoreDomainProcessor processor)
     {
         _invoker.InvokeAsync(Arg.Any<CommandEnvelope>(), Arg.Any<object?>(), Arg.Any<CancellationToken>())
-            .Returns(call => processor.ProcessAsync(call.ArgAt<CommandEnvelope>(0), call.ArgAt<object?>(1),
-                call.ArgAt<CancellationToken>(2)));
+            .Returns(call =>
+            {
+                var command = call.ArgAt<CommandEnvelope>(0);
+                return processor.ProcessAsync(command, BeforeOwnerState(command, call.ArgAt<object?>(1)),
+                    call.ArgAt<CancellationToken>(2));
+            });
         Client.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
             .Returns(call => SubmitAsync(call.Arg<SubmitCommandRequest>(), call.Arg<CancellationToken>()));
         Client.GetWorkloadCommandStatusAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())

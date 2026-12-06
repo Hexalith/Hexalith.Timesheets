@@ -68,7 +68,7 @@ public sealed class TimesheetPeriodDurableCoordinator
     }
 
     private async Task<TimesheetPeriodApprovalCommandResult> ReviewAsync(TimesheetsRequestContext context,
-        TimesheetPeriodId id, ApproveTimesheetPeriod? approve, RejectTimesheetPeriod? reject, CancellationToken token)
+        TimesheetPeriodId? id, ApproveTimesheetPeriod? approve, RejectTimesheetPeriod? reject, CancellationToken token)
     {
         var outcome = await ExecuteAsync(context, id, null, null, approve, reject, token).ConfigureAwait(false);
         if (outcome.Plan?.ReviewResult is { } planningResult)
@@ -84,7 +84,7 @@ public sealed class TimesheetPeriodDurableCoordinator
         };
     }
 
-    private async Task<PeriodCommandRecoveryOutcome> ExecuteAsync(TimesheetsRequestContext context, TimesheetPeriodId id,
+    private async Task<PeriodCommandRecoveryOutcome> ExecuteAsync(TimesheetsRequestContext context, TimesheetPeriodId? id,
         PartyReference? contributor, SubmitTimesheetPeriod? submit, ApproveTimesheetPeriod? approve,
         RejectTimesheetPeriod? reject, CancellationToken token)
     {
@@ -127,6 +127,12 @@ public sealed class TimesheetPeriodDurableCoordinator
             ]));
         }
 
+        if (submit is null && TimesheetPeriodApprovalCommandService.RejectInvalidInput(authorization, null, id,
+            approve?.TimesheetPeriodApprovalDecisionId ?? reject?.TimesheetPeriodApprovalDecisionId, reject) is { } invalid)
+        {
+            return new(authorization, Plan: new(ReviewResult: invalid));
+        }
+
         if (id is null)
         {
             return new(authorization);
@@ -142,27 +148,26 @@ public sealed class TimesheetPeriodDurableCoordinator
             return new(authorization, PeriodReadFailure("initial-read", exception));
         }
 
+        var operationContributor = contributor ?? journal.Contributor;
         ApprovalAuthorityResolutionResult? liveAuthority = null;
         try
         {
-            var operationContributor = contributor ?? journal.Contributor;
-            if (!await CanDiscloseAsync(context, journal, token).ConfigureAwait(false) || operationContributor is null)
+            if (operationContributor is null || !await CanDiscloseAsync(context, journal, token).ConfigureAwait(false))
             {
                 return new(authorization);
             }
 
-            var intent = new AdmitTimesheetPeriodOperation(tenant, actor, operationContributor, submit, approve, reject).Canonicalize();
             if (submit is null)
             {
                 liveAuthority = await _planner.AuthorizeReviewAsync(context, operationContributor, reject is not null, token)
                     .ConfigureAwait(false);
-                if (!liveAuthority.IsAllowed || intent.DecisionId is null)
+                if (!liveAuthority.IsAllowed)
                 {
-                    return new(authorization, Authority: liveAuthority.IsAllowed
-                        ? liveAuthority : TimesheetPeriodApprovalCommandService.SafeAuthority(liveAuthority));
+                    return new(authorization, Authority: TimesheetPeriodApprovalCommandService.SafeAuthority(liveAuthority));
                 }
             }
 
+            var intent = new AdmitTimesheetPeriodOperation(tenant, actor, operationContributor, submit, approve, reject).Canonicalize();
             var admitted = submit is null ? journal.Review : journal.Submission;
             if (admitted is null)
             {
@@ -183,16 +188,26 @@ public sealed class TimesheetPeriodDurableCoordinator
                     TimesheetPeriodLineage.Step(tenant, id, intent.DecisionId, "admit"), tenant, "admit", token).ConfigureAwait(false);
                 try
                 {
-                    journal = await _recovery.ReadPeriodAsync(tenant, id, token).ConfigureAwait(false);
+                    var observed = await PollReadbackAsync(async readToken =>
+                    {
+                        var owner = await _recovery.ReadPeriodAsync(tenant, id, readToken).ConfigureAwait(false);
+                        return (Journal: owner, Authorized: await CanDiscloseAsync(context, owner, readToken, operationContributor)
+                            .ConfigureAwait(false));
+                    }, read => read.Authorized && (submit is null ? read.Journal.Review : read.Journal.Submission) is null,
+                        token).ConfigureAwait(false);
+                    if (!observed.Authorized)
+                    {
+                        return new(authorization);
+                    }
+
+                    journal = observed.Journal;
                 }
                 catch (Exception exception) when (!token.IsCancellationRequested)
                 {
-                    return new(authorization, PeriodReadFailure("admission-read", exception));
-                }
-
-                if (!await CanDiscloseAsync(context, journal, token).ConfigureAwait(false))
-                {
-                    return new(authorization);
+                    var status = PeriodReadFailure("admission-read", exception);
+                    return status == TimesheetPeriodOperationStatus.Unavailable
+                        && await CanDiscloseContributorAsync(context, operationContributor, token).ConfigureAwait(false)
+                        ? new(authorization, status, liveAuthority) : new(authorization);
                 }
 
                 admitted = submit is null ? journal.Review : journal.Submission;
@@ -214,35 +229,16 @@ public sealed class TimesheetPeriodDurableCoordinator
                 liveAuthority = ApprovalAuthorityResolutionResult.Allowed(originalAuthority);
             }
 
-            PeriodOperationReconciliation? verified = null;
-            if (admitted.Intent.DecisionId is not null && journal.Submission is { } submissionAdmission)
-            {
-                var prior = await _recovery.ReconcileAsync(context, submissionAdmission, journal.SubmissionWritten,
-                    TimesheetsOperation.Command, token).ConfigureAwait(false);
-                if (prior.Status != TimesheetPeriodOperationStatus.Completed)
-                {
-                    // A missing prerequisite blocks new effects, but cannot erase
-                    // independently authorized sibling effects that have already committed.
-                    var reviewProof = await _recovery.ReconcileAsync(context, admitted, journal.ReviewWritten,
-                        TimesheetsOperation.Command, token).ConfigureAwait(false);
-                    var scopedEntries = prior.VerifiedEntries.Select(item => item.TimeEntryId).ToHashSet();
-                    verified = reviewProof with
-                    {
-                        Status = reviewProof.Status == TimesheetPeriodOperationStatus.Conflict ? reviewProof.Status : prior.Status,
-                        VerifiedEntries = reviewProof.VerifiedEntries.Where(item => scopedEntries.Contains(item.TimeEntryId)).ToArray()
-                    };
-                }
-            }
-
-            verified ??= await ResumeAsync(context, journal, admitted, token).ConfigureAwait(false);
-            if (verified is null)
+            var verified = await ResumeAsync(context, journal, admitted, token).ConfigureAwait(false);
+            if (verified is null || !await CanDiscloseContributorAsync(context, operationContributor, token).ConfigureAwait(false))
             {
                 return new(authorization);
             }
 
             var verifiedIds = verified.VerifiedEntries.Select(item => item.TimeEntryId).ToHashSet();
             PeriodEntryEffect[] effects = admitted.Entries.Where(item => item.Event is not null
-                && verifiedIds.Contains(item.EntryId) && !verified.MissingEffects.Contains(item.EntryId)).ToArray();
+                && (verifiedIds.Contains(item.EntryId) && !verified.MissingEffects.Contains(item.EntryId)
+                    || verified.RetainedEffectIds.Contains(item.EntryId))).ToArray();
             return new(authorization, verified.Status, liveAuthority,
                 verified.Status == TimesheetPeriodOperationStatus.Completed
                     ? TimesheetsDomainResult.Success([admitted.PeriodDecision.Event]) : null,
@@ -252,7 +248,9 @@ public sealed class TimesheetPeriodDurableCoordinator
         {
             PeriodRecoveryDiagnostics.Observe(_logger, "orchestration",
                 PeriodRecoveryDiagnostics.IsMalformedReplay(exception) ? "malformed" : "unavailable");
-            return new(authorization, TimesheetPeriodOperationStatus.Unavailable, liveAuthority);
+            return operationContributor is not null
+                && await CanDiscloseContributorAsync(context, operationContributor, token).ConfigureAwait(false)
+                ? new(authorization, TimesheetPeriodOperationStatus.Unavailable, liveAuthority) : new(authorization);
         }
     }
 
@@ -263,14 +261,26 @@ public sealed class TimesheetPeriodDurableCoordinator
             TimesheetsAuthorizationDecision.Denied(category, "Access denied for this action."));
     }
 
-    private async ValueTask<bool> CanDiscloseAsync(TimesheetsRequestContext context,
-        TimesheetPeriodJournal journal, CancellationToken token)
+    private ValueTask<bool> CanDiscloseAsync(TimesheetsRequestContext context,
+        TimesheetPeriodJournal journal, CancellationToken token, PartyReference? previouslyKnownContributor = null)
+        => (journal.Contributor ?? previouslyKnownContributor) is { } contributor
+            ? CanDiscloseContributorAsync(context, contributor, token) : ValueTask.FromResult(true);
+
+    private async ValueTask<bool> CanDiscloseContributorAsync(TimesheetsRequestContext context,
+        PartyReference contributor, CancellationToken token)
     {
-        if (journal.Contributor is not { } persisted
-            || (await _guard.AuthorizeAsync(new(context, TimesheetsOperation.Command) { Contributor = persisted }, token)
-                .ConfigureAwait(false)).IsAuthorized)
+        try
         {
-            return true;
+            if ((await _guard.AuthorizeAsync(new(context, TimesheetsOperation.Command) { Contributor = contributor }, token)
+                .ConfigureAwait(false)).IsAuthorized)
+            {
+                return true;
+            }
+        }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            PeriodRecoveryDiagnostics.Observe(_logger, "period-scope", "unavailable");
+            return false;
         }
 
         PeriodRecoveryDiagnostics.Observe(_logger, "period-scope", "opaque");
@@ -302,87 +312,167 @@ public sealed class TimesheetPeriodDurableCoordinator
         return TimesheetPeriodLineage.Same(requested, admitted.Intent);
     }
 
+    private async Task<(PeriodOperationReconciliation Proof, bool PrerequisiteComplete)> ReconcileOperationAsync(
+        TimesheetsRequestContext context, TimesheetPeriodJournal journal, TimesheetPeriodOperationAdmitted admission,
+        bool written, Func<TimeEntryId, Task<PeriodEntryHistory>> observe, CancellationToken token,
+        Func<PeriodEntryEffect, PeriodEntryHistory, Task<bool>>? isReadbackLag = null)
+    {
+        PeriodOperationReconciliation? prior = admission.Intent.DecisionId is not null && journal.Submission is { } submission
+            ? await _recovery.ReconcileAsync(context, submission, journal.SubmissionWritten,
+                TimesheetsOperation.Command, token, observe, isReadbackLag).ConfigureAwait(false)
+            : null;
+        var proof = await _recovery.ReconcileAsync(context, admission, written, TimesheetsOperation.Command, token, observe, isReadbackLag)
+            .ConfigureAwait(false);
+        if (prior is null || prior.Status == TimesheetPeriodOperationStatus.Completed)
+        {
+            return (proof, true);
+        }
+
+        // A missing prerequisite blocks new effects, but cannot erase
+        // independently authorized sibling effects that have already committed.
+        var scopedEntries = prior.VerifiedEntries.Select(item => item.TimeEntryId).ToHashSet();
+        var status = TimesheetPeriodRecovery.RequireSubmission(prior.Status, proof.Status);
+        return (proof with
+        {
+            Status = status,
+            HasOnlyTransientUnavailability = status == TimesheetPeriodOperationStatus.Unavailable
+                && (prior.Status != TimesheetPeriodOperationStatus.Unavailable
+                || prior.HasOnlyTransientUnavailability) && (proof.Status != TimesheetPeriodOperationStatus.Unavailable
+                || proof.HasOnlyTransientUnavailability),
+            VerifiedEntries = proof.VerifiedEntries.Where(item => scopedEntries.Contains(item.TimeEntryId)).ToArray()
+        }, false);
+    }
+
     // Null represents an opaque refusal, so callers must not disclose admitted evidence.
     private async Task<PeriodOperationReconciliation?> ResumeAsync(TimesheetsRequestContext context,
         TimesheetPeriodJournal journal, TimesheetPeriodOperationAdmitted admission, CancellationToken token)
     {
         var intent = admission.Intent;
         bool written = intent.DecisionId is null ? journal.SubmissionWritten : journal.ReviewWritten;
-        var proof = await _recovery.ReconcileAsync(context, admission, written, TimesheetsOperation.Command, token).ConfigureAwait(false);
-        if (proof.Status != TimesheetPeriodOperationStatus.Pending)
+        var observe = _recovery.ObserveEntries(intent.Tenant, token);
+        var (proof, prerequisiteComplete) = await ReconcileOperationAsync(context, journal, admission, written, observe, token)
+            .ConfigureAwait(false);
+        if (!prerequisiteComplete || proof.Status != TimesheetPeriodOperationStatus.Pending)
         {
             return proof;
         }
 
-        string owner = TimesheetPeriodLineage.Owner(intent.PeriodId);
         if (!written)
         {
             var grouped = new CommitTimesheetPeriodEffect(intent.Tenant, intent.Actor, intent.Contributor,
                 intent.PeriodId, intent.DecisionId, null, admission.ExpectedPeriodSequence);
-            await DispatchAsync(grouped, owner, TimesheetPeriodLineage.Step(intent.Tenant, intent.PeriodId, intent.DecisionId, "period"),
+            await DispatchAsync(grouped, TimesheetPeriodLineage.Owner(intent.PeriodId),
+                TimesheetPeriodLineage.Step(intent.Tenant, intent.PeriodId, intent.DecisionId, "period"),
                 intent.Tenant, "grouped-effect", token).ConfigureAwait(false);
             try
             {
-                journal = await _recovery.ReadPeriodAsync(intent.Tenant, intent.PeriodId, token).ConfigureAwait(false);
-                var refreshed = intent.DecisionId is null ? journal.Submission : journal.Review;
-                if (!await CanDiscloseAsync(context, journal, token).ConfigureAwait(false))
+                var readback = await PollReadbackAsync(async readToken =>
+                {
+                    var refreshedJournal = await _recovery.ReadPeriodAsync(intent.Tenant, intent.PeriodId, readToken).ConfigureAwait(false);
+                    if (!await CanDiscloseAsync(context, refreshedJournal, readToken, intent.Contributor).ConfigureAwait(false))
+                    {
+                        return (Proof: (PeriodOperationReconciliation?)null, PrerequisiteComplete: false, Retry: false);
+                    }
+
+                    var refreshed = intent.DecisionId is null ? refreshedJournal.Submission : refreshedJournal.Review;
+                    if (refreshed is not null && !TimesheetPeriodLineage.Same(admission, refreshed))
+                    {
+                        PeriodRecoveryDiagnostics.Observe(_logger, "grouped-read", "incompatible");
+                        return (Proof: (PeriodOperationReconciliation?)null, PrerequisiteComplete: false, Retry: false);
+                    }
+
+                    bool receipt = intent.DecisionId is null ? refreshedJournal.SubmissionWritten : refreshedJournal.ReviewWritten;
+                    var checks = await ReconcileOperationAsync(context, refreshed is null ? journal : refreshedJournal,
+                        admission, receipt, _recovery.ObserveEntries(intent.Tenant, readToken), readToken,
+                        async (effect, shortOwner) => await IsAuthorizedReadbackLagAsync(shortOwner,
+                            await observe(effect.EntryId).ConfigureAwait(false), readToken).ConfigureAwait(false)).ConfigureAwait(false);
+                    bool retry = checks.Proof.Status == TimesheetPeriodOperationStatus.Unavailable
+                        ? checks.Proof.HasOnlyTransientUnavailability
+                        : !receipt && checks.PrerequisiteComplete && checks.Proof.Status == TimesheetPeriodOperationStatus.Pending;
+                    return (Proof: (PeriodOperationReconciliation?)checks.Proof, checks.PrerequisiteComplete, Retry: retry);
+                }, sample => sample.Retry, token).ConfigureAwait(false);
+                if (readback.Proof is null)
                 {
                     return null;
                 }
 
-                if (refreshed is null || !TimesheetPeriodLineage.Same(admission, refreshed))
+                proof = readback.Proof;
+                written = proof.PeriodWritten;
+                if (!written || !readback.PrerequisiteComplete || proof.Status != TimesheetPeriodOperationStatus.Pending)
                 {
-                    PeriodRecoveryDiagnostics.Observe(_logger, "grouped-read", "incompatible");
-                    return null;
+                    return proof;
                 }
-
-                written = intent.DecisionId is null ? journal.SubmissionWritten : journal.ReviewWritten;
             }
             catch (Exception exception) when (!token.IsCancellationRequested)
             {
-                if (PeriodReadFailure("grouped-read", exception) == TimesheetPeriodOperationStatus.NotAdmitted)
+                if (PeriodReadFailure("grouped-read", exception) == TimesheetPeriodOperationStatus.NotAdmitted
+                    || !await CanDiscloseContributorAsync(context, intent.Contributor, token).ConfigureAwait(false))
                 {
                     return null;
                 }
 
-                var refreshed = await _recovery.ReconcileAsync(context, admission, false, TimesheetsOperation.Command, token)
-                    .ConfigureAwait(false);
-                return refreshed.Status == TimesheetPeriodOperationStatus.Conflict
-                    ? refreshed : refreshed with { Status = TimesheetPeriodOperationStatus.Unavailable };
+                var refreshed = await ReconcileOperationAsync(context, journal, admission, false,
+                    _recovery.ObserveEntries(intent.Tenant, token), token).ConfigureAwait(false);
+                return refreshed.Proof.Status == TimesheetPeriodOperationStatus.Conflict ? refreshed.Proof
+                    : refreshed.Proof with { Status = TimesheetPeriodOperationStatus.Unavailable };
             }
 
-            proof = await _recovery.ReconcileAsync(context, admission, written, TimesheetsOperation.Command, token).ConfigureAwait(false);
-            if (!written)
-            {
-                return proof;
-            }
+            // The readback phase after the dispatch owns a separate observation.
+            // Entry commit checks take a fresh cut before they dispatch their own write.
+            observe = _recovery.ObserveEntries(intent.Tenant, token);
         }
 
-        if (proof.Status != TimesheetPeriodOperationStatus.Pending)
-        {
-            return proof;
-        }
-
+        TimeEntryId? lastId = null;
+        Task<PeriodEntryHistory>? lastObservation = null;
+        Dictionary<TimeEntryId, PeriodEntryHistory> postWrite = [];
         foreach (TimeEntryId entry in proof.MissingEffects)
         {
             var effect = admission.Entries.Single(item => item.EntryId == entry);
+            lastId = entry;
             try
             {
-                var entryHistory = await _recovery.ReadEntryAsync(intent.Tenant, entry, token).ConfigureAwait(false);
-                var matched = TimesheetPeriodRecovery.MatchEntry(admission, effect, entryHistory, out var cut);
-                if (matched == TimesheetPeriodOperationStatus.Pending && cut is not null
-                    && (await _recovery.AuthorizeEntryAsync(context, intent.Contributor, cut, TimesheetsOperation.Command, token)
-                        .ConfigureAwait(false)).IsAuthorized)
+                var history = await observe(entry).ConfigureAwait(false);
+                var matched = await CheckEntryAsync(admission, effect, history, token).ConfigureAwait(false);
+                if (matched == TimesheetPeriodOperationStatus.Pending)
                 {
                     var step = new CommitTimesheetPeriodEffect(intent.Tenant, intent.Actor, intent.Contributor,
                         intent.PeriodId, intent.DecisionId, entry, effect.ExpectedSequence);
                     await DispatchAsync(step, entry.Value,
                         TimesheetPeriodLineage.Step(intent.Tenant, intent.PeriodId, intent.DecisionId, "entry", entry),
                         intent.Tenant, "entry-effect", token).ConfigureAwait(false);
-                    entryHistory = await _recovery.ReadEntryAsync(intent.Tenant, entry, token).ConfigureAwait(false);
-                    matched = TimesheetPeriodRecovery.MatchEntry(admission, effect, entryHistory, out _);
+                    var sample = await PollReadbackAsync(async readToken =>
+                    {
+                        var owner = await _recovery.ReadEntryAsync(intent.Tenant, entry, readToken).ConfigureAwait(false);
+                        if (!await CanDiscloseContributorAsync(context, intent.Contributor, readToken).ConfigureAwait(false))
+                        {
+                            return (Owner: (PeriodEntryHistory?)null, Status: TimesheetPeriodOperationStatus.Unavailable);
+                        }
+
+                        if (owner.Events.LongLength < effect.ExpectedSequence
+                            && await IsAuthorizedReadbackLagAsync(owner, history, readToken).ConfigureAwait(false))
+                        {
+                            return (Owner: (PeriodEntryHistory?)owner, Status: TimesheetPeriodOperationStatus.Pending);
+                        }
+
+                        return (Owner: (PeriodEntryHistory?)owner,
+                            Status: await CheckEntryAsync(admission, effect, owner, readToken).ConfigureAwait(false));
+                    }, sample => sample.Status == TimesheetPeriodOperationStatus.Pending, token).ConfigureAwait(false);
+                    if (sample.Owner is null)
+                    {
+                        return null;
+                    }
+
+                    history = sample.Owner;
+                    matched = sample.Status;
+                    if (matched == TimesheetPeriodOperationStatus.Completed)
+                    {
+                        postWrite[entry] = history;
+                    }
+
+                    observe = _recovery.ObserveEntries(intent.Tenant, token);
                 }
 
+                lastObservation = Task.FromResult(history);
                 if (matched != TimesheetPeriodOperationStatus.Completed)
                 {
                     break;
@@ -390,14 +480,129 @@ public sealed class TimesheetPeriodDurableCoordinator
             }
             catch (Exception exception) when (!token.IsCancellationRequested)
             {
-                PeriodRecoveryDiagnostics.Observe(_logger, "entry-read", PeriodRecoveryDiagnostics.IsMalformedReplay(exception)
-                    ? "malformed" : "unavailable");
+                // Keep this failed observation for final reconciliation. The other
+                // owners can still contribute independently authorized evidence.
+                lastObservation = Task.FromException<PeriodEntryHistory>(exception);
                 break;
             }
         }
 
-        return await _recovery.ReconcileAsync(context, admission, written, TimesheetsOperation.Command, token).ConfigureAwait(false);
+        HashSet<TimeEntryId> lostToTransport = [];
+        var final = await ReconcileOperationAsync(context, journal, admission, written, ObserveFinalAsync, token).ConfigureAwait(false);
+        List<TimeEntryId> retained = [];
+        foreach (var id in lostToTransport)
+        {
+            try
+            {
+                var known = postWrite[id];
+                var effect = admission.Entries.Single(item => item.EntryId == id);
+                if (await CheckEntryAsync(admission, effect, known, token).ConfigureAwait(false) == TimesheetPeriodOperationStatus.Completed
+                    && (intent.DecisionId is null || journal.Submission is { } submission && journal.SubmissionWritten
+                        && await CheckEntryAsync(submission, submission.Entries.Single(item => item.EntryId == id), known, token)
+                            .ConfigureAwait(false) == TimesheetPeriodOperationStatus.Completed))
+                {
+                    retained.Add(id);
+                }
+            }
+            catch (Exception exception) when (!token.IsCancellationRequested)
+            {
+                PeriodRecoveryDiagnostics.Observe(_logger, "entry-disclosure",
+                    PeriodRecoveryDiagnostics.IsMalformedReplay(exception) ? "malformed" : "unavailable");
+            }
+        }
+
+        return final.Proof with { RetainedEffectIds = retained };
+
+        async Task<PeriodEntryHistory> ObserveFinalAsync(TimeEntryId entry)
+        {
+            try
+            {
+                return await (entry == lastId && lastObservation is not null ? lastObservation : observe(entry)).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (postWrite.ContainsKey(entry) && IsTransientReadbackFailure(exception, token))
+            {
+                // This earlier receipt may still be safe partial evidence, but it does not
+                // substitute for the failed final read or change the operation status.
+                lostToTransport.Add(entry);
+                throw;
+            }
+        }
+
+        async Task<bool> IsAuthorizedReadbackLagAsync(PeriodEntryHistory shortOwner, PeriodEntryHistory known,
+            CancellationToken readToken)
+        {
+            // The previous authorized cut can classify an unchanged prefix as lag,
+            // but only a new observation can supply the missing evidence.
+            if (shortOwner.Events.Length >= known.Events.Length || !shortOwner.Events.Zip(known.Events).All(pair =>
+                    pair.First.Payload.AsSpan().SequenceEqual(pair.Second.Payload)
+                    && (pair.First with { Payload = pair.Second.Payload }) == pair.Second))
+            {
+                return false;
+            }
+
+            var observedScope = shortOwner.State.IsRecorded ? shortOwner.State : known.State;
+            return (await _recovery.AuthorizeEntryAsync(context, intent.Contributor, observedScope, TimesheetsOperation.Command, readToken)
+                    .ConfigureAwait(false)).IsAuthorized
+                && await _recovery.AuthorizeCurrentEntryAsync(context, observedScope, known.State, TimesheetsOperation.Command, readToken)
+                    .ConfigureAwait(false);
+        }
+
+        async ValueTask<TimesheetPeriodOperationStatus> CheckEntryAsync(TimesheetPeriodOperationAdmitted operation,
+            PeriodEntryEffect effect, PeriodEntryHistory owner, CancellationToken readToken)
+        {
+            var matched = TimesheetPeriodRecovery.MatchEntry(operation, effect, owner, out var cut);
+            if (cut is null
+                || !(await _recovery.AuthorizeEntryAsync(context, intent.Contributor, cut, TimesheetsOperation.Command, readToken)
+                    .ConfigureAwait(false)).IsAuthorized
+                || !await _recovery.AuthorizeCurrentEntryAsync(context, cut, owner.State, TimesheetsOperation.Command, readToken)
+                    .ConfigureAwait(false))
+            {
+                return TimesheetPeriodOperationStatus.Unavailable;
+            }
+
+            return matched;
+        }
     }
+
+    private async Task<T> PollReadbackAsync<T>(Func<CancellationToken, Task<T>> read, Func<T, bool> retry, CancellationToken token)
+    {
+        var polling = _transport.PollingOptions;
+        using CancellationTokenSource timeout = new(polling.Timeout, _transport.Clock);
+        using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, token);
+        T? latest = default;
+        bool observed = false;
+        try
+        {
+            while (true)
+            {
+                deadline.Token.ThrowIfCancellationRequested();
+                try
+                {
+                    latest = await read(deadline.Token).WaitAsync(deadline.Token).ConfigureAwait(false);
+                    token.ThrowIfCancellationRequested();
+                    observed = true;
+                    if (!retry(latest))
+                    {
+                        return latest;
+                    }
+                }
+                catch (Exception exception) when (IsTransientReadbackFailure(exception, deadline.Token))
+                {
+                    PeriodRecoveryDiagnostics.Observe(_logger, "post-dispatch-readback", "transient");
+                }
+
+                await Task.Delay(polling.PollInterval, _transport.Clock, deadline.Token).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested && !token.IsCancellationRequested)
+        {
+            return observed ? latest! : throw new TimeoutException("The post-dispatch owner readback expired.");
+        }
+    }
+
+    private static bool IsTransientReadbackFailure(Exception exception, CancellationToken token)
+        => !PeriodRecoveryDiagnostics.IsMalformedReplay(exception)
+            && MagicLinkDurableSubmissionService.IsRetryableGatewayFailure(exception, token, includeAllServerErrors: true);
 
     private async Task DispatchAsync(object command, string owner, string correlation, TenantReference tenant,
         string stage, CancellationToken token)
