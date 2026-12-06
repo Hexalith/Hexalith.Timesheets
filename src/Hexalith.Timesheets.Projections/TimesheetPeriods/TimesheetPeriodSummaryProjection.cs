@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Text.Json;
 
+using Hexalith.EventStore.Contracts.Events;
 using Hexalith.Timesheets.Contracts.Events.TimesheetPeriods;
 using Hexalith.Timesheets.Contracts.Models;
 using Hexalith.Timesheets.Contracts.ValueObjects;
@@ -69,7 +71,8 @@ public sealed class TimesheetPeriodSummaryProjection
                 item.TenantId))
             .ToList();
         var ownerSequences = TimeEntryStoredEventNormalizer.Normalize(entryEvents)
-            .ToLookup(item => TimeEntryStoredEventNormalizer.OwnerOf(item.Payload), item => item.SequenceNumber);
+            .Select(item => (Owner: TimeEntryStoredEventNormalizer.OwnerOf(item.Payload) ?? RejectionOwner(item), item.SequenceNumber))
+            .ToLookup(item => item.Owner, item => item.SequenceNumber);
         List<TimesheetPeriodEntrySummary> entrySummaries = [];
         List<TimeEntryId> incomplete = [];
 
@@ -128,6 +131,35 @@ public sealed class TimesheetPeriodSummaryProjection
             ProjectedPeriodState = PeriodState(periodDecisionEvent, submitted.PeriodState),
             ProjectedPeriodDecision = ToDecisionEvidence(periodDecisionEvent)
         };
+    }
+
+    private static TimeEntryId? RejectionOwner(TimeEntryProjectionEvent item)
+    {
+        // This reason-free marker has no owner in its payload. Only the matching EventStore
+        // envelope can establish which owner's sequence it fills without changing entry state.
+        if (item.Payload is not EventEnvelope envelope
+            || envelope.Metadata.EventTypeName.Split(',', 2)[0] is not
+                ("Hexalith.Timesheets.Server.MagicLinks.MagicLinkCommitRejected" or "MagicLinkCommitRejected"))
+        {
+            return null;
+        }
+
+        var metadata = envelope.Metadata;
+        if (metadata.TenantId != item.TenantId || metadata.Domain != "timesheets"
+            || metadata.SequenceNumber != item.SequenceNumber || metadata.MessageId != item.MessageId
+            || metadata.MetadataVersion != 1 || metadata.PayloadVersion is not (null or 1)
+            || !string.Equals(metadata.SerializationFormat, "json", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Time Entry rejection envelope does not match the delivered evidence.");
+        }
+
+        using JsonDocument document = JsonDocument.Parse(envelope.Payload);
+        if (document.RootElement.ValueKind != JsonValueKind.Object || document.RootElement.EnumerateObject().MoveNext())
+        {
+            throw new InvalidOperationException("Time Entry rejection envelope does not contain a reason-free marker.");
+        }
+
+        return new(metadata.AggregateId);
     }
 
     private static bool IsPeriodDecision(object payload, TimesheetPeriodId timesheetPeriodId)

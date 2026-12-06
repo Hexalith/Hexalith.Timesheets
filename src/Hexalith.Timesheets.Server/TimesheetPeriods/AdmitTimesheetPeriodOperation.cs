@@ -39,10 +39,10 @@ public sealed record AdmitTimesheetPeriodOperation(
     /// <summary>Normalizes only the dimensions where order is not part of intent.</summary>
     internal AdmitTimesheetPeriodOperation Canonicalize() => this with
     {
-        Submission = Submission is { TimeEntryIds: { } entries }
+        Submission = Submission is { TimeEntryIds: { } entries } && !entries.Any(item => item is null)
             ? Submission with { TimeEntryIds = entries.OrderBy(item => item.Value, StringComparer.Ordinal).ToArray() }
             : Submission,
-        Rejection = Rejection is { RejectedEntries: { } entriesToReject }
+        Rejection = Rejection is { RejectedEntries: { } entriesToReject } && !entriesToReject.Any(item => item?.TimeEntryId is null)
             ? Rejection with { RejectedEntries = entriesToReject.OrderBy(item => item.TimeEntryId.Value, StringComparer.Ordinal).ToArray() }
             : Rejection
     };

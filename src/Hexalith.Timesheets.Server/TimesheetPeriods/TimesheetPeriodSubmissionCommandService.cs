@@ -23,7 +23,7 @@ public sealed class TimesheetPeriodSubmissionCommandService
         _accessGuard = accessGuard;
     }
 
-    public async ValueTask<TimesheetPeriodSubmissionCommandResult> SubmitAsync(
+    public ValueTask<TimesheetPeriodSubmissionCommandResult> SubmitAsync(
         TimesheetsRequestContext context,
         SubmitTimesheetPeriod command,
         TimesheetPeriodState? periodState,
@@ -31,6 +31,20 @@ public sealed class TimesheetPeriodSubmissionCommandService
         ActivityTypeCatalogReadModel activityTypeCatalog,
         TenantTimesheetPeriodPolicy periodPolicy,
         DateTimeOffset submittedAtUtc,
+        CancellationToken cancellationToken)
+        => PlanAsync(context, command, periodState, entryStates, activityTypeCatalog, periodPolicy,
+            submittedAtUtc, false, cancellationToken);
+
+    /// <summary>Plans a submission, optionally treating inaccessible lookups as missing evidence.</summary>
+    internal async ValueTask<TimesheetPeriodSubmissionCommandResult> PlanAsync(
+        TimesheetsRequestContext context,
+        SubmitTimesheetPeriod command,
+        TimesheetPeriodState? periodState,
+        IReadOnlyDictionary<TimeEntryId, TimeEntryState?> entryStates,
+        ActivityTypeCatalogReadModel activityTypeCatalog,
+        TenantTimesheetPeriodPolicy periodPolicy,
+        DateTimeOffset submittedAtUtc,
+        bool hideInaccessibleEntries,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -51,8 +65,16 @@ public sealed class TimesheetPeriodSubmissionCommandService
             return new(authorization, null, [], []);
         }
 
+        bool missingId = false;
+        var candidate = command;
+        if (command.TimeEntryIds is { } ids && ids.Any(id => id is null))
+        {
+            missingId = true;
+            candidate = command with { TimeEntryIds = [.. ids.Where(id => id is not null)] };
+        }
+
         TimesheetsDomainResult aggregatePrecheck = TimesheetPeriod.Handle(
-            command,
+            candidate,
             periodState,
             context.Tenant,
             context.Actor,
@@ -77,7 +99,7 @@ public sealed class TimesheetPeriodSubmissionCommandService
             submittedEvent.LocalEndDate,
             submittedEvent.TenantTimeZoneId);
 
-        List<TimeEntryId> orderedEntryIds = DistinctInOrder(command.TimeEntryIds);
+        List<TimeEntryId> orderedEntryIds = DistinctInOrder(candidate.TimeEntryIds);
         List<TimesheetPeriodBlockingEntryGuidance> blocking = [];
         List<TimeEntrySubmissionEntryResult> entryResults = [];
 
@@ -92,14 +114,15 @@ public sealed class TimesheetPeriodSubmissionCommandService
                 boundary,
                 activityTypeCatalog,
                 blocking,
+                hideInaccessibleEntries,
                 cancellationToken).ConfigureAwait(false);
         }
 
-        if (blocking.Count > 0)
+        if (blocking.Count > 0 || missingId)
         {
             return new(
                 authorization,
-                RejectPeriod(blocking),
+                RejectPeriod(blocking, missingId),
                 entryResults,
                 blocking)
             {
@@ -165,6 +188,7 @@ public sealed class TimesheetPeriodSubmissionCommandService
         TenantLocalPeriodBoundary boundary,
         ActivityTypeCatalogReadModel catalog,
         List<TimesheetPeriodBlockingEntryGuidance> blocking,
+        bool hideInaccessibleEntries,
         CancellationToken cancellationToken)
     {
         if (state?.IsRecorded != true)
@@ -179,7 +203,9 @@ public sealed class TimesheetPeriodSubmissionCommandService
 
         if (!authorization.IsAuthorized)
         {
-            blocking.Add(Guidance(
+            blocking.Add(hideInaccessibleEntries
+                ? Guidance(timeEntryId, "timeEntryId", "missing", "Entry needs correction.")
+                : Guidance(
                 timeEntryId,
                 "authorization",
                 authorization.DenialCategory.ToString(),
@@ -283,16 +309,22 @@ public sealed class TimesheetPeriodSubmissionCommandService
     }
 
     private static TimesheetsDomainResult RejectPeriod(
-        IReadOnlyList<TimesheetPeriodBlockingEntryGuidance> blocking)
-        => TimesheetsDomainResult.Rejection([
+        IReadOnlyList<TimesheetPeriodBlockingEntryGuidance> blocking, bool missingId = false)
+    {
+        List<TimesheetsFieldError> errors = blocking.Select(static item => new TimesheetsFieldError(
+            $"entries[{item.TimeEntryId.Value}].{item.Field}", item.Code, item.Guidance)).ToList();
+        if (missingId)
+        {
+            errors.Add(new("timeEntryIds", "required", "Every Time Entry ID is required."));
+        }
+
+        return TimesheetsDomainResult.Rejection([
             new(
                 TimesheetsRejectionCode.ValidationFailed,
                 "Timesheet Period submission blocked by one or more entries.",
-                blocking.Select(static item => new TimesheetsFieldError(
-                    $"entries[{item.TimeEntryId.Value}].{item.Field}",
-                    item.Code,
-                    item.Guidance)).ToArray())
+                errors)
         ]);
+    }
 
     private static List<TimeEntryId> DistinctInOrder(IEnumerable<TimeEntryId> ids)
     {

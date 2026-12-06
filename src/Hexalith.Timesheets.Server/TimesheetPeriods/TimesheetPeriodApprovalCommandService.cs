@@ -169,6 +169,12 @@ public sealed class TimesheetPeriodApprovalCommandService
         }
 
         IReadOnlyList<TimesheetPeriodSelectedEntryRejectionEvidence> rejectedEntries = command.RejectedEntries ?? [];
+        if (rejectedEntries.Any(entry => entry?.TimeEntryId is null))
+        {
+            return new(authorization, authority, TimesheetPeriod.Handle(command, periodState, context.Actor,
+                context.Tenant, decidedAtUtc, authority.SourceAttribution), [], blocking);
+        }
+
         foreach (TimesheetPeriodSelectedEntryRejectionEvidence rejectedEntry in rejectedEntries)
         {
             entryStates.TryGetValue(rejectedEntry.TimeEntryId, out TimeEntryState? entryState);

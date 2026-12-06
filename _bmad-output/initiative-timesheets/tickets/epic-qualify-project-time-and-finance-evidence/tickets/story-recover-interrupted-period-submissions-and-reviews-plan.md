@@ -74,6 +74,8 @@ context:
 
 - Fixed all seven quick-review findings. Added coverage for failed command status, same-step lineage on no-effect members, stale source cursors, opaque unreadable owner history, weekly anchor equivalence, a committed grouped no-op, and the published summary contract. Final Debug/source build had zero warnings/errors. All six full test executables exited zero (3,459 passed, eight opt-in skips), all 15 focused period tests passed, and the AppHost configuration probes passed. Final logs are under `.artifacts/period-recovery-final.6geHNvzw/`.
 
+- Patched all five resumed review findings. The Debug/source build was clean, the 19 focused period tests passed, and all six full suites passed (3,463 passed, eight opt-in skips). AppHost configuration probes passed without starting the live topology. Logs are under `.artifacts/period-recovery-followup.S6tpv16I/`. This is not live or deployed acceptance.
+
 ## Plan Change Log
 
 ## Review Triage Log
@@ -89,6 +91,16 @@ Quick pass — 3 high, 4 medium, 0 low, 0 false, 0 maybe-false.
 | high | patch | On initial replay failure `TimesheetPeriodDurableCoordinator` distinguishes corrupt from missing history before authorizing the persisted contributor. No protected existence signal should escape that failure. |
 | medium | patch | `timesheets-capture-contracts.v1.json` excludes four actual serialized summary fields behind `additionalProperties: false`. Describe the existing new fields without adding any transport. |
 | medium | patch | `TimesheetPeriodRecoveryTests` skips grouped dispatch after reading its existing decision and only uses monthly periods. Add an explicit grouped no-op after interruption and a weekly recovery case. |
+
+Resumed quick pass — 3 high, 2 medium.
+
+| Verdict | Route | Evidence |
+| --- | --- | --- |
+| high | patch | R6/R7: EventStore persists empty Magic Link rejection markers. The period fold could not associate those positions with their entry, preventing review permanently. Count a marker only from its matched, tenant-scoped EventStore envelope, without mutating projected entry state. |
+| high | patch | R6/R7: The summary query forwarded projected rejection reasons while their entry effects were pending or inaccessible. Withhold decision details until durable reconciliation and authorized entry coverage. |
+| high | patch | R6/AD-2: Submission distinguished missing owners from owners denied by their target authorization. Map both to opaque Time Entry guidance at the durable boundary. |
+| medium | patch | FR7: Sorting malformed member IDs prevented ordinary field validation. Validate malformed input without admitting it, retaining valid submission members in the response. |
+| medium | patch | SM-3: The weekly case ended after submission. Run interrupted approval and selected rejection recovery for both weekly and monthly periods. |
 
 ## Design Notes
 

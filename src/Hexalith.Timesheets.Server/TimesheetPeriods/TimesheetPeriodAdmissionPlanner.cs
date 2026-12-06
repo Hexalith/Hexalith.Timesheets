@@ -55,8 +55,8 @@ internal sealed class TimesheetPeriodAdmissionPlanner(
 
             var owners = await ReadRosterAsync(intent.Tenant, submission.TimeEntryIds ?? [], token).ConfigureAwait(false);
             ActivityTypeCatalogReadModel catalogSnapshot = await catalog.ReadAsync(context, token).ConfigureAwait(false);
-            TimesheetPeriodSubmissionCommandResult plan = await submissionPlanner.SubmitAsync(context, submission,
-                null, States(owners), catalogSnapshot, binding, clock.GetUtcNow(), token).ConfigureAwait(false);
+            TimesheetPeriodSubmissionCommandResult plan = await submissionPlanner.PlanAsync(context, submission,
+                null, States(owners), catalogSnapshot, binding, clock.GetUtcNow(), true, token).ConfigureAwait(false);
             if (plan.PeriodResult?.Events is not [TimesheetPeriodSubmitted submitted] || plan.HasBlockedEntries)
             {
                 return new(SubmissionResult: plan);
