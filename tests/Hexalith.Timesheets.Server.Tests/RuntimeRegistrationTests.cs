@@ -165,6 +165,32 @@ public sealed class RuntimeRegistrationTests
 
         scope.ServiceProvider.GetRequiredService<IMagicLinkConfirmationCapabilityStateLoader>()
             .ShouldBeOfType<EventStoreMagicLinkConfirmationCapabilityStateLoader>();
+        scope.ServiceProvider.GetRequiredService<TimesheetPeriodDurableCoordinator>()
+            .ShouldNotBeNull();
+        scope.ServiceProvider.GetRequiredService<ITimesheetPeriodSummaryProjectionReader>()
+            .ShouldBeOfType<UnavailableTimesheetPeriodSummaryProjectionReader>();
+        scope.ServiceProvider.GetRequiredService<ITimesheetPeriodActivityCatalogReader>()
+            .ShouldBeOfType<EventStoreTimesheetPeriodActivityCatalogReader>();
+    }
+
+    /// <summary>Resolves the period EventStore receiver when magic-link EventStore processing is opted in.</summary>
+    [Fact]
+    public void EventStoreProcessingResolvesTimesheetPeriodEventStoreReceiver()
+    {
+        IServiceCollection services = new ServiceCollection();
+        services.AddSingleton(Substitute.For<IEventStoreGatewayClient>());
+        services.AddSingleton(Substitute.For<IReadModelStore>());
+        services.AddSingleton(Substitute.For<IReadModelBatchStore>());
+        services.AddTimesheetsServerKernel();
+        services.AddTimesheetsMagicLinkEventStoreProcessing();
+
+        using ServiceProvider provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        using IServiceScope scope = provider.CreateScope();
+
+        scope.ServiceProvider.GetRequiredService<TimesheetPeriodEventStoreReceiver>()
+            .ShouldNotBeNull();
+        scope.ServiceProvider.GetRequiredService<TimesheetPeriodDurableCoordinator>()
+            .ShouldNotBeNull();
     }
 
     [Fact]
@@ -544,6 +570,10 @@ public sealed class RuntimeRegistrationTests
             .Lifetime.ShouldBe(ServiceLifetime.Scoped);
         provider.GetRequiredService<ITimesheetPeriodPolicyProvider>()
             .ShouldBeOfType<UnavailableTimesheetPeriodPolicyProvider>();
+        provider.GetRequiredService<ITimesheetPeriodSummaryProjectionReader>()
+            .ShouldBeOfType<UnavailableTimesheetPeriodSummaryProjectionReader>();
+        services.Single(descriptor => descriptor.ServiceType == typeof(ITimesheetPeriodActivityCatalogReader))
+            .ImplementationType.ShouldBe(typeof(EventStoreTimesheetPeriodActivityCatalogReader));
         provider.GetRequiredService<ITimesheetsTenantAccessValidator>()
             .ShouldBeOfType<DenyAllTimesheetsTenantAccessValidator>();
         provider.GetRequiredService<ITimesheetsPolicyEvaluator>()

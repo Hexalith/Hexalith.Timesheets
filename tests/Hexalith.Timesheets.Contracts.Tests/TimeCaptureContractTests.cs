@@ -1398,7 +1398,8 @@ public sealed class TimeCaptureContractTests
 
         var wire = JsonSerializer.SerializeToNode(summary, JsonOptions)!.AsObject();
         schema["additionalProperties"]!.GetValue<bool>().ShouldBeFalse();
-        wire.Select(pair => pair.Key).ShouldAllBe(key => properties.ContainsKey(key));
+        wire.Select(pair => pair.Key).ToHashSet(StringComparer.Ordinal)
+            .SetEquals(properties.Select(pair => pair.Key)).ShouldBeTrue();
         fields.ShouldAllBe(field => wire.ContainsKey(field) && properties[field]!["readOnly"]!.GetValue<bool>());
         schema["required"]!.AsArray().ShouldNotContain(node => fields.Contains(node!.GetValue<string>()));
         wire["projectedPeriodState"]!.GetValue<string>().ShouldBe("Unknown");
@@ -1430,6 +1431,7 @@ public sealed class TimeCaptureContractTests
             JsonSerializer.Serialize(populated, JsonOptions), JsonOptions).ShouldNotBeNull();
         roundTrip.ProjectedPeriodDecision!.TimesheetPeriodApprovalDecisionId.Value.ShouldBe("review-1");
         roundTrip.ProjectedPeriodState.ShouldBe(TimesheetPeriodApprovalState.Approved);
+        roundTrip.SubmissionStatus.ShouldBe(TimesheetPeriodOperationStatus.Completed);
         roundTrip.ReviewStatus.ShouldBe(TimesheetPeriodOperationStatus.Pending);
         roundTrip.PeriodDecision.ShouldBeNull();
 
@@ -1439,7 +1441,9 @@ public sealed class TimeCaptureContractTests
         }
 
         var legacy = wire.Deserialize<TimesheetPeriodSummaryReadModel>(JsonOptions).ShouldNotBeNull();
+        legacy.SubmissionStatus.ShouldBe(TimesheetPeriodOperationStatus.NotAdmitted);
         legacy.ReviewStatus.ShouldBe(TimesheetPeriodOperationStatus.NotAdmitted);
+        legacy.ProjectedPeriodState.ShouldBe(TimesheetPeriodApprovalState.Unknown);
         legacy.ProjectedPeriodDecision.ShouldBeNull();
     }
 

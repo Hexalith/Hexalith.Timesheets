@@ -422,14 +422,16 @@ public sealed class TimesheetPeriodApprovalCommandService
                     item.Guidance)).ToArray())
         ]);
 
-    private static TimesheetsAuthorizationDecision SafeAuthorization(TimesheetsAuthorizationDecision decision)
+    /// <summary>Maps an authorization denial to safe, low-disclosure user copy.</summary>
+    internal static TimesheetsAuthorizationDecision SafeAuthorization(TimesheetsAuthorizationDecision decision)
     {
         return TimesheetsAuthorizationDecision.Denied(
             decision.DenialCategory,
             SafeReason(decision.DenialCategory));
     }
 
-    private static ApprovalAuthorityResolutionResult SafeAuthority(ApprovalAuthorityResolutionResult authority)
+    /// <summary>Maps an approval-authority denial to safe, low-disclosure user copy.</summary>
+    internal static ApprovalAuthorityResolutionResult SafeAuthority(ApprovalAuthorityResolutionResult authority)
     {
         return ApprovalAuthorityResolutionResult.Denied(
             authority.DenialCategory,

@@ -55,7 +55,14 @@ internal sealed class TimesheetPeriodRecoveryFixture : IDisposable
         Storage = storage ?? new();
         Gateway = new(Storage, Contributor.PartyId)
         {
-            ResolveActor = request => request.Payload.GetProperty("actor").GetProperty("partyId").GetString()!,
+            ResolveActor = request => FixedVerifiedActor
+                ?? (request.Payload.ValueKind == JsonValueKind.Object
+                    && request.Payload.TryGetProperty("actor", out JsonElement actorElement)
+                    && actorElement.ValueKind == JsonValueKind.Object
+                    && actorElement.TryGetProperty("partyId", out JsonElement partyIdElement)
+                    && partyIdElement.ValueKind == JsonValueKind.String
+                    && !string.IsNullOrWhiteSpace(partyIdElement.GetString())
+                    ? partyIdElement.GetString()! : Contributor.PartyId),
             HideCommandStatuses = hideStatuses
         };
         Guard = Substitute.For<ITimesheetsAccessGuard>();
@@ -73,8 +80,8 @@ internal sealed class TimesheetPeriodRecoveryFixture : IDisposable
         var projection = Substitute.For<ITimesheetPeriodSummaryProjectionReader>();
         projection.ReadAsync(Arg.Any<TimesheetsRequestContext>(), Arg.Any<TimesheetPeriodId>(), Arg.Any<CancellationToken>())
             .Returns(_ => ValueTask.FromResult(Summary));
-        var authority = Substitute.For<ITimesheetsApprovalAuthorityResolver>();
-        authority.ResolveAsync(Arg.Any<ApprovalAuthorityResolutionRequest>(), Arg.Any<CancellationToken>())
+        Authority = Substitute.For<ITimesheetsApprovalAuthorityResolver>();
+        Authority.ResolveAsync(Arg.Any<ApprovalAuthorityResolutionRequest>(), Arg.Any<CancellationToken>())
             .Returns(call => ApprovalAuthorityResolutionResult.Allowed(new(call.Arg<ApprovalAuthorityResolutionRequest>().Action,
                 ApprovalAuthoritySource.TenantAdministrator, ApprovalAuthorityDecisionState.Allowed, "review", authorityVersion,
                 ProjectionFreshnessMetadata.Fresh)));
@@ -86,7 +93,7 @@ internal sealed class TimesheetPeriodRecoveryFixture : IDisposable
             .AddSingleton(policies)
             .AddSingleton(catalog)
             .AddSingleton(projection)
-            .AddSingleton(authority)
+            .AddSingleton(Authority)
             .AddSingleton<TimeProvider>(new IntegrationTestTimeProvider(now ?? Start))
             .Configure<MagicLinkSubmissionPollingOptions>(options =>
             {
@@ -103,9 +110,12 @@ internal sealed class TimesheetPeriodRecoveryFixture : IDisposable
     internal ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager> Storage { get; }
     internal FinanceReceiptActorGateway Gateway { get; }
     internal ITimesheetsAccessGuard Guard { get; }
+    internal ITimesheetsApprovalAuthorityResolver Authority { get; }
+    internal string? FixedVerifiedActor { get; set; }
     internal TimesheetPeriodSummaryReadModel? Summary { get; set; }
     internal TimesheetPeriodDurableCoordinator Commands => _scope.ServiceProvider.GetRequiredService<TimesheetPeriodDurableCoordinator>();
     internal TimesheetPeriodSummaryQueryService Reader => _scope.ServiceProvider.GetRequiredService<TimesheetPeriodSummaryQueryService>();
+    internal IServiceScope CreateScope() => _services.CreateScope();
 
     internal static TimesheetsRequestContext Context(PartyReference? actor = null)
         => TimesheetsRequestContext.ForProjectWorkflow(Tenant, actor ?? Contributor, "period-test");
@@ -129,9 +139,30 @@ internal sealed class TimesheetPeriodRecoveryFixture : IDisposable
     {
         var before = await EventsAsync(id.Value);
         TimeEntryState state = new();
-        state.Apply(Decode<StoredTimeEntryRecorded>(before[0]));
-        state.Apply(Decode<StoredTimeEntrySubmitted>(before[1]));
-        state.Apply(Decode<StoredTimeEntryRejected>(before[2]));
+        foreach (var item in before)
+        {
+            switch (item.EventTypeName)
+            {
+                case var name when name == typeof(StoredTimeEntryRecorded).FullName:
+                    state.Apply(Decode<StoredTimeEntryRecorded>(item));
+                    break;
+                case var name when name == typeof(StoredTimeEntrySubmitted).FullName:
+                    state.Apply(Decode<StoredTimeEntrySubmitted>(item));
+                    break;
+                case var name when name == typeof(StoredTimeEntryApproved).FullName:
+                    state.Apply(Decode<StoredTimeEntryApproved>(item));
+                    break;
+                case var name when name == typeof(StoredTimeEntryRejected).FullName:
+                    state.Apply(Decode<StoredTimeEntryRejected>(item));
+                    break;
+                case var name when name == typeof(StoredTimeEntryConfirmed).FullName:
+                    state.Apply(Decode<StoredTimeEntryConfirmed>(item));
+                    break;
+                case var name when name == typeof(TimeEntryCorrected).FullName:
+                    state.Apply(Decode<TimeEntryCorrected>(item));
+                    break;
+            }
+        }
 
         var command = new CorrectRejectedTimeEntry(id, new("correction"), state.Target!, Contributor, state.ActivityTypeId!,
             state.ServiceDate, 60, state.BillableState, state.ContributorCategory, state.AiMetrics);
@@ -205,12 +236,18 @@ internal sealed class TimesheetPeriodRecoveryFixture : IDisposable
                     var name when name == typeof(StoredTimeEntryApproved).FullName => Decode<StoredTimeEntryApproved>(item),
                     var name when name == typeof(StoredTimeEntryRejected).FullName => Decode<StoredTimeEntryRejected>(item),
                     var name when name == typeof(StoredTimeEntryConfirmed).FullName => Decode<StoredTimeEntryConfirmed>(item),
+                    var name when name == typeof(TimeEntryCorrected).FullName => Decode<TimeEntryCorrected>(item),
+                    var name when name == typeof(StoredTimeEntryApprovedCorrected).FullName => Decode<StoredTimeEntryApprovedCorrected>(item),
+                    var name when name == typeof(StoredTimeEntryAdjusted).FullName => Decode<StoredTimeEntryAdjusted>(item),
+                    var name when name == typeof(StoredMagicLinkUsed).FullName => Decode<StoredMagicLinkUsed>(item),
+                    var name when name == typeof(StoredMagicLinkRevoked).FullName => Decode<StoredMagicLinkRevoked>(item),
+                    var name when name == typeof(StoredMagicLinkExpired).FullName => Decode<StoredMagicLinkExpired>(item),
                     var name when name == typeof(MagicLinkCommitRejected).FullName => new ContractEventEnvelope(
                         new EventMetadata(item.MessageId, item.AggregateId, item.AggregateType, item.TenantId, item.Domain,
                             item.SequenceNumber, item.GlobalPosition, item.Timestamp, item.CorrelationId, item.CausationId,
                             item.UserId, item.DomainServiceVersion, item.EventTypeName, item.MetadataVersion, item.SerializationFormat)
                         { PayloadVersion = item.PayloadVersion }, item.Payload, null),
-                    _ => null
+                    _ => throw new InvalidOperationException($"Unsupported Time Entry event type: {item.EventTypeName}")
                 };
                 if (payload is not null)
                 {

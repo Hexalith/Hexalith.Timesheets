@@ -275,6 +275,8 @@ public sealed class TimesheetPeriodSummaryProjectionTests
             FreshCheckpoint(5));
 
         model.ShouldNotBeNull();
+        model.PeriodState.ShouldBe(TimesheetPeriodApprovalState.Unknown);
+        model.ProjectedPeriodState.ShouldBe(TimesheetPeriodApprovalState.Approved);
         model.ProjectedPeriodDecision.ShouldNotBeNull();
         model.ProjectedPeriodDecision!.AffectedTimeEntryIds.ShouldBe([entryId]);
         model.AffectedEntryIds.ShouldBeEmpty();

@@ -143,6 +143,8 @@ public sealed class ApproveOrRejectTimesheetPeriodE2ETests
 
         detail.ShouldNotBeNull();
         detail.PeriodState.ShouldBe(TimesheetPeriodApprovalState.Unknown);
+        detail.PeriodDecision.ShouldBeNull();
+        detail.AffectedEntryIds.ShouldBeEmpty();
         detail.ProjectedPeriodState.ShouldBe(TimesheetPeriodApprovalState.Rejected);
         detail.ProjectedPeriodDecision!.AffectedTimeEntryIds.ShouldBe([rejected]);
         detail.ProjectionFreshness.State.ShouldBe(ProjectionFreshnessState.Fresh);
@@ -159,6 +161,9 @@ public sealed class ApproveOrRejectTimesheetPeriodE2ETests
 
         string json = JsonSerializer.Serialize(detail, JsonOptions);
 
+        json.ShouldContain("\"periodState\":\"Unknown\"");
+        json.ShouldContain("\"projectedPeriodState\":\"Rejected\"");
+        json.ShouldContain("\"projectedPeriodDecision\":");
         json.ShouldContain("\"periodState\":\"Rejected\"");
         json.ShouldContain("\"approvalState\":\"Rejected\"");
         json.ShouldContain("\"approvalState\":\"Submitted\"");

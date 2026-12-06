@@ -3,7 +3,7 @@ title: 'Recover interrupted period submissions and reviews'
 type: feature
 ticket: 10
 created: '2026-12-04'
-status: built
+status: done
 baseline_revision: 'bfb193937eca5e65ac7af18e738dba0a5308ea05'
 route: full
 route_source: auto
@@ -112,3 +112,82 @@ Reserve a disjoint period owner address with one submission slot and one review 
 - `dotnet build Hexalith.Timesheets.slnx --configuration Debug --no-restore -p:UseHexalithProjectReferences=true -warnaserror -m:1 /nr:false`
 - `tests/Hexalith.Timesheets.IntegrationTests/bin/Debug/net11.0/Hexalith.Timesheets.IntegrationTests -class '*TimesheetPeriod*'` — fault, restart, concurrency and legacy admission checks pass.
 - Run all six built xUnit executables individually and `run-with-temp bash -c 'DOTNET_CLI_HOME="$TMPDIR/dotnet" python3 scripts/check_magic_link_apphost_guards.py --configuration-only'`. Record any runtime limitation separately from in-process evidence.
+
+## Code Review
+
+### 2026-12-06 (Group 1 — Production Code)
+
+**Code review complete.** 1 `decision-needed`, 33 `patch`, 0 `defer`, 14 rejected.
+
+- [ ] [Review][Patch] Initial `ReadPeriodAsync` EventStore outages return `Unavailable` (corrupt journals stay opaque) and missing tenant/actor use `MissingTenant`/`UnknownUser` (resolved from Decision — Option 1) [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodDurableCoordinator.cs:87-110]
+- [ ] [Review][Patch] `TimesheetPeriodEventStoreReceiver` unconditionally enables `IsProjectWorkflow = true` [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodEventStoreReceiver.cs:73,104]
+- [ ] [Review][Patch] Cross-contributor period existence oracle in `TimesheetPeriodDurableCoordinator.ExecuteAsync` [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodDurableCoordinator.cs:114-127]
+- [ ] [Review][Patch] Concurrent admission by another contributor discloses `Conflict` without contributor re-authorization [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodDurableCoordinator.cs:159-170]
+- [ ] [Review][Patch] `TimesheetPeriodRecovery.ReconcileAsync` leaks entry `Conflict` before target authorization [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodRecovery.cs:72-84]
+- [ ] [Review][Patch] Whole-period submission omits `catalog.ProjectPolicy` allowlist check and `selected.Scope == state.ActivityTypeScope` [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodSubmissionCommandService.cs:264-309]
+- [ ] [Review][Patch] Transient status-poll failures abort `DispatchScopedStepAsync` before `IsRetryableGatewayFailure` [src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkDurableSubmissionService.cs:776-786]
+- [ ] [Review][Patch] Silent `Allowed` + `NotAdmitted` fallback when `PlanAsync` denies an unaffected selective-rejection entry [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodAdmissionPlanner.cs:145-150]
+- [ ] [Review][Patch] `ResumeAsync` lets `ReadEntryAsync` faults escape to `ExecuteAsync` catch, discarding `liveAuthority` and verified entries [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodDurableCoordinator.cs:197-201]
+- [ ] [Review][Patch] `ResumeAsync` returns stale `Pending` when grouped period write no-ops after concurrent entry fault [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodDurableCoordinator.cs:240-245]
+- [ ] [Review][Patch] Contradictory `Approved`/`Completed` summary with null `PeriodDecision` when current `owner.State` fails `AuthorizeEntryAsync` [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodSummaryQueryService.cs:136-153]
+- [ ] [Review][Patch] `TimesheetPeriodSummaryQueryService` runs two separate entry-read passes with snapshot skew when `journal.Review` exists [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodSummaryQueryService.cs:128-137]
+- [ ] [Review][Patch] `TimesheetPeriodSummaryQueryService` masks review `Conflict` behind submission `Pending`/`Unavailable` [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodSummaryQueryService.cs:144-145]
+- [ ] [Review][Patch] `TimesheetPeriodSummaryProjection.Project` defaults `SubmissionStatus` and `ReviewStatus` to `NotAdmitted` instead of `Unavailable` [src/Hexalith.Timesheets.Projections/TimesheetPeriods/TimesheetPeriodSummaryProjection.cs:114-133]
+- [ ] [Review][Patch] `TimesheetPeriodJournal.Decode<T>` checks `SerializationFormat == "json"` case-sensitively [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodJournal.cs:202-205]
+- [ ] [Review][Patch] `TimesheetPeriodJournal.Fold` throws `NullReferenceException` on explicit JSON `null` properties, misclassified as `Unavailable` [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodJournal.cs:78-112]
+- [ ] [Review][Patch] `TimesheetPeriodJournal` accepts empty roster or empty `RejectedEntries` lists [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodJournal.cs:156-160]
+- [ ] [Review][Patch] `TimesheetPeriodSubmissionCommandService.PlanAsync` strips `null` entry IDs before `TimesheetPeriod.Handle` [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodSubmissionCommandService.cs:68-87]
+- [ ] [Review][Patch] `HasExactSummary` and `TimesheetPeriodAdmissionPlanner` throw on null summary fields/items [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodApprovalCommandService.cs:372-393]
+- [ ] [Review][Patch] Missing structured `LoggerMessage` diagnostics across new period orchestration and recovery components [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodDurableCoordinator.cs:106]
+- [ ] [Review][Patch] `ProjectTimeEntryWorkflowSubmission` omits reserved `period-workflow-` prefix guard before dispatch (and lacks test) [src/Hexalith.Timesheets.Server/TimeEntries/ProjectTimeEntryWorkflowSubmission.cs:26-34]
+- [ ] [Review][Patch] Verification gap: `TimeEntryEvidenceProjectionHandler` decoding of `StoredTimeEntryRejected` is untested [src/Hexalith.Timesheets.Projections/TimeEntries/TimeEntryEvidenceProjectionHandler.cs:742-743]
+- [ ] [Review][Patch] Verification gap: `AdmitTimesheetPeriodOperation` and `CommitTimesheetPeriodEffect` idempotency adapters are untested [src/Hexalith.Timesheets.Server/Runtime/TimesheetsRouteCatalogDeclarations.cs:80-81]
+- [ ] [Review][Patch] Verification gap: disjoint `period-workflow-` stream isolation guard in `MagicLinkEventStoreDomainProcessor` is untested [src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkEventStoreDomainProcessor.cs:121-125]
+- [ ] [Review][Patch] Verification gap: Project/Work authorization denial in `TimesheetPeriodRecovery.AuthorizeEntryAsync` is untested [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodRecovery.cs:41-57]
+- [ ] [Review][Patch] Verification gap: denied or revoked approval authority during review recovery is untested [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodDurableCoordinator.cs:131-139]
+- [ ] [Review][Patch] Verification gap: `TimesheetPeriodSummaryProjection.RejectionOwner` provenance and reason-free checks have no negative tests [src/Hexalith.Timesheets.Projections/TimesheetPeriods/TimesheetPeriodSummaryProjection.cs:136-163]
+- [ ] [Review][Patch] Verification gap: fail-closed `UnavailableTimesheetPeriodPolicyProvider` default is not exercised at submission time [src/Hexalith.Timesheets.Server/TimesheetPeriods/UnavailableTimesheetPeriodPolicyProvider.cs:9-10]
+- [ ] [Review][Patch] Verification gap: `TimesheetPeriodSummaryQueryService` 2-arg constructor and unadmitted/mismatched projection withholding are untested [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodSummaryQueryService.cs:18-23]
+- [ ] [Review][Patch] `TimesheetPeriodSummaryProjection.Project` attaches `"entry:<seq>"` cursor on `Rebuilding`/`Unavailable` checkpoints [src/Hexalith.Timesheets.Projections/TimesheetPeriods/TimesheetPeriodSummaryProjection.cs:106]
+- [ ] [Review][Patch] `TimesheetPeriodSummaryProjection.RejectionOwner` omits payload-protection metadata check and exception normalization [src/Hexalith.Timesheets.Projections/TimesheetPeriods/TimesheetPeriodSummaryProjection.cs:136-163]
+- [ ] [Review][Patch] `TimesheetPeriod.ValidatePeriodRejection` suppresses `distinct` error when a `null` entry is present [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriod.cs:335]
+- [ ] [Review][Patch] `TimesheetPeriodApprovalCommandService.HasExactSummary` allows contradictory `PeriodState` and non-empty `BlockingGuidance` [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodApprovalCommandService.cs:376-379]
+- [ ] [Review][Patch] `TimesheetPeriodLineage.IsPeriodOwner` lacks null guard for deserialized `CommandEnvelope.AggregateId` [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodLineage.cs:22]
+
+#### Rejected
+
+- `false` — `EventStoreTimesheetPeriodActivityCatalogReader` calling `LoadCatalogForTenantAsync`: `TenantActivityTypeCatalogProjectionHandler` intentionally stores tenant-scoped items plus `ProjectPolicy` (matching `ProjectTimeEntryEventStoreReceiver`); hosts needing Project-scoped catalog items provide a custom `ITimesheetPeriodActivityCatalogReader`.
+- `false` — Orthogonal entry events before commit stranding period in `Conflict`: pinning `ExpectedSequence` before commit is the explicit optimistic concurrency fence required by AD-3 and the approved plan; post-commit events are already tolerated.
+- `false` — Reviewing while submission is incomplete reporting `Pending`: AC4 explicitly requires dependent actions to see the period operation as pending, and `TimesheetPeriodRecoveryTests.cs:135` asserts `Pending`.
+- `false` — `TimesheetPeriodSummaryQueryService` withholding `ProjectedPeriodDecision`: intentional per prior security fix (`06f1584`) to avoid exposing unverified/unauthorized rejection reasons, while `TimesheetPeriodSummaryProjection` populates it on the raw projection.
+- `false` — `Withhold` keeping `ProjectionFreshness` as `Fresh`: intentional separation of projection freshness from authoritative `SubmissionStatus`/`ReviewStatus`, asserted in `TimesheetPeriodRecoveryTests.cs:480-485`.
+- `false` — `TimesheetPeriodSummaryProjection` contiguity not checking `EventLineage`: `OwnerOf` intentionally counts non-display transitions omitted from `EventLineage`, and `TimesheetPeriodAdmissionPlanner` cross-checks exact owner state via `TimeEntryOwnerReplay.Fold(requireExactEvidence: true)`.
+- `false` — Missing `TimesheetPeriodSummaryProjectionHandler` / concrete reader / HTTP endpoints / client methods: explicitly excluded by the plan's frozen Boundaries & Constraints ("No ... public transport, new topology, UI") and Code Map.
+- `false` — Deleting `HasFreshProjection` blocking unsubmitted `periodState == null` with `not-fresh`: a legitimate fresh summary cannot exist for an unsubmitted period; failing closed on owner mismatch is required by AD-3.
+- `false` — Group 1 diff having zero test files: expected artifact of chunking Group 1 (`src/`) ahead of Group 2 (`tests/`).
+- `false` — Existing Story 2.7/2.8 command services remaining stateless planners: explicitly required by the plan's Tasks.
+- `false` — Downstream entry-level readers not consulting `TimesheetPeriodRecovery`: consistent with AD-3 and R7 (entry and period decisions remain independent).
+- `false` — Retry actor identity binding original `Actor` in canonical intent: explicitly required by AD-3 and the approved plan.
+- `false` — Receiver refusals returning `DomainResult.NoOp()` and post-admission conflicts surfacing as `TimesheetPeriodOperationStatus.Conflict`: explicitly mandated by the plan's Design Notes and Boundaries.
+- `false` — Intent-alignment non-host surface observation (merged with missing HTTP/projection handler scope boundary): explicitly excluded by the plan's frozen Boundaries & Constraints.
+
+### 2026-12-06 (Group 2 — Tests, Scripts, Docs & Plan)
+
+**Code review complete.** 0 `decision-needed`, 6 `patch`, 1 `defer`, 14 rejected (5 false/out-of-scope + 9 already tracked under Group 1).
+
+- [x] [Review][Patch] `TimesheetPeriodDurableCoordinator` and `TimesheetPeriodAdmissionPlanner` return raw denied authorization/authority `Reason` strings unsanitized [src/Hexalith.Timesheets.Server/TimesheetPeriods/TimesheetPeriodDurableCoordinator.cs:96-138]
+- [x] [Review][Patch] `TimesheetPeriodRecoveryFixture` derives verified actor from payload and has brittle replay/projection helpers [tests/Hexalith.Timesheets.IntegrationTests/TimesheetPeriodRecoveryFixture.cs:58,130-134,201-214]
+- [x] [Review][Patch] `FinanceReceiptActorGateway.LoseAcknowledgement` blocks readback and post-commit lost acknowledgement is untested [tests/Hexalith.Timesheets.IntegrationTests/FinanceReceiptActorGateway.cs:91,130]
+- [x] [Review][Patch] `TimesheetPeriodRecoveryTests` omits concurrent admission/grouped-commit, receiver-invariant, monthly submission, review no-op, cross-action conflict, and unfit-summary cases [tests/Hexalith.Timesheets.IntegrationTests/TimesheetPeriodRecoveryTests.cs:1]
+- [x] [Review][Patch] `RuntimeRegistrationTests` checks coordinator descriptor lifetime only and omits receiver and period-port registration checks [tests/Hexalith.Timesheets.Server.Tests/RuntimeRegistrationTests.cs:540-546]
+- [x] [Review][Patch] Incomplete summary-shape assertions across `ApproveOrRejectTimesheetPeriodE2ETests`, `TimesheetPeriodSummaryProjectionTests`, and `TimeCaptureContractTests` [tests/Hexalith.Timesheets.IntegrationTests/ApproveOrRejectTimesheetPeriodE2ETests.cs:162]
+- [x] [Review][Defer] `AGENTS.md`, `CLAUDE.md`, and `.github/copilot-instructions.md` still state `10 commands` instead of `12 commands` [AGENTS.md:115] — deferred: edits agent-context files (`bmad:context` managed block; refresh via `bmad-project-context`).
+
+#### Rejected
+
+- `false` — Group 2 patch has zero `src/` files: expected artifact of chunking Group 2 to tests, scripts, docs, and plan.
+- `false` — No HTTP endpoints, named period projection handler, or live Dapr/Aspire runtime test: explicitly excluded by the plan's frozen Boundaries & Constraints ("No ... public transport, new topology, UI or deployed acceptance claim").
+- `false` — Downstream entry-level readers (`ApprovedTimeLedger`, `ApprovedTimeExportService`, `TimeEntryEvidenceQueryService`) do not consult period reconciliation: consistent with AD-3 and R7 (entry and period decisions remain independent).
+- `false` — Single-review ceiling per `TimesheetPeriodId` and `DomainResult.NoOp()` receiver refusals: consistent with `TimesheetPeriod.Handle` terminal-state semantics and the plan's Design Notes.
+- `false` — Legacy `TimesheetPeriodSubmissionCommandService`/`TimesheetPeriodApprovalCommandService` remain public planners: explicitly required by the plan's Tasks.
+- `duplicate` (9 items) — Findings already recorded as `[Review][Patch]` under Group 1 (`StoredTimeEntryRejected` projection handler test, `CreateIntent` idempotency adapters, `period-workflow-` processor isolation guard, `ProjectTimeEntryWorkflowSubmission` `IsPeriodOwner` guard, revoked approval authority during review recovery, `RejectionOwner` negative tests, `UnavailableTimesheetPeriodPolicyProvider` submission test, `TimesheetPeriodSummaryQueryService` 2-arg/unadmitted/withholding tests, and contradictory `Approved`/`Completed` summary on unauthorized current `owner.State`).

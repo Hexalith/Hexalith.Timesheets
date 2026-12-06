@@ -97,7 +97,8 @@ internal sealed class TimesheetPeriodAdmissionPlanner(
             intent.Rejection is not null, token).ConfigureAwait(false);
         if (!authorization.IsAllowed)
         {
-            return new(ReviewResult: new(TimesheetsAuthorizationDecision.Allowed(), authorization, null, [], []));
+            return new(ReviewResult: new(TimesheetsAuthorizationDecision.Allowed(),
+                TimesheetPeriodApprovalCommandService.SafeAuthority(authorization), null, [], []));
         }
 
         PeriodOperationReconciliation reconciliation = await recovery.ReconcileAsync(context, prior, true,

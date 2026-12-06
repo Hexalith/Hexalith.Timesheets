@@ -95,7 +95,8 @@ public sealed class TimesheetPeriodDurableCoordinator
         }, token).ConfigureAwait(false);
         if (!authorization.IsAuthorized || id is null)
         {
-            return new(authorization);
+            return new(authorization.IsAuthorized
+                ? authorization : TimesheetPeriodApprovalCommandService.SafeAuthorization(authorization));
         }
 
         TimesheetPeriodJournal journal;
@@ -123,7 +124,7 @@ public sealed class TimesheetPeriodDurableCoordinator
             }, token).ConfigureAwait(false);
             if (!authorization.IsAuthorized)
             {
-                return new(authorization);
+                return new(TimesheetPeriodApprovalCommandService.SafeAuthorization(authorization));
             }
 
             var intent = new AdmitTimesheetPeriodOperation(tenant, actor, contributor, submit, approve, reject).Canonicalize();
@@ -134,7 +135,8 @@ public sealed class TimesheetPeriodDurableCoordinator
                     .ConfigureAwait(false);
                 if (!liveAuthority.IsAllowed || intent.DecisionId is null)
                 {
-                    return new(authorization, Authority: liveAuthority);
+                    return new(authorization, Authority: liveAuthority.IsAllowed
+                        ? liveAuthority : TimesheetPeriodApprovalCommandService.SafeAuthority(liveAuthority));
                 }
             }
 

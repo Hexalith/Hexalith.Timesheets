@@ -2153,3 +2153,8 @@ The final Debug source-reference restore and full solution build at e511e1197f35
 The first broad test attempt exposed a wall-clock deadline assertion and a streamed projection bootstrap timeout. Commit c27c6d0e83721e0df62553594861291612e73198 uses controlled time for the original submission deadline. Commit 55148a11b03523007aab82b3aad438be88ee3b85 isolates the bootstrap latency tests. Both ordinary and streamed bootstrap passed against the unchanged 10-second budget on the final rerun.
 
 The two Python suites passed 52 and 321 tests respectively.
+
+
+## Deferred from: code review of story-recover-interrupted-period-submissions-and-reviews-plan (2026-12-06)
+
+- `AGENTS.md:115`, `CLAUDE.md:115`, and `.github/copilot-instructions.md:115` still state `(10 commands, 5 named projections, and QueryApprovedTimeLedger)` even though Story 6.10 updated the internal command route inventory to 12 commands / 18 routes (`docs/ci-cd.md`, `scripts/`, `tools/package-consumers/`, and route-catalog tests). Deferred because the fix edits agent-context files (`bmad:context` managed block; refresh via `bmad-project-context`).

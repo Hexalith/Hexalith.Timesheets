@@ -33,6 +33,8 @@ internal sealed class FinanceReceiptActorGateway(ConcurrentDictionary<(string Te
 
     internal bool LoseAcknowledgement { get; init; }
 
+    internal Func<SubmitCommandRequest, bool> LoseSubmitAcknowledgement { get; set; } = _ => false;
+
     internal bool HideCommandStatuses { get; init; }
 
     internal Exception? StatusFailure { get; set; }
@@ -88,7 +90,8 @@ internal sealed class FinanceReceiptActorGateway(ConcurrentDictionary<(string Te
             _actorTurn.Release();
         }
 
-        return LoseAcknowledgement ? throw new HttpRequestException("Lost acknowledgement after commit.")
+        return LoseAcknowledgement || LoseSubmitAcknowledgement(request)
+            ? throw new HttpRequestException("Lost acknowledgement after commit.")
             : new(request.CorrelationId!, MessageId: request.MessageId);
     }
 
