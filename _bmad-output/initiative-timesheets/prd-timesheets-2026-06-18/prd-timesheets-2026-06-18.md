@@ -396,7 +396,7 @@ Timesheets references Projects, Works, Parties, Tenants, and EventStore instead 
 - **Security and authorization.** All command, query, API, Magic-Link Confirmation, export, and admin paths enforce tenant and resource gates. JWT tenant claims are not sufficient by themselves; local tenant/resource authorization decides access.
 - **Reliability.** Projections tolerate at-least-once delivery, duplicate events, replay, and rebuild. Reads expose stale/rebuilding/unavailable states instead of pretending data is fresh.
 - **Performance.** NFR10 targets 500 ms p95 for common command acknowledgements in a warmed local service. NFR11 targets 2 seconds p95 for common Project and Work reports filtered by tenant, Project, and period. Historical in-process measurements passed for the command pipeline and reads over seeded projections. The release owner tracks the waiver for the EventStore/Dapr persistence and transport path with the owners of Stories 1.11 and 4.10. Revisit it when representative persisted fixtures can measure end-to-end latency. [Measured scenarios and waiver](../../../docs/performance-evidence.md)
-- **Ledger performance qualification.** The reporting owner agrees on a representative tenant volume and budgets for elapsed time and memory allocation. At that volume, compare the existing and revised ledger reads under the same load and verify identical effective rows, superseded lineage, and CSV bytes. [Story 6.9](../archive-v6/epics.md#story-69-reduce-repeated-ledger-folds-while-preserving-evidence)
+- **Ledger performance qualification.** The reporting owner approved 960 time entries for the representative supplied-history tenant. One 50-row page must stay at or below 5 ms median elapsed time and 4,000,000 bytes median calling-thread allocation. Compare the baseline and revised fold under the same load and verify identical effective rows, superseded lineage, and CSV bytes. The budgets do not apply to the production reader. [Story 6.9 evidence](../../../docs/performance-evidence.md#story-69--approved-time-ledger-supplied-history-page)
 - **Observability.** Logs and traces use structured metadata and correlation IDs without logging event payloads, comments, personal data, tokens, secrets, or full command bodies.
 - **Accessibility.** Any rendered Timesheets surface in a consuming FrontComposer host follows Hexalith/FrontComposer/Fluent UI V5 rules and targets WCAG 2.2 AA (NFR13). Timesheets contracts and metadata express accessible semantics; component and browser conformance require consumer-host evidence.
 - **Compatibility.** Event and contract evolution is additive and serialization-tolerant. Do not remove or rename previously emitted event fields.
@@ -460,7 +460,7 @@ Story 6.7 requires a Project approver and contributor to be able to complete cap
 
 - **SM-1, in-context capture.** The product owner will test the assumption that a contributor can use the existing Project or Work context without reconstructing its target. The observation and acceptance evidence are due at product UAT (§12).
 
-Section 14 records settled policy and deferred decisions. The reporting owner still needs to agree on the representative tenant volume and ledger performance budgets in §10. Section 16 records the outstanding release gates.
+Section 14 records settled policy and deferred decisions. Section 10 records the approved tenant volume and budgets for the supplied-history ledger benchmark. Section 16 records the outstanding release gates.
 
 ## 16. Decision History and Current Acceptance — 2026-11-20
 

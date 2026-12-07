@@ -121,7 +121,7 @@ The November 20 backlog assigns implementation and acceptance separately. The fo
 | 6.4–6.5 · External API | Record then confirm through workload-authenticated HTTP. The current confirmation handler passes an empty owner state. Exercise bounded readback, retry and restart against EventStore under AD-5. |
 | 6.6 · Package discovery | Test two clean packed consumers, Projections alone and a host with Server and Projections. The combined inventory currently loads Server by name. Compare supported routes, operations and methods against the installed receivers under AD-8. |
 | 6.7–6.8 · Project | Timesheets and Platform wire the Project workflow, then the release owner runs the deployed restart, rebuild and cross-tenant checks under AD-9. |
-| 6.9 · Ledger cost | Fold validated history once per owner and check golden rows and CSV bytes. Compare elapsed time and allocations at 60, 240 and 960 entries. The reporting owner sets a representative tenant volume and budget before considering separate materialization. |
+| 6.9 · Ledger cost | Fold validated history once per owner and check golden rows and CSV bytes. Compare elapsed time and allocations at 60, 240 and 960 entries. Revisit separate materialization only if the supplied-history fold misses either approved budget at 960 entries. [Performance evidence](../../../docs/performance-evidence.md#story-69--approved-time-ledger-supplied-history-page) |
 
 ## Project Structure & Boundaries
 

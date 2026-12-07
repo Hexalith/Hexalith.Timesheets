@@ -1,10 +1,18 @@
 ---
 ticket: 9
-status: "in-review"
+status: "built"
+review: quick
+review_source: pinned
+lenses_ran: [quick]
 type: "refactor"
 title: "Reduce repeated ledger folds while preserving evidence"
 v6_key: "6-9-reduce-repeated-ledger-folds-while-preserving-evidence"
 baseline_revision: "5538628b97d2dc311d787f4bba6bd2524f21f91a"
+context:
+  - AGENTS.md
+  - references/Hexalith.AI.Tools/hexalith-llm-instructions.md
+  - references/Hexalith.AI.Tools/hexalith-state-instructions.md
+  - docs/performance-evidence.md
 ---
 
 # Story 6.9 — Reduce repeated ledger folds while preserving evidence
@@ -46,6 +54,7 @@ The Approved-Time Ledger supplied-history projection scans and normalizes the te
 - [x] `ApprovedTimeLedgerProjection.cs` and `TimeEntryEvidenceProjection.cs` — Group the normalized lifecycle events by owner in canonical order and share the bulk evidence fold. Validate retained envelopes and payloads across the whole history before producing rows. Keep the public single-owner input checks and normalization intact.
 - [x] `tests/Hexalith.Timesheets.Projections.Tests/ApprovedTimeLedgerProjectionTests.cs` — Pin contradiction, lifecycle, and tenant guards across interleaved streams, including terminal evidence and owners excluded by filters.
 - [x] `docs/performance-evidence.md` — Record before and after revisions, build/runtime/load, median elapsed and median calling-thread allocation, and the reporting owner’s qualification status.
+- [x] `docs/performance-evidence.md` — Repeat the matched comparison and golden check. At 960 entries, check the revised medians against 5 ms and 4,000,000 calling-thread bytes per 50-row page.
 
 Given the same Debug/source build graph and one synchronous 50-row request, when each variant is warmed and measured five times at 60, 240, and 960 entries with three lifecycle events per entry, then the results report both medians and verify that each call returns the expected page.
 
@@ -61,6 +70,8 @@ Given the approved representative workload and budgets, when the same comparison
 - The unfiltered Integration run was stopped at the review-fix handoff after more than 16 minutes without a summary. The unfiltered Projections executable reported `MagicLinkV6MigrationTests.ExplicitMigrationPreservesAmbiguityAndEveryTenantAcrossRepeatedSourceScans` failing its retired-shard cleanup assertion and was stopped later. The same method passed in isolation on both the revised and baseline builds.
 
 ## Spec Change Log
+
+- 2026-12-07 — The reporting owner approved 960 time entries, a maximum median of 5 ms per 50-row page, and a maximum median of 4,000,000 calling-thread bytes per page. This resolves the pending input in the frozen intent. It does not expand qualification to the production reader.
 
 ## Review Triage Log
 
@@ -78,16 +89,22 @@ Given the approved representative workload and budgets, when the same comparison
 | Verification gap | Wrapped magic-link lifecycle is absent from grouped ledger coverage | medium | Patch. Cover the effective adjusted duration and both lineage entries directly. |
 | Verification gap | Contradictory terminal-only input is absent from normalization coverage | medium | Patch. Pin the conflicting owner/sequence behavior when there are no ledger candidates. |
 | Verification gap | The performance lane lacks an approved workload and budget gate | medium | Defer. The reporting owner must supply tenant volume and both limits before an acceptance check can enforce them. |
+| Quick | Foreign terminal-only history now fails instead of producing an empty ledger | low | Defer the historical matrix reconciliation. Story 6.7 hardening at `dfe0b3f876cbccc24477e26ba2fdaa06010f29d0` deliberately made this input fail closed and added explicit coverage. Do not loosen cross-tenant validation during a benchmark qualification. |
+| Quick | A clean archive lacks the pinned submodule sources | medium | Patch. The matched Debug/source graph imports Builds and references sibling projects. Document how to populate both disposable trees from the exact root gitlinks. |
+| Quick | The NFR10/NFR11 waiver points at the removed proposal path | low | Correct the same moved approval link in the performance record and launch performance row without changing the waiver. |
+| Quick | The previous unfiltered Integration and Projections runs did not establish broad verification | medium | Verified against the later completed six-suite run on the same source. The original interrupted results remain historical. |
 
 ## Verification
 
 - Run the Projections ledger and evidence tests and the Integration finance export tests against the revised Debug/source graph.
 - Run the same filtered ledger fold executable with `TIMESHEETS_PERF=1` before and after. Verify the golden test passes on both variants.
 - Broad verification used `run-with-temp tests/Hexalith.Timesheets.IntegrationTests/bin/Debug/net11.0/Hexalith.Timesheets.IntegrationTests` (interrupted without a summary) and `run-with-temp tests/Hexalith.Timesheets.Projections.Tests/bin/Debug/net11.0/Hexalith.Timesheets.Projections.Tests` (one retired-shard cleanup assertion failed before termination, exit 143). The focused check with `-method Hexalith.Timesheets.Projections.Tests.MagicLinkV6MigrationTests.ExplicitMigrationPreservesAmbiguityAndEveryTenantAcrossRepeatedSourceScans` passed on both variants.
+- Representative qualification: both variants built without warnings or errors and passed all three benchmark cases and the golden correction test. The revised 960-entry page passed both approved budgets at 3.2278 ms and 3,236,544 bytes. The revised build also passed 29 focused finance and ledger integration tests and 114 projection tests. The [paired-run record](../../../../../docs/performance-evidence.md#representative-workload-and-budgets) documents the control files, load, commands, and restore workaround.
+- The revised source also built as a full Debug/source solution without warnings or errors, and its compiled AppHost configuration probes passed. Fresh unfiltered Architecture, Contracts, Server, and Works suites passed. The archive's first Architecture pass lacked a Git index, so the suite was rerun against the unchanged workspace index and passed 95/95. The final [six-suite record on the same compiled source](../../../plan-6-10-period-recovery-post-hardening.md#verification) reports 3,622 passed and eight opt-in skips, with no failures. This follow-up changed only documentation, so the duplicate Projections run was stopped before the duplicate Integration run began.
 
 ## Migrated story contract
 
-- v7 acceptance status — in-review
+- v7 acceptance status — built, awaiting acceptance
 - Verify — Compare golden rows and CSV bytes and repeat warmed 60, 240 and 960-entry performance measurements. Evaluate a representative size against an agreed owner budget.
 - Epic requirements — R11, R12
 - Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)

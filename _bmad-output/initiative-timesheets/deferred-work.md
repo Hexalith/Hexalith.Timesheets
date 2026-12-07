@@ -1938,6 +1938,8 @@ Local Aspire 13.6.4 qualification update, 2026-10-28: the new independent checko
   summary: Qualify the supplied-history ledger fold at the reporting owner's representative tenant volume and budgets.
   evidence: The opt-in lane measures the approved 60/240/960-entry comparison. Representative qualification needs the owner's entry count and median elapsed-time and calling-thread allocation limits before it can enforce a performance gate.
 
+Resolution 2026-12-07 for the immediately preceding Story 6.9 follow-up: **done for the supplied-history fold**. The reporting owner approved the 960-entry fixture and both 50-row page limits. The paired run passed at 3.2278 ms and 3,236,544 bytes, with golden row, lineage, and CSV parity on both builds. Production-reader and deployed performance remain separate. [Qualification evidence](../../docs/performance-evidence.md#representative-workload-and-budgets)
+
 ## Epic 6 deferred work dispositions (2026-11-29)
 
 These entries assign IDs to the November 28–29 review findings below their Epic 6 parent. Carried findings share the same entry. Status reflects the verified scope of each finding.
@@ -2158,3 +2160,9 @@ The two Python suites passed 52 and 321 tests respectively.
 ## Deferred from: code review of story-recover-interrupted-period-submissions-and-reviews-plan (2026-12-06)
 
 - `AGENTS.md:115`, `CLAUDE.md:115`, and `.github/copilot-instructions.md:115` still state `(10 commands, 5 named projections, and QueryApprovedTimeLedger)` even though Story 6.10 updated the internal command route inventory to 12 commands / 18 routes (`docs/ci-cd.md`, `scripts/`, `tools/package-consumers/`, and route-catalog tests). Deferred because the fix edits agent-context files (`bmad:context` managed block; refresh via `bmad-project-context`).
+
+## Deferred from: Story 6.9 qualification review (2026-12-08)
+
+- source_plan: `_bmad-output/initiative-timesheets/tickets/epic-qualify-project-time-and-finance-evidence/tickets/story-reduce-repeated-ledger-folds-while-preserving-evidence-plan.md`
+  summary: Reconcile the historical terminal-only ledger matrix with the current cross-tenant fail-closed behavior.
+  evidence: The original fold returned an empty page for terminal-only input even when foreign. Later Story 6.7 hardening at `dfe0b3f876cbccc24477e26ba2fdaa06010f29d0` validates every supplied envelope and payload, and `LedgerRejectsForeignTenantTerminalOnlyHistory` pins the stricter behavior. Preserve that guard while clarifying the historical qualification contract.

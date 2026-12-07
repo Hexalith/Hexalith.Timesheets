@@ -11,7 +11,7 @@ Verdict vocabulary used below: **pass / concern / fail / waived**.
 
 The NFR10 and NFR11 measurements below are historical in-process results on the SDKs, runtimes, and fixtures listed with each run. The default release run leaves `TIMESHEETS_PERF` unset and skips the opt-in lanes. The static EventStore-backed wire-path placeholder remains skipped. The earlier AppHost graph last demonstrated local persisted magic-link correctness on 2026-10-18. Latency qualification for the current graph and deployed topology remains open.
 
-Wire-path waiver approval: the approved [2026-09-12 course correction](../_bmad-output/planning-artifacts/sprint-change-proposal-2026-09-12.md) §3 carries forward the existing performance waiver from Stories 1.11/4.10 and the approved 2026-06-20 readiness repair. Owners: Stories 1.11 and 4.10, aggregated by the release owner. Risk: in-process timings exclude persistence, Dapr transport, state store, and deployed contention. Revisit condition: realistic persisted runtime fixtures support NFR10/NFR11 measurements. Local correctness proof does not close this waiver. The overall launch verdict stays **FAIL** for unfinished deployed acceptance; see [launch readiness](launch-readiness.md).
+Wire-path waiver approval: the approved [2026-09-12 course correction](../_bmad-output/initiative-timesheets/sprint-change-proposal-2026-09-12/sprint-change-proposal-2026-09-12.md#3-recommended-approach) §3 carries forward the existing performance waiver from Stories 1.11/4.10 and the approved 2026-06-20 readiness repair. Owners: Stories 1.11 and 4.10, aggregated by the release owner. Risk: in-process timings exclude persistence, Dapr transport, state store, and deployed contention. Revisit condition: realistic persisted runtime fixtures support NFR10/NFR11 measurements. Local correctness proof does not close this waiver. The overall launch verdict stays **FAIL** for unfinished deployed acceptance; see [launch readiness](launch-readiness.md).
 
 ## Story 6.9 — Approved-Time Ledger supplied-history page
 
@@ -36,7 +36,21 @@ TIMESHEETS_PERF=1 run-with-temp \
   -showLiveOutput
 ```
 
-Representative qualification remains open with the reporting owner, who must set the entry count, the median elapsed-time budget, and the median calling-thread allocation budget. Repeat the supplied-history comparison at that volume and revisit materialization only if either budget is missed. The SDK ledger generation and production reader use a separate storage path outside this measurement.
+### Representative workload and budgets
+
+On 2026-12-07 the reporting owner approved 960 time entries (2,880 lifecycle events) for the representative tenant. One 50-row page must stay at or below **5 ms median elapsed time** and **4,000,000 bytes median calling-thread allocation**. Revisit materialization only if the revised fold misses either budget. The SDK ledger generation and production reader use a separate storage path outside this measurement.
+
+The 2026-12-07 paired qualification used the same harness in two Debug/source-reference builds of `3f0389985b349975bd4665f44ee902aacf2504f6`. The control used the pre-change `ApprovedTimeLedgerProjection.cs`, `TimeEntryEvidenceProjection.cs`, and `TimeEntryEvidenceListProjection.cs` from `5538628b97d2dc311d787f4bba6bd2524f21f91a`. The evidence-list file keeps the control build compatible with the earlier fold API and is not on the measured ledger path. The rest of the source and pinned dependencies were identical. Both used .NET SDK 11.0.100 and runtime 11.0.0 on Ubuntu 26.04 x64 (WSL2) with an AMD Ryzen 9 9950X3D and 28 visible logical processors. The one-minute load average was 23.22 to 21.93 for the control and 21.93 throughout the revised run.
+
+| Time entries | Baseline median (ms) | Revised median (ms) | Baseline median allocation (bytes) | Revised median allocation (bytes) |
+|---:|---:|---:|---:|---:|
+| 60 | 5.4437 | 0.2245 | 2,064,064 | 194,152 |
+| 240 | 49.5414 | 0.7980 | 32,784,560 | 802,696 |
+| 960 | 661.9572 | 3.2278 | 542,787,584 | 3,236,544 |
+
+**Pass.** The revised 960-entry page met both limits. Both builds matched the golden effective and superseded ledger rows, correction lineage, and exact UTF-8 CSV bytes on the Project/Work correction journey. No separate materialization is indicated by this benchmark.
+
+To reproduce the paired run, create two disposable archives of the revised commit. Git archives omit submodule contents, so also archive the pinned root gitlinks for Builds, Commons, EventStore, McpCli, Parties, Projects, and Tenants into their respective `references/` paths in both trees. Replace only the three named files in the control. Build `tests/Hexalith.Timesheets.IntegrationTests/Hexalith.Timesheets.IntegrationTests.csproj` with `-p:Configuration=Debug -p:UseHexalithProjectReferences=true -p:MinVerVersionOverride=2.2.1-preview.0.16 -p:HexalithCommonsVersion=3.0.6 -m:1 /nr:false` for both restore and build, adding `--no-restore -warnaserror` to build. Without the Commons override, restore exits 1 with NU1109 in `Hexalith.Parties.Contracts` because Commons.UniqueIds 3.0.4 is below the EventStore.Contracts 6.0.0 minimum of 3.0.5. The override uses the existing root Builds catalog version without changing dependency configuration. Run the benchmark command above and the xUnit method `Hexalith.Timesheets.IntegrationTests.ApprovedTimeExportIntegrationTests.SeededApprovedBillableProjectAndWorkRowsExportWithFreshnessLineageAndNoEmptyFile` on both builds.
 
 ## NFR10 — Capture and governance command acknowledgement evidence
 
