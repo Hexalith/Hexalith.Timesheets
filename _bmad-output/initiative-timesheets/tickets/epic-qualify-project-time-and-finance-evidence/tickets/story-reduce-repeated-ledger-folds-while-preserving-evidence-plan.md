@@ -1,6 +1,6 @@
 ---
 ticket: 9
-status: "built"
+status: done
 review: quick
 review_source: pinned
 lenses_ran: [quick]
@@ -104,7 +104,7 @@ Given the approved representative workload and budgets, when the same comparison
 
 ## Migrated story contract
 
-- v7 acceptance status — built, awaiting acceptance
+- v7 acceptance status — done after product-owner sign-off on 2026-12-17
 - Verify — Compare golden rows and CSV bytes and repeat warmed 60, 240 and 960-entry performance measurements. Evaluate a representative size against an agreed owner budget.
 - Epic requirements — R11, R12
 - Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)
@@ -116,6 +116,12 @@ As a reporting operator, I want a ledger page to avoid repeatedly processing unr
 - Normalize the supplied history once and fold canonical events by owner. Preserve tenant checks, invalid sequence handling, duplicates, replay ordering, effective rows and superseded correction lineage. Compare rows and exported CSV bytes with golden cases.
 - Run the 60, 240 and 960 entry series with three lifecycle events per entry, a 50-row page and five warmed measurements per size. Record configuration, median elapsed time and calling-thread allocations before and after under comparable load.
 - Agree a representative tenant size and budget with the reporting owner and evaluate it. Consider materialization only if the measured fold still misses that budget.
+
+## Acceptance decision
+
+- 2026-12-17 — The product owner approved closure of the supplied-history ledger fold. The December 7 paired run covered 60, 240 and 960 entries. Both builds matched the golden effective and superseded ledger rows, correction lineage and exact UTF-8 CSV bytes. At 960 entries, the revised 50-row page met both limits at 3.2278 ms and 3,236,544 calling-thread bytes. [Paired qualification](../../../../../docs/performance-evidence.md#representative-workload-and-budgets)
+- The historical matrix wording remains deferred. Valid same-tenant terminal-only history returns an empty page, and the tested Story 6.7 guard rejects foreign terminal-only envelopes and payloads. [Deferred note](../../../deferred-work.md#deferred-from-story-69-qualification-review-2026-12-08)
+- Launch remains **FAIL** while Stories 3.6, 3.7 and 6.8 await deployed acceptance. [Launch readiness](../../../../../docs/launch-readiness.md#release-gate-decision-table)
 
 ## Original build metadata
 
