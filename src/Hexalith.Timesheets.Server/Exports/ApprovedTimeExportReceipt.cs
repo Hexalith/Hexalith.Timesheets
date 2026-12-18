@@ -45,10 +45,22 @@ internal static class ApprovedTimeExportReceipt
         => id is null || (id.Length <= 256 && !string.IsNullOrWhiteSpace(id)
             && !id.Any(char.IsControl) && IsWellFormed(id));
 
-    internal static bool TryGetOwnerTenant(ApprovedTimeExported receipt, out string storageTenant)
-        => TenantCanonicalizer.TryCanonicalize(receipt.Tenant?.TenantId, out storageTenant)
+    /// <summary>Checks the finance requester and correlation independently of the storage tenant key.</summary>
+    internal static bool HasValidAttribution(ApprovedTimeExported receipt)
+        => receipt.Requester is not null && IsWellFormed(receipt.Requester.PartyId)
+            && receipt.Tenant is not null && IsWellFormed(receipt.Tenant.TenantId)
             && !string.IsNullOrWhiteSpace(receipt.CorrelationId) && IsWellFormed(receipt.CorrelationId)
             && ValidRequestId(receipt.RequestId);
+
+    /// <summary>Checks the original receipt instants, including offsets ignored by record equality.</summary>
+    internal static bool HasValidTimestamps(ApprovedTimeExported receipt)
+        => receipt.RequestedAtUtc != default && receipt.RequestedAtUtc.Offset == TimeSpan.Zero
+            && receipt.GeneratedAtUtc >= receipt.RequestedAtUtc && receipt.GeneratedAtUtc.Offset == TimeSpan.Zero
+            && (receipt.OutputScope?.LedgerAsOfUtc is not { } asOf || asOf.Offset == TimeSpan.Zero);
+
+    internal static bool TryGetOwnerTenant(ApprovedTimeExported receipt, out string storageTenant)
+        => TenantCanonicalizer.TryCanonicalize(receipt.Tenant?.TenantId, out storageTenant)
+            && HasValidAttribution(receipt);
 
     // EventStore lowercases the storage tenant. Timesheets authorization and payload comparisons retain the exact tenant.
     internal static string Owner(string storageTenant, ApprovedTimeExported receipt)
@@ -79,9 +91,7 @@ internal static class ApprovedTimeExportReceipt
     }
 
     internal static bool IsValid(ApprovedTimeExported receipt, out string storageTenant, bool allowLegacyScopeFlags = false)
-        => TryGetOwnerTenant(receipt, out storageTenant) && receipt.Requester is not null
-            && receipt.RequestedAtUtc != default && receipt.RequestedAtUtc.Offset == TimeSpan.Zero
-            && receipt.GeneratedAtUtc >= receipt.RequestedAtUtc && receipt.GeneratedAtUtc.Offset == TimeSpan.Zero
+        => TryGetOwnerTenant(receipt, out storageTenant) && HasValidTimestamps(receipt)
             && receipt.Format == ApprovedTimeExportFormat.Csv && receipt.FormatVersion == "approved-time-export.csv.v1"
             && receipt.FreshnessState == ProjectionFreshnessState.Fresh
             && receipt.Filters is { BillableState: BillableState.Billable, Cursor: null } filters
@@ -90,7 +100,6 @@ internal static class ApprovedTimeExportReceipt
             && scope.Filters == filters
             && (scope == EffectiveScope(scope) || (allowLegacyScopeFlags
                 && scope.IncludesSupersededRows == filters.IncludeSupersededRows && scope.CurrentRowsOnly == filters.CurrentRowsOnly))
-            && (scope.LedgerAsOfUtc is null || scope.LedgerAsOfUtc.Value.Offset == TimeSpan.Zero)
             && IsSha256(receipt.OutputContentHashSha256) && IsSha256(receipt.OutputRowsHashSha256);
 
     private static bool IsSha256(string? hash)

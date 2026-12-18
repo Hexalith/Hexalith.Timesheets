@@ -216,6 +216,8 @@ The reader checks the EventStore-issued event ID's ULID syntax. It verifies attr
 tenant/request owner, single stream sequence, command causation, requester and receipt metadata. The
 Timesheets authority checks retain the exact authorized tenant. EventStore storage uses its lowercase tenant key.
 Finance reserves `finance-export-` followed by a canonical ULID for receipt owners on the shared Timesheets receiver.
-Custom recorders registered before the kernel must acknowledge the proposed event. Calls that omit a request ID
-also accept acknowledgements using the original event fields so existing custom recorders can continue to issue exports.
+Custom recorders registered before the kernel must verify durable completion and acknowledge the proposed event.
+Each receipt needs a requester, a correlation and UTC timestamps. Generation cannot precede the request.
+When the caller omits the request ID, a legacy recorder may omit the row digest and return the original scope
+or rebuild it without the ledger cursor and optionally without the snapshot time. Any supplied snapshot time must match in UTC.
 The local actor-recreation test uses in-memory actor storage. Qualification on an installed host remains open.

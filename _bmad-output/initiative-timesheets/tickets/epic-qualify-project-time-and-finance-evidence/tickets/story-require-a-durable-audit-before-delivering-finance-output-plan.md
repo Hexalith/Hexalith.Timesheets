@@ -1,11 +1,59 @@
 ---
-ticket: 2
-status: "done"
-type: "feature"
 title: "Require a durable audit before delivering finance output"
+type: bugfix
+ticket: 2
 v6_key: "6-2-require-a-durable-audit-before-delivering-finance-output"
-baseline_revision: "124dc5b5241163b30ad6ad45a029f7d96e05cdb4"
+created: '2026-12-18'
+status: built
+baseline_revision: '45d3c0c38c859c3d84199fd29762b783f6717a4d'
+route: oneshot
+route_source: auto
+risk: high
+review: quick
+review_source: pinned
+lenses_ran: [quick]
+review_loop_iteration: 0
+context:
+  - AGENTS.md
+  - _bmad-output/initiative-timesheets/architecture/architecture.md
+  - _bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md
 ---
+
+# Story 6.2 — Verify custom finance receipts
+
+<frozen-after-approval reason="human-owned intent">
+
+## Intent
+
+**Traces:** R12, R13
+
+Finance operators need a receipt that identifies who requested the export and when it was generated. A custom recorder can currently echo invalid evidence or return a partial acknowledgement and still release the file. Withhold all rows and bytes in those cases. Preserve original custom acknowledgements, EventStore recovery of one matching receipt after lost acknowledgement, and side-effect-free preview.
+
+</frozen-after-approval>
+
+## Implementation Notes
+
+The change is local to receipt validation and the existing export service tests. Reuse the receipt rules without imposing EventStore storage naming on custom recorders. The historical contract included the snapshot instant before it included the cursor and row digest.
+
+- `ApprovedTimeExportReceipt.cs` and `ApprovedTimeExportService.cs` now validate attribution and UTC instants before invoking a custom recorder. Only the built-in recorder can recover previously committed timestamps when a retry clock runs behind.
+- `ApprovedTimeExportServiceTests.Evidence.cs` covers missing attribution, invalid times, partial acknowledgements and both legacy formats. The [finance export guide](../../../../../README.md#finance-export-policy-and-audit-recording) describes the compatibility rule.
+
+## Plan Change Log
+
+Review clarified that an original recorder can pass the current scope through its positional event constructor. A missing row digest alone cannot distinguish this supported acknowledgement from a partial response when the request ID is absent.
+
+## Review Triage Log
+
+- High, patched. A requester ID with an unpaired surrogate could change during serialization. Validate requester and tenant text before recording. The new requester case reproduced delivery before the patch.
+- Medium, patched. Reconstructing the original event while preserving its scope caused a valid legacy export to be withheld. The regression test now covers the unchanged scope and both reconstructed variants. An explicit request ID still requires the row digest.
+
+## Verification
+
+The first six-suite run reported 3,632 passes, eight default skips and zero failures. Both review findings reproduced in focused tests. After the corrections, the Debug source build passed with warnings as errors, all 1,155 server tests passed and all 40 export integration tests passed with `TIMESHEETS_PERF=1`, including lost acknowledgement and actor recreation. The compiled AppHost configuration checks passed again. Installed-host qualification remains separate.
+
+---
+
+## Previous acceptance record
 
 # Story 6.2 — Require a durable audit before delivering finance output
 

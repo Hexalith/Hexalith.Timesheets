@@ -115,6 +115,16 @@ public sealed class ApprovedTimeExportService
             RequestId = command.RequestId,
             OutputRowsHashSha256 = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(rows, JsonSerializerOptions.Web)))
         };
+
+        cancellationToken.ThrowIfCancellationRequested();
+        // EventStore may recover the original receipt even when the retry clock is behind.
+        bool canRecover = _auditRecorder is EventStoreApprovedTimeExportAuditRecorder;
+        if (!canRecover && (!ApprovedTimeExportReceipt.HasValidAttribution(evidence)
+            || !ApprovedTimeExportReceipt.HasValidTimestamps(evidence)))
+        {
+            return Blocked("Export audit completion could not be verified.");
+        }
+
         TimesheetsDomainResult? auditResult;
         try
         {
@@ -129,13 +139,13 @@ public sealed class ApprovedTimeExportService
 
         cancellationToken.ThrowIfCancellationRequested();
         if (auditResult?.Events is not [ApprovedTimeExported { OutputScope: { } acknowledgedScope } acknowledged]
-            || acknowledged.RequestedAtUtc.Offset != TimeSpan.Zero || acknowledged.GeneratedAtUtc.Offset != TimeSpan.Zero)
+            || !ApprovedTimeExportReceipt.HasValidTimestamps(acknowledged))
         {
             return Blocked("Export audit completion could not be verified.");
         }
 
         // Only the owner-stream recorder can attest the original instants of a recovered request.
-        if (_auditRecorder is EventStoreApprovedTimeExportAuditRecorder)
+        if (canRecover)
         {
             acknowledgedScope = ApprovedTimeExportReceipt.EffectiveScope(acknowledgedScope);
             acknowledged = acknowledged with { OutputScope = acknowledgedScope };
@@ -146,15 +156,15 @@ public sealed class ApprovedTimeExportService
                 CorrelationId = command.RequestId is null ? evidence.CorrelationId : acknowledged.CorrelationId
             };
         }
-        else if (command.RequestId is null)
+        else if (command.RequestId is null && acknowledged.OutputRowsHashSha256 is null)
         {
-            // Recorders compiled against the original receipt can only return the fields it declared.
+            // Legacy recorders can pass the scope through or reconstruct it without the newer fields.
             evidence = evidence with
             {
-                OutputRowsHashSha256 = acknowledged.OutputRowsHashSha256 is null ? null : evidence.OutputRowsHashSha256,
-                OutputScope = scope with
+                OutputRowsHashSha256 = null,
+                OutputScope = acknowledgedScope.LedgerCursor is not null ? scope : scope with
                 {
-                    LedgerCursor = acknowledgedScope.LedgerCursor is null ? null : scope.LedgerCursor,
+                    LedgerCursor = null,
                     LedgerAsOfUtc = acknowledgedScope.LedgerAsOfUtc is null ? null : scope.LedgerAsOfUtc
                 }
             };

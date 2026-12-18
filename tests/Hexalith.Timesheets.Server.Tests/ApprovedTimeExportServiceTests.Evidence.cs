@@ -12,6 +12,8 @@ using Hexalith.Timesheets.Server.Authorization;
 using Hexalith.Timesheets.Server.Exports;
 using Hexalith.Timesheets.Server.Policies;
 
+using Microsoft.Extensions.Time.Testing;
+
 using NSubstitute;
 
 using Shouldly;
@@ -31,6 +33,7 @@ public sealed partial class ApprovedTimeExportServiceTests
             RequestId = "example-request", OutputRowsHashSha256 = new string('b', 64)
         };
         ApprovedTimeExportReceipt.IsValid(receipt with { Tenant = new("sYsTeM") }, out _).ShouldBeFalse();
+        ApprovedTimeExportReceipt.HasValidAttribution(receipt with { Tenant = new("tenant-\uD800") }).ShouldBeFalse();
         ApprovedTimeExportReceipt.IsValid(receipt with { Tenant = new("Tenant-1") }, out string canonical).ShouldBeTrue();
         ApprovedTimeExportReceipt.Owner(canonical, receipt).ShouldBe("finance-export-0N206V26ZTKBPYQKGSTFD0ZYFW");
         ApprovedTimeExportReceipt.MessageId(receipt, "01ARZ3NDEKTSV4RRFFQ69G5FAV").ShouldBe("1RKQNGW1VMP7H1BKE9Z41KR6CZ");
@@ -295,6 +298,35 @@ public sealed partial class ApprovedTimeExportServiceTests
     }
 
     [Theory]
+    [InlineData("missing-requester")]
+    [InlineData("invalid-requester")]
+    [InlineData("blank-correlation")]
+    [InlineData("invalid-correlation")]
+    [InlineData("missing-request-time")]
+    [InlineData("generation-before-request")]
+    public async Task InvalidAuditEvidenceNeverReachesCustomRecorder(string fault)
+    {
+        var context = fault switch
+        {
+            "missing-requester" => Context() with { Actor = null },
+            "invalid-requester" => Context() with { Actor = new("operator-\uD800") },
+            "blank-correlation" => Context() with { CorrelationId = " " },
+            "invalid-correlation" => Context() with { CorrelationId = "trace\uD800" },
+            _ => Context()
+        };
+        var requested = fault == "missing-request-time" ? default : RequestedAtUtc();
+        var clock = new FakeTimeProvider(fault == "generation-before-request" ? requested.AddSeconds(-1) : RequestedAtUtc());
+        var guard = new SequencedAccessGuard([]);
+        var recorder = new TrackingAuditRecorder();
+        var reader = new TrackingLedgerReader(Page([Row("entry", ProjectTarget())]));
+        var service = new ApprovedTimeExportService(guard, new(guard, reader, new TrackingHydrator()), recorder,
+            FinanceExportTestPolicy.Configured, clock);
+
+        AssertNoDelivery(await service.GenerateAsync(context, Command(), requested, TestContext.Current.CancellationToken));
+        recorder.Events.ShouldBeEmpty();
+    }
+
+    [Theory]
     [InlineData("default")]
     [InlineData("in-memory")]
     [InlineData("rejected")]
@@ -304,6 +336,10 @@ public sealed partial class ApprovedTimeExportServiceTests
     [InlineData("mismatch")]
     [InlineData("mismatched-checkpoint")]
     [InlineData("non-utc-receipt")]
+    [InlineData("non-utc-snapshot")]
+    [InlineData("explicit-request-missing-row-hash")]
+    [InlineData("missing-cursor")]
+    [InlineData("missing-snapshot-time")]
     [InlineData("uncertain")]
     [InlineData("timeout")]
     public async Task UnverifiedAcknowledgementWithholdsAllDelivery(string fault)
@@ -327,17 +363,33 @@ public sealed partial class ApprovedTimeExportServiceTests
                     {
                         GeneratedAtUtc = evidence.GeneratedAtUtc.ToOffset(TimeSpan.FromHours(1))
                     }]),
+                    "non-utc-snapshot" => TimesheetsDomainResult.Success([evidence with
+                    {
+                        OutputScope = evidence.OutputScope with { LedgerAsOfUtc = RequestedAtUtc().ToOffset(TimeSpan.FromHours(1)) }
+                    }]),
+                    "explicit-request-missing-row-hash" => TimesheetsDomainResult.Success([evidence with { OutputRowsHashSha256 = null }]),
+                    "missing-cursor" => TimesheetsDomainResult.Success([evidence with
+                    {
+                        OutputScope = evidence.OutputScope with { LedgerCursor = null }
+                    }]),
+                    "missing-snapshot-time" => TimesheetsDomainResult.Success([evidence with
+                    {
+                        OutputScope = evidence.OutputScope with { LedgerAsOfUtc = null }
+                    }]),
                     "uncertain" => throw new TimeoutException(),
                     "timeout" => throw new OperationCanceledException(),
                     _ => TimesheetsDomainResult.NoOp()
                 });
             });
         SequencedAccessGuard guard = new([]);
+        var page = Page([Row("entry", ProjectTarget())]);
+        page = page with { ProjectionFreshness = page.ProjectionFreshness with { AsOfUtc = RequestedAtUtc() } };
         ApprovedTimeExportService service = new(guard, new ApprovedTimeLedgerQueryService(guard,
-            new TrackingLedgerReader(Page([Row("entry", ProjectTarget())])), new TrackingHydrator()),
+            new TrackingLedgerReader(page), new TrackingHydrator()),
             fault switch { "default" => null, "in-memory" => new DomainEventApprovedTimeExportAuditRecorder(), _ => recorder },
             FinanceExportTestPolicy.Configured);
-        AssertNoDelivery(await service.GenerateAsync(Context(), Command(), RequestedAtUtc(), TestContext.Current.CancellationToken));
+        var command = fault == "explicit-request-missing-row-hash" ? Command() with { RequestId = "finance-request" } : Command();
+        AssertNoDelivery(await service.GenerateAsync(Context(), command, RequestedAtUtc(), TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -358,16 +410,22 @@ public sealed partial class ApprovedTimeExportServiceTests
         receipt.RequestedAtUtc.ShouldBe(local);
     }
 
-    [Fact]
-    public async Task LegacyCustomRecorderCanAcknowledgeAnExportWithoutNewReceiptFields()
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task LegacyCustomRecorderCanAcknowledgeAnExportWithoutNewReceiptFields(bool includesSnapshotTime, bool passThroughScope)
     {
         var recorder = Substitute.For<IApprovedTimeExportAuditRecorder>();
         recorder.RecordAcceptedExportAsync(Arg.Any<ApprovedTimeExported>(), Arg.Any<CancellationToken>()).Returns(call =>
         {
             var evidence = call.Arg<ApprovedTimeExported>();
-            var scope = new ApprovedTimeExportScope(evidence.Filters, evidence.RowCount,
+            var scope = passThroughScope ? evidence.OutputScope : new ApprovedTimeExportScope(evidence.Filters, evidence.RowCount,
                 evidence.OutputScope.IncludesSupersededRows, evidence.OutputScope.CurrentRowsOnly)
-                { LedgerCheckpoint = evidence.OutputScope.LedgerCheckpoint };
+                {
+                    LedgerCheckpoint = evidence.OutputScope.LedgerCheckpoint,
+                    LedgerAsOfUtc = includesSnapshotTime ? evidence.OutputScope.LedgerAsOfUtc : null
+                };
             var receipt = new ApprovedTimeExported(evidence.Requester, evidence.Tenant, evidence.Filters,
                 evidence.RequestedAtUtc, evidence.GeneratedAtUtc, evidence.CorrelationId, scope, evidence.Format,
                 evidence.FormatVersion, evidence.FreshnessState, evidence.RowCount, evidence.OutputContentHashSha256);
@@ -384,7 +442,8 @@ public sealed partial class ApprovedTimeExportServiceTests
         var result = await service.GenerateAsync(Context(), Command(), RequestedAtUtc(), TestContext.Current.CancellationToken);
         result.WasGenerated.ShouldBeTrue();
         result.Export!.Audit.OutputRowsHashSha256.ShouldBeNull();
-        result.Export.Audit.OutputScope.LedgerCursor.ShouldBeNull();
+        result.Export.Audit.OutputScope.LedgerCursor.ShouldBe(passThroughScope ? "ledger-head" : null);
+        result.Export.Audit.OutputScope.LedgerAsOfUtc.ShouldBe(includesSnapshotTime ? RequestedAtUtc() : null);
         result.Export.Scope.LedgerCursor.ShouldBe("ledger-head");
     }
 
