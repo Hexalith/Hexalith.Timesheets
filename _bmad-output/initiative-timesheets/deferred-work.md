@@ -2166,3 +2166,7 @@ The two Python suites passed 52 and 321 tests respectively.
 - source_plan: `_bmad-output/initiative-timesheets/tickets/epic-qualify-project-time-and-finance-evidence/tickets/story-reduce-repeated-ledger-folds-while-preserving-evidence-plan.md`
   summary: Reconcile the historical terminal-only ledger matrix with the current cross-tenant fail-closed behavior.
   evidence: The original fold returned an empty page for terminal-only input even when foreign. Later Story 6.7 hardening at `dfe0b3f876cbccc24477e26ba2fdaa06010f29d0` validates every supplied envelope and payload, and `LedgerRejectsForeignTenantTerminalOnlyHistory` pins the stricter behavior. Preserve that guard while clarifying the historical qualification contract.
+
+- source_plan: `_bmad-output/initiative-timesheets/tickets/epic-qualify-project-time-and-finance-evidence/tickets/story-require-a-durable-audit-before-delivering-finance-output-plan.md`
+  summary: Reject malformed UTF-16 in redacted finance rows before computing the v1 JSON digest.
+  evidence: A disposable variant of RecoveredReceiptBindsRedactedCorrectionRowsAndSnapshotIndependentlyOfCsv returned different historical correction reasons ending in U+D800 and U+DC00 on the same request. The in-memory reader supplied unpaired surrogates, JSON replaced both with U+FFFD, and the CSV omitted the reason. The two exports matched one persisted receipt. This behavior predates the receipt validation changes.
