@@ -64,15 +64,22 @@ internal static class ApprovedTimeExportReceipt
     internal static bool HasValidAttribution(string? requester, string? tenant, string? correlation)
         => ValidIdentifier(requester) && ValidIdentifier(tenant) && ValidIdentifier(correlation);
 
-    /// <summary>Checks that all optional text filters survive JSON serialization unchanged.</summary>
-    internal static bool HasValidFilterText(QueryApprovedTimeLedger filters)
-        => IsWellFormed(filters.Project?.ProjectId) && IsWellFormed(filters.Work?.WorkId)
-            && IsWellFormed(filters.Contributor?.PartyId) && IsWellFormed(filters.ActivityTypeId?.Value)
-            && IsWellFormed(filters.TenantLocalPeriodKey);
+    /// <summary>Omits malformed text from blocked metadata. A changed filter set must never be executed or recorded.</summary>
+    internal static QueryApprovedTimeLedger FiltersForMetadata(QueryApprovedTimeLedger filters)
+        => filters with
+        {
+            Project = IsWellFormed(filters.Project?.ProjectId) ? filters.Project : null,
+            Work = IsWellFormed(filters.Work?.WorkId) ? filters.Work : null,
+            Contributor = IsWellFormed(filters.Contributor?.PartyId) ? filters.Contributor : null,
+            ActivityTypeId = IsWellFormed(filters.ActivityTypeId?.Value) ? filters.ActivityTypeId : null,
+            TenantLocalPeriodKey = IsWellFormed(filters.TenantLocalPeriodKey) ? filters.TenantLocalPeriodKey : null,
+            Cursor = IsWellFormed(filters.Cursor) ? filters.Cursor : null
+        };
 
     /// <summary>Checks the ledger version text and any supplied UTC snapshot instant.</summary>
     internal static bool HasValidSnapshot(ApprovedTimeExportScope scope)
-        => IsWellFormed(scope.LedgerCheckpoint) && IsWellFormed(scope.LedgerCursor)
+        => (scope.LedgerCheckpoint is null || !string.IsNullOrWhiteSpace(scope.LedgerCheckpoint))
+            && IsWellFormed(scope.LedgerCheckpoint) && IsWellFormed(scope.LedgerCursor)
             && ValidSnapshotTime(scope.LedgerAsOfUtc);
 
     /// <summary>Checks request, generation and optional snapshot instants, including offsets ignored by record equality.</summary>
@@ -130,7 +137,7 @@ internal static class ApprovedTimeExportReceipt
             && receipt.Format == ApprovedTimeExportFormat.Csv && receipt.FormatVersion == "approved-time-export.csv.v1"
             && receipt.FreshnessState == ProjectionFreshnessState.Fresh
             && receipt.Filters is { BillableState: BillableState.Billable, Cursor: null } filters
-            && HasValidFilterText(filters) && filters == Normalize(filters)
+            && filters == FiltersForMetadata(filters) && filters == Normalize(filters)
             && receipt.OutputScope is { RowCount: > 0 } scope && scope.RowCount == receipt.RowCount
             && HasValidSnapshot(scope) && scope.Filters == filters
             && (scope == EffectiveScope(scope) || (allowLegacyScopeFlags

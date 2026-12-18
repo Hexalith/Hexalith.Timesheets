@@ -39,6 +39,7 @@ public sealed partial class ApprovedTimeExportServiceTests
         ApprovedTimeExportReceipt.MessageId(receipt, "01ARZ3NDEKTSV4RRFFQ69G5FAV").ShouldBe("1RKQNGW1VMP7H1BKE9Z41KR6CZ");
     }
 
+    /// <summary>Checks that rejected filters cannot change identity in serialized preview or generation metadata.</summary>
     [Fact]
     public async Task ReceiptRejectsFilterTextThatCannotRoundTripThroughJson()
     {
@@ -55,11 +56,24 @@ public sealed partial class ApprovedTimeExportServiceTests
             valid with { Work = new(Invalid) },
             valid with { Contributor = new(Invalid) },
             valid with { ActivityTypeId = new(Invalid) },
-            valid with { TenantLocalPeriodKey = Invalid }
+            valid with { TenantLocalPeriodKey = Invalid },
+            valid with { Cursor = Invalid }
         ];
         foreach (var filters in malformed)
         {
-            AssertNoDelivery(await service.GenerateAsync(Context(), command with { LedgerQuery = filters }, RequestedAtUtc(), token));
+            var result = await service.GenerateAsync(Context(), command with { LedgerQuery = filters }, RequestedAtUtc(), token);
+            AssertNoDelivery(result);
+            var blocked = result.Export!;
+            var preview = (await service.PreviewAsync(Context(), new() { LedgerQuery = filters }, RequestedAtUtc(), token))
+                .Preview.ShouldNotBeNull();
+            preview.Readiness.ShouldBe(ApprovedTimeExportReadinessState.Blocked);
+            preview.Scope.ShouldBe(blocked.Scope);
+            preview.Audit.ShouldBe(blocked.Audit);
+            blocked.Scope.Filters.ShouldBe(valid);
+            blocked.Audit.Filters.ShouldBe(valid);
+            blocked.Audit.OutputScope.ShouldBe(blocked.Scope);
+            JsonSerializer.Serialize(blocked).ShouldNotContain("id-\\uFFFD");
+            JsonSerializer.Serialize(preview).ShouldNotContain("id-\\uFFFD");
         }
 
         reader.Calls.ShouldBe(0);
@@ -80,8 +94,12 @@ public sealed partial class ApprovedTimeExportServiceTests
         ownerTenant.ShouldBeEmpty();
     }
 
+    /// <summary>Checks that service evaluation and receipt admission reject the same invalid snapshot evidence.</summary>
+    /// <param name="fault">The invalid checkpoint, cursor or timestamp to supply.</param>
     [Theory]
     [InlineData("checkpoint")]
+    [InlineData("empty-checkpoint")]
+    [InlineData("blank-checkpoint")]
     [InlineData("cursor")]
     [InlineData("default-time")]
     public async Task InvalidSnapshotBlocksPreviewAndRecording(string fault)
@@ -94,7 +112,13 @@ public sealed partial class ApprovedTimeExportServiceTests
         var valid = recorder.Events.ShouldHaveSingleItem();
         var invalid = valid.OutputScope with
         {
-            LedgerCheckpoint = fault == "checkpoint" ? "head-\uD800" : page.ExportSnapshotId,
+            LedgerCheckpoint = fault switch
+            {
+                "checkpoint" => "head-\uD800",
+                "empty-checkpoint" => "",
+                "blank-checkpoint" => "  ",
+                _ => page.ExportSnapshotId
+            },
             LedgerCursor = fault == "cursor" ? "v-\uDC00" : page.ProjectionFreshness.Cursor,
             LedgerAsOfUtc = fault == "default-time" ? default(DateTimeOffset) : null
         };
@@ -111,6 +135,7 @@ public sealed partial class ApprovedTimeExportServiceTests
         recorder.Events.ShouldHaveSingleItem();
     }
 
+    /// <summary>Verifies that a custom recorder retains its own tenant naming rules.</summary>
     [Fact]
     public async Task CustomRecorderPreservesTenantOutsideEventStoreNamingRules()
     {
@@ -391,6 +416,8 @@ public sealed partial class ApprovedTimeExportServiceTests
         recorder.Events.ShouldBeEmpty();
     }
 
+    /// <summary>Verifies that invalid evidence cannot reach a custom recorder or appear as valid audit metadata.</summary>
+    /// <param name="fault">The attribution or timestamp fault to inject.</param>
     [Theory]
     [InlineData("missing-requester")]
     [InlineData("invalid-requester")]
@@ -566,6 +593,8 @@ public sealed partial class ApprovedTimeExportServiceTests
         receipt.RequestedAtUtc.ShouldBe(local);
     }
 
+    /// <summary>Accepts a legacy acknowledgement that retains the checkpoint and snapshot time.</summary>
+    /// <param name="passThroughScope">Whether the recorder passes through the scope or reconstructs it.</param>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

@@ -64,9 +64,17 @@ The December 18 decisions require control-free attribution without a new length 
 - Medium, patched (F5, F12). A pre-record failure claims uncertain completion and returns invalid attribution through the shared audit metadata constructor.
 - Medium, patched (F8–F11, F15–F18). The existing tests omit incomplete legacy scopes, invalid EventStore requests, the tenant grammar boundary and blocked metadata checks. Extend the service and actor tests.
 
+### Quick review of the committed fixes
+
+- High, [deferred](../../../deferred-work.md). A disposable actor test reproduced two different malformed correction reasons matching one receipt. The existing JSON row digest replaces unpaired surrogates from an in-memory reader and the CSV omits the reason. Both paths predate this change.
+- Medium, patched. The shared attribution check allowed an EventStore-ineligible tenant to reach the ledger. Preview and generation now check storage naming before ledger access for the built-in recorder only.
+- Medium, patched. A supplied blank checkpoint could occupy the only event on an owner that generation cannot match. A direct invalid attempt now leaves the stream empty and a valid retry commits once.
+- Medium, patched. Failed filter validation copied malformed text into the blocked scope and both audit filter references. Both responses now omit the malformed fields and preserve valid filters.
+- Low, patched. Added the required XML summaries to the public receipt validation tests.
+
 ## Verification
 
-The .NET 11 Debug source build passed with zero warnings and errors. The six suites passed 3,653 tests with eight default skips and no failures. Architecture passed 95, Contracts 110, Integration 1,328, Projections 871, Server 1,173 and Works 76. The AppHost configuration probes passed. All 41 export integration cases passed separately with performance enabled, including the report and dashboard journey, lost acknowledgement and actor recreation. The actor tests retain in-memory state. Installed-host qualification remains open.
+On 2026-12-19 the .NET 11 Debug source build passed with zero warnings and errors. The six suites passed 3,656 tests with eight default skips and no failures. Architecture passed 95, Contracts 110, Integration 1,329, Projections 871, Server 1,175 and Works 76. The AppHost configuration probes passed. All 42 export integration cases passed separately with performance enabled, including the report and dashboard journey, lost acknowledgement and actor recreation. The actor tests retain in-memory state. Installed-host qualification remains open.
 
 Run from a disposable repository copy under `run-with-temp` with `DOTNET_CLI_HOME="$TMPDIR/cli"` and the existing NuGet cache.
 

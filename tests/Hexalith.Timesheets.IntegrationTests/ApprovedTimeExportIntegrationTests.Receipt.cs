@@ -50,6 +50,33 @@ public sealed partial class ApprovedTimeExportIntegrationTests
         AssertWithheld(await service.GenerateAsync(Context(), new(), now, token));
     }
 
+    /// <summary>Checks that an unusable EventStore tenant blocks both operations before any ledger or gateway call.</summary>
+    [Fact]
+    public async Task EventStoreTenantMustBeValidBeforePreviewOrGenerationReadsTheLedger()
+    {
+        const string Tenant = "équipe_finance";
+        var context = Context() with { Tenant = new(Tenant) };
+        var now = DateTimeOffset.UtcNow;
+        var token = TestContext.Current.CancellationToken;
+        var reader = Substitute.For<IApprovedTimeLedgerProjectionReader>();
+        var page = await ReceiptLedger(Tenant).QueryAsync(context, new GenerateApprovedTimeExport().LedgerQuery, token);
+        reader.QueryAsync(Arg.Any<TimesheetsRequestContext>(), Arg.Any<QueryApprovedTimeLedger>(), Arg.Any<CancellationToken>())
+            .Returns(ValueTask.FromResult(page));
+        using var gateway = new FinanceReceiptActorGateway(new(), context.Actor!.PartyId);
+        using var provider = ReceiptServices(reader, gateway, now, tenant: Tenant);
+        var service = provider.GetRequiredService<ApprovedTimeExportService>();
+
+        var preview = (await service.PreviewAsync(context, new(), now, token)).Preview.ShouldNotBeNull();
+        var result = await service.GenerateAsync(context, new(), now, token);
+        AssertWithheld(result);
+        preview.Readiness.ShouldBe(ApprovedTimeExportReadinessState.Blocked);
+        preview.ReadinessDetail.ShouldBe("Export audit evidence is invalid.");
+        result.Export!.ReadinessDetail.ShouldBe(preview.ReadinessDetail);
+        reader.ReceivedCalls().ShouldBeEmpty();
+        gateway.Client.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    /// <summary>Confirms malformed evidence cannot create a receipt or change an existing owner.</summary>
     [Fact]
     public async Task InvalidRequestEvidenceCannotCreateOrRecoverAnEventStoreReceipt()
     {
@@ -86,6 +113,18 @@ public sealed partial class ApprovedTimeExportIntegrationTests
 
         gateway.Client.ReceivedCalls().ShouldBeEmpty();
         (await actor.GetEventsAsync(0)).ShouldHaveSingleItem().MessageId.ShouldBe(original.MessageId);
+
+        var blank = receipt with
+        {
+            RequestId = "blank-checkpoint",
+            OutputScope = receipt.OutputScope with { LedgerCheckpoint = "  " }
+        };
+        (await recorder.RecordAcceptedExportAsync(blank, token)).Events.ShouldBeEmpty();
+        var emptyOwner = storage.Keys.Single(key => key.Item2 != gateway.Submitted!.AggregateId);
+        (await gateway.Actor(emptyOwner.Item2).GetEventsAsync(0)).ShouldBeEmpty();
+        var retry = await service.GenerateAsync(context, command with { RequestId = blank.RequestId }, now, token);
+        retry.WasGenerated.ShouldBeTrue();
+        (await gateway.Actor(emptyOwner.Item2).GetEventsAsync(0)).ShouldHaveSingleItem();
 
         async Task CheckInvalidRequestsAsync()
         {

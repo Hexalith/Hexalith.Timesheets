@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
+using Hexalith.EventStore.Contracts.Identity;
 using Hexalith.Timesheets.Contracts;
 using Hexalith.Timesheets.Contracts.Commands.Exports;
 using Hexalith.Timesheets.Contracts.Events.Exports;
@@ -312,10 +313,12 @@ public sealed class ApprovedTimeExportService
                 ApprovedTimeExportReceipt.Scope(ledgerQuery, 0));
         }
 
+        var metadataFilters = ApprovedTimeExportReceipt.FiltersForMetadata(ledgerQuery);
         string? contractBlock = requestedFilters is null ? "Ledger filters are required for export."
             : !ApprovedTimeExportReceipt.ValidRequestId(requestId) ? "The export request identifier is invalid."
-            : requestedAtUtc == default || !ApprovedTimeExportReceipt.HasValidFilterText(ledgerQuery)
+            : requestedAtUtc == default || metadataFilters != ledgerQuery
                 || !ApprovedTimeExportReceipt.HasValidAttribution(context.Actor?.PartyId, context.Tenant.TenantId, context.CorrelationId)
+                || (_auditRecorder is EventStoreApprovedTimeExportAuditRecorder && !TenantCanonicalizer.TryCanonicalize(context.Tenant.TenantId, out _))
                 ? InvalidEvidence
             : ValidateContract(format, formatVersion, ledgerQuery);
         if (contractBlock is not null)
@@ -323,7 +326,7 @@ public sealed class ApprovedTimeExportService
             return ExportEvaluation.Blocked(
                 contractBlock,
                 ProjectionFreshnessMetadata.Unavailable(contractBlock),
-                ApprovedTimeExportReceipt.Scope(ledgerQuery, 0));
+                ApprovedTimeExportReceipt.Scope(metadataFilters, 0));
         }
 
         if (!_evidencePolicyOptions.CommentSensitivityPolicyConfigured

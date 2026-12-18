@@ -191,7 +191,7 @@ on each page. Use the same cursor token for the same position. Set `CanUseForExp
 authorized fresh page, including an empty page that can be traversed. A reader veto or a resource
 disclosure denial blocks the entire paged scope. Per-entry sequence numbers cannot certify whole-scope membership. The
 preview, file metadata and audit carry that version in `OutputScope.LedgerCheckpoint` or `Scope.LedgerCheckpoint`.
-A single atomic ledger page can omit its checkpoint.
+A single atomic ledger page can omit its checkpoint. Any supplied checkpoint must be nonblank.
 The output scope reports which row states the filters select. The receipt retains the submitted
 filter flags for request matching.
 
@@ -220,8 +220,10 @@ Finance reserves `finance-export-` followed by a canonical ULID for receipt owne
 Preview and generation require a requester, tenant, correlation and a non-default request time.
 The three identifiers must be nonblank, well-formed UTF-16 without control characters. Only the
 explicit request ID has the 256-unit limit. Filter identifiers, the period key, the ledger checkpoint
-and the cursor must survive JSON serialization unchanged. Receipt timestamps must be non-default
-UTC instants. Generation cannot precede the request on a committed receipt.
+and the cursor must survive JSON serialization unchanged. A malformed filter blocks the request.
+Preview and generation omit the malformed value from the blocked response. With the built-in recorder,
+both operations check EventStore tenant naming before reading the ledger. Receipt timestamps must be
+non-default UTC instants. Generation cannot precede the request on a committed receipt.
 
 Custom recorders registered before the kernel own durable storage and deduplication. They may use
 tenant identifiers outside EventStore's naming rules. Return exactly one matching event after
