@@ -41,26 +41,61 @@ internal static class ApprovedTimeExportReceipt
     internal static TimesheetsAuthorizationRequest Authority(TimesheetsRequestContext context, QueryApprovedTimeLedger? filters)
         => new(context, TimesheetsOperation.Export) { Project = filters?.Project, Work = filters?.Work, Contributor = filters?.Contributor };
 
+    /// <summary>Checks an optional explicit request key against the v1 length and text rules.</summary>
     internal static bool ValidRequestId(string? id)
-        => id is null || (id.Length <= 256 && !string.IsNullOrWhiteSpace(id)
-            && !id.Any(char.IsControl) && IsWellFormed(id));
+        => id is null || (id.Length <= 256 && ValidIdentifier(id));
 
-    /// <summary>Checks the finance requester and correlation independently of the storage tenant key.</summary>
+    /// <summary>Checks a required identifier for nonblank, control-free, lossless text.</summary>
+    internal static bool ValidIdentifier(string? value)
+        => !string.IsNullOrWhiteSpace(value) && !value.Any(char.IsControl) && IsWellFormed(value);
+
+    /// <summary>Checks requester, tenant, correlation and optional request identity independently of storage naming.</summary>
+    /// <param name="receipt">The proposed or stored finance receipt.</param>
+    /// <returns>Whether all attribution fields can be recorded without changing their values.</returns>
     internal static bool HasValidAttribution(ApprovedTimeExported receipt)
-        => receipt.Requester is not null && IsWellFormed(receipt.Requester.PartyId)
-            && receipt.Tenant is not null && IsWellFormed(receipt.Tenant.TenantId)
-            && !string.IsNullOrWhiteSpace(receipt.CorrelationId) && IsWellFormed(receipt.CorrelationId)
+        => HasValidAttribution(receipt.Requester?.PartyId, receipt.Tenant?.TenantId, receipt.CorrelationId)
             && ValidRequestId(receipt.RequestId);
 
-    /// <summary>Checks the original receipt instants, including offsets ignored by record equality.</summary>
-    internal static bool HasValidTimestamps(ApprovedTimeExported receipt)
-        => receipt.RequestedAtUtc != default && receipt.RequestedAtUtc.Offset == TimeSpan.Zero
-            && receipt.GeneratedAtUtc >= receipt.RequestedAtUtc && receipt.GeneratedAtUtc.Offset == TimeSpan.Zero
-            && (receipt.OutputScope?.LedgerAsOfUtc is not { } asOf || asOf.Offset == TimeSpan.Zero);
+    /// <summary>Checks the attribution required on both preview and generation requests.</summary>
+    /// <param name="requester">The authenticated finance party identifier.</param>
+    /// <param name="tenant">The exact tenant identifier before storage canonicalization.</param>
+    /// <param name="correlation">The trace identifier and fallback request key.</param>
+    /// <returns>Whether all three identifiers are present and safe to record.</returns>
+    internal static bool HasValidAttribution(string? requester, string? tenant, string? correlation)
+        => ValidIdentifier(requester) && ValidIdentifier(tenant) && ValidIdentifier(correlation);
 
+    /// <summary>Checks that all optional text filters survive JSON serialization unchanged.</summary>
+    internal static bool HasValidFilterText(QueryApprovedTimeLedger filters)
+        => IsWellFormed(filters.Project?.ProjectId) && IsWellFormed(filters.Work?.WorkId)
+            && IsWellFormed(filters.Contributor?.PartyId) && IsWellFormed(filters.ActivityTypeId?.Value)
+            && IsWellFormed(filters.TenantLocalPeriodKey);
+
+    /// <summary>Checks the ledger version text and any supplied UTC snapshot instant.</summary>
+    internal static bool HasValidSnapshot(ApprovedTimeExportScope scope)
+        => IsWellFormed(scope.LedgerCheckpoint) && IsWellFormed(scope.LedgerCursor)
+            && ValidSnapshotTime(scope.LedgerAsOfUtc);
+
+    /// <summary>Checks request, generation and optional snapshot instants, including offsets ignored by record equality.</summary>
+    /// <param name="receipt">The proposed or acknowledged finance receipt.</param>
+    /// <param name="allowClockSkew">Allows an earlier generation clock only while looking for an existing receipt.</param>
+    /// <returns>Whether the instants are present where required, in UTC and correctly ordered for this operation.</returns>
+    internal static bool HasValidTimestamps(ApprovedTimeExported receipt, bool allowClockSkew = false)
+        => IsUtcInstant(receipt.RequestedAtUtc) && IsUtcInstant(receipt.GeneratedAtUtc)
+            && (allowClockSkew || receipt.GeneratedAtUtc >= receipt.RequestedAtUtc)
+            && ValidSnapshotTime(receipt.OutputScope?.LedgerAsOfUtc);
+
+    /// <summary>Resolves an EventStore owner tenant only for a fully attributed request.</summary>
     internal static bool TryGetOwnerTenant(ApprovedTimeExported receipt, out string storageTenant)
-        => TenantCanonicalizer.TryCanonicalize(receipt.Tenant?.TenantId, out storageTenant)
-            && HasValidAttribution(receipt);
+    {
+        storageTenant = string.Empty;
+        return HasValidAttribution(receipt) && TenantCanonicalizer.TryCanonicalize(receipt.Tenant.TenantId, out storageTenant);
+    }
+
+    private static bool ValidSnapshotTime(DateTimeOffset? instant)
+        => instant is null || IsUtcInstant(instant.Value);
+
+    private static bool IsUtcInstant(DateTimeOffset value)
+        => value != default && value.Offset == TimeSpan.Zero;
 
     // EventStore lowercases the storage tenant. Timesheets authorization and payload comparisons retain the exact tenant.
     internal static string Owner(string storageTenant, ApprovedTimeExported receipt)
@@ -95,9 +130,9 @@ internal static class ApprovedTimeExportReceipt
             && receipt.Format == ApprovedTimeExportFormat.Csv && receipt.FormatVersion == "approved-time-export.csv.v1"
             && receipt.FreshnessState == ProjectionFreshnessState.Fresh
             && receipt.Filters is { BillableState: BillableState.Billable, Cursor: null } filters
-            && filters == Normalize(filters)
+            && HasValidFilterText(filters) && filters == Normalize(filters)
             && receipt.OutputScope is { RowCount: > 0 } scope && scope.RowCount == receipt.RowCount
-            && scope.Filters == filters
+            && HasValidSnapshot(scope) && scope.Filters == filters
             && (scope == EffectiveScope(scope) || (allowLegacyScopeFlags
                 && scope.IncludesSupersededRows == filters.IncludeSupersededRows && scope.CurrentRowsOnly == filters.CurrentRowsOnly))
             && IsSha256(receipt.OutputContentHashSha256) && IsSha256(receipt.OutputRowsHashSha256);
@@ -105,7 +140,7 @@ internal static class ApprovedTimeExportReceipt
     private static bool IsSha256(string? hash)
         => hash is { Length: 64 } && hash.All(static c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
 
-    private static bool IsWellFormed(string value)
+    private static bool IsWellFormed(string? value)
     {
         ReadOnlySpan<char> remaining = value.AsSpan();
         while (!remaining.IsEmpty)

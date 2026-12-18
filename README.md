@@ -216,8 +216,18 @@ The reader checks the EventStore-issued event ID's ULID syntax. It verifies attr
 tenant/request owner, single stream sequence, command causation, requester and receipt metadata. The
 Timesheets authority checks retain the exact authorized tenant. EventStore storage uses its lowercase tenant key.
 Finance reserves `finance-export-` followed by a canonical ULID for receipt owners on the shared Timesheets receiver.
-Custom recorders registered before the kernel must verify durable completion and acknowledge the proposed event.
-Each receipt needs a requester, a correlation and UTC timestamps. Generation cannot precede the request.
-When the caller omits the request ID, a legacy recorder may omit the row digest and return the original scope
-or rebuild it without the ledger cursor and optionally without the snapshot time. Any supplied snapshot time must match in UTC.
+
+Preview and generation require a requester, tenant, correlation and a non-default request time.
+The three identifiers must be nonblank, well-formed UTF-16 without control characters. Only the
+explicit request ID has the 256-unit limit. Filter identifiers, the period key, the ledger checkpoint
+and the cursor must survive JSON serialization unchanged. Receipt timestamps must be non-default
+UTC instants. Generation cannot precede the request on a committed receipt.
+
+Custom recorders registered before the kernel own durable storage and deduplication. They may use
+tenant identifiers outside EventStore's naming rules. Return exactly one matching event after
+confirming persistence. Supply an explicit request ID to require the row digest and full scope.
+Without one, a legacy recorder may omit the row digest and, in that case, the ledger cursor.
+It must preserve any supplied checkpoint and snapshot time. Any returned cursor must match.
+The export scope describes the delivered rows and the audit scope reports what the recorder acknowledged.
+
 The local actor-recreation test uses in-memory actor storage. Qualification on an installed host remains open.

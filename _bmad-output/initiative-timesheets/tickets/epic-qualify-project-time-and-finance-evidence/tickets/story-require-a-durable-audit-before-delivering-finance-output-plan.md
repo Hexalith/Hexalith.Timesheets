@@ -15,6 +15,9 @@ lenses_ran: [quick]
 review_loop_iteration: 0
 context:
   - AGENTS.md
+  - README.md
+  - docs/boundary-decision-record.md
+  - docs/launch-readiness.md
   - _bmad-output/initiative-timesheets/architecture/architecture.md
   - _bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md
 ---
@@ -33,57 +36,81 @@ Finance operators need a receipt that identifies who requested the export and wh
 
 ## Implementation Notes
 
-The change is local to receipt validation and the existing export service tests. Reuse the receipt rules without imposing EventStore storage naming on custom recorders. The historical contract included the snapshot instant before it included the cursor and row digest.
+Preview and generation validate the authorized request before reading the ledger. Malformed attribution, filter text or snapshot evidence blocks delivery. Invalid attribution is omitted from the response. Custom recorders retain their own tenant naming rules.
 
-- `ApprovedTimeExportReceipt.cs` and `ApprovedTimeExportService.cs` now validate attribution and UTC instants before invoking a custom recorder. Only the built-in recorder can recover previously committed timestamps when a retry clock runs behind.
-- `ApprovedTimeExportServiceTests.Evidence.cs` covers missing attribution, invalid times, partial acknowledgements and both legacy formats. The [finance export guide](../../../../../README.md#finance-export-policy-and-audit-recording) describes the compatibility rule.
+- `ApprovedTimeExportReceipt.cs` and `ApprovedTimeExportService.cs` share validation with `EventStoreApprovedTimeExportAuditRecorder.cs`. Only the built-in recorder can recover previously committed timestamps when a retry clock runs behind. The retry still needs a valid request time.
+- `ApprovedTimeExportIntegrationTests.Receipt.cs` checks that invalid attempts leave an empty or previously committed owner unchanged.
+- `ApprovedTimeExportServiceTests.Evidence.cs` covers two supported legacy acknowledgements without a row digest. A recorder may pass through the scope or reconstruct it without the cursor. Both must retain a supplied checkpoint and snapshot time. The [finance export guide](../../../../../README.md#finance-export-policy-and-audit-recording) describes the compatibility rule.
 
 ## Plan Change Log
 
 Review clarified that an original recorder can pass the current scope through its positional event constructor. A missing row digest alone cannot distinguish this supported acknowledgement from a partial response when the request ID is absent.
 
+The December 18 decisions require control-free attribution without a new length limit and preserve any supplied snapshot time even for legacy acknowledgements.
+
 ## Review Triage Log
 
 - High, patched. A requester ID with an unpaired surrogate could change during serialization. Validate requester and tenant text before recording. The new requester case reproduced delivery before the patch.
-- Medium, patched. Reconstructing the original event while preserving its scope caused a valid legacy export to be withheld. The regression test now covers the unchanged scope and both reconstructed variants. An explicit request ID still requires the row digest.
+- Medium, patched. Reconstructing the original event while preserving its scope caused a valid legacy export to be withheld. The regression test accepts the unchanged scope and a reconstruction that retains snapshot time. It rejects a reconstruction that drops a supplied time. An explicit request ID still requires the row digest.
+
+### Resumed Quick review
+
+- Medium, patched (F7). The fallback erases a supplied snapshot time before comparison. Retain the time even when the recorder omits the cursor and row digest.
+- High, patched (F1). The v1 identity serializes filter and snapshot strings without checking their UTF-16. A malformed identifier can change during serialization.
+- Medium, patched (F6). The constructor and rune checks admit embedded control characters in attribution. Apply the recorded control-character decision.
+- Medium, patched (F2). The default snapshot instant has a zero offset and passes the existing timestamp check.
+- Medium, patched (F3). On recovery the recorder substitutes stored times before comparing the request. Reject absent request times independently of clock ordering.
+- Medium, patched (F4). The shared evaluation can read the ledger and return a ready preview before checking attribution or request time.
+- Medium, patched (F5, F12). A pre-record failure claims uncertain completion and returns invalid attribution through the shared audit metadata constructor.
+- Medium, patched (F8–F11, F15–F18). The existing tests omit incomplete legacy scopes, invalid EventStore requests, the tenant grammar boundary and blocked metadata checks. Extend the service and actor tests.
 
 ## Verification
 
-The first six-suite run reported 3,632 passes, eight default skips and zero failures. Both review findings reproduced in focused tests. After the corrections, the Debug source build passed with warnings as errors, all 1,155 server tests passed and all 40 export integration tests passed with `TIMESHEETS_PERF=1`, including lost acknowledgement and actor recreation. The compiled AppHost configuration checks passed again. Installed-host qualification remains separate.
+The .NET 11 Debug source build passed with zero warnings and errors. The six suites passed 3,653 tests with eight default skips and no failures. Architecture passed 95, Contracts 110, Integration 1,328, Projections 871, Server 1,173 and Works 76. The AppHost configuration probes passed. All 41 export integration cases passed separately with performance enabled, including the report and dashboard journey, lost acknowledgement and actor recreation. The actor tests retain in-memory state. Installed-host qualification remains open.
+
+Run from a disposable repository copy under `run-with-temp` with `DOTNET_CLI_HOME="$TMPDIR/cli"` and the existing NuGet cache.
+
+```bash
+dotnet restore Hexalith.Timesheets.slnx -p:Configuration=Debug -p:UseHexalithProjectReferences=true -m:1 /nr:false
+dotnet build Hexalith.Timesheets.slnx --configuration Debug --no-restore -p:UseHexalithProjectReferences=true -warnaserror -m:1 /nr:false
+for suite in ArchitectureTests Contracts.Tests IntegrationTests Projections.Tests Server.Tests Works.Tests; do
+    project="Hexalith.Timesheets.$suite"
+    "tests/$project/bin/Debug/net11.0/$project"
+done
+python3 scripts/check_magic_link_apphost_guards.py --configuration-only
+integration=tests/Hexalith.Timesheets.IntegrationTests/bin/Debug/net11.0/Hexalith.Timesheets.IntegrationTests
+TIMESHEETS_PERF=1 "$integration" -class 'Hexalith.Timesheets.IntegrationTests.ApprovedTimeExport*'
+TIMESHEETS_PERF=1 "$integration" -class Hexalith.Timesheets.IntegrationTests.ReportExportDashboardQueryPerformanceLaneTests
+TIMESHEETS_PERF=1 "$integration" -class Hexalith.Timesheets.IntegrationTests.ReportExportDashboardReadJourneyE2ETests
+```
 
 ---
 
 ## Previous acceptance record
 
-# Story 6.2 — Require a durable audit before delivering finance output
+### Original intent and boundaries
 
-<frozen-after-approval reason="User selected the recommended fallback while the installed Platform handoff is unavailable">
-
-## Intent
+The user selected the recommended fallback while the installed Platform handoff was unavailable.
 
 Release each authorized approved-time export only after reading back its matching durable EventStore receipt. Recover a committed receipt after a lost acknowledgement or restart, including when an attempt has a later clock time. Preserve the existing deterministic CSV, supported filters, preview semantics and fail-closed delivery guard. This is the remaining local implementation of [Story 6.2](../../../archive-v6/epics.md#story-62-require-a-durable-audit-before-delivering-finance-output).
 
-## Boundaries
-
 Use the existing server recorder extension point and the Timesheets EventStore domain receiver, workload gateway and authoritative stream read facilities. Scope idempotency to the request and tenant. Bind requester, original request and generation instants in UTC, correlation, normalized filters and output scope, freshness, row count, format/version and final CSV SHA-256. A receipt carries only audit metadata. Keep preview side-effect free. Existing callers and custom recorders must retain their supported contract. An unconfigured gateway or missing trust must withhold output.
 
-</frozen-after-approval>
-
-## Code Map
+### Code Map
 
 - The service and recorder in `src/Hexalith.Timesheets.Server/Exports` already check the audit acknowledgement before delivery. The default recorder cannot acknowledge. Extend the contracts only as needed for a stable request identity and preserve existing caller signatures.
 - `src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryRecordSubmissionService.cs` demonstrates durable submission, status verification and stream readback. `MagicLinkDurableSubmissionService.cs` already implements workload retries and status handling.
 - Integrate the command through `MagicLinkEventStoreDomainProcessor.cs`, `TimesheetsRouteCatalogDeclarations.cs`, the public discovery surfaces and `ServiceCollectionExtensions.cs`. Verify exact route counts and catalog consumers including the isolated fixture and package inventory. Preserve existing command policies and receiver authorization. Distinguish authenticated workload identity from the finance requester.
 - The server and integration export suites cover authorization, uncertainty, metadata, cancellation and exact output. `MagicLinkEventStoreActorPersistenceTests.cs` shows how to exercise the real EventStore actor and inspect committed envelopes. Use the .NET 11 SDK from `../../../../../global.json`.
 
-## Tasks & Acceptance
+### Tasks & Acceptance
 
 - [x] Implement idempotent EventStore submission, receipt readback and normal server registration. Demonstrate that the reader verifies the authoritative owner, persisted event identity and payload.
 - [x] Given a successful export, compare the persisted metadata and hash against the returned file. Check that raw rows and comments are absent from persistence and that preview does not create a receipt.
 - [x] Given an acknowledgement lost after commit, retry from a fresh service/receiver with the same stable request and verify one persisted receipt, its original timestamps and matching delivered bytes. Verify concurrent or repeated retries cannot append a second receipt. Reject a conflicting requester, scope or content under the same request. A malformed, unavailable or unverifiable readback returns zero rows and bytes. Honor caller cancellation.
 - [x] Update affected route admission/inventory assertions and operational documentation. Run focused tests and the Debug source solution suites. Preserve existing committed dependency pointers and leave the five deployed magic-link entries open.
 
-## Verification
+### Verification
 
 The integration tests exercise competing first writes and lost acknowledgements through a real EventStore aggregate actor. They inspect the stored event and recreate the service provider, receiver, gateway, command-status store and actor over retained in-memory actor storage. The recovered CSV and redacted rows match the digests in the single receipt. A live host restart remains a deployment qualification item.
 
@@ -91,7 +118,7 @@ The warnings-as-errors Release package build passed. All six isolated NuGet cons
 
 The Debug solution built with warnings as errors against the committed dependency revisions. Across all six source test suites, 2,956 tests passed, five were skipped and zero failed.
 
-## Review triage
+### Review triage
 
 | Finding | Assessment and disposition |
 | --- | --- |
@@ -133,7 +160,7 @@ The review build passed with warnings as errors on both the refreshed references
 - The recorder extension continues to accept the original exact-event acknowledgement. Only the built-in recorder attests the original timestamps of a recovered EventStore receipt.
 - A separate per-row finance grant would change the existing authorization contract. Export authorizes the requested scope and projection reads authorize each returned current and historical scope.
 
-## Migrated story contract
+### Migrated story contract
 
 - v7 acceptance status — done
 - Verify — Inject rejection or lost acknowledgement before delivery. Verify no output until a matching durable receipt exists and retries do not duplicate it.
@@ -148,7 +175,7 @@ As a finance operator, I want each delivered CSV to match a durable receipt iden
 - Use a stable request identity and verify a matching EventStore audit before releasing output. Match the requester, tenant, filters, row count, format version and SHA-256 of the delivered bytes against the stored receipt. Check its UTC request and generation times, correlation and freshness. Inspect the persisted receipt to verify that it contains only audit metadata and excludes comments and row bodies.
 - Inject a lost acknowledgement after commit and retry, including after restart. Exactly one matching audit exists. Reusing an identity for different scope or content cannot release an unaudited file.
 
-## Original build metadata
+### Original build metadata
 
 ~~~yaml
 title: 'Recover one durable receipt for each finance export'
@@ -167,28 +194,28 @@ context:
 
 ### 2026-12-18
 
-**Code review complete.** 0 `decision-needed`, 20 `patch`, 0 `defer`, 13 rejected. *(2 decisions resolved: `F6` → `patch` Option 2; `F7` → `patch` Option 2.)*
+**Code review complete.** All 20 patches verified, 13 findings rejected and no decisions or deferrals outstanding. *(2 decisions resolved: `F6` → `patch` Option 2; `F7` → `patch` Option 2.)*
 
-- [ ] [Review][Patch] (`F6`, medium, `blind-hunter+edge-case-hunter`, decision → Option 2) Reject `char.IsControl` on `Requester.PartyId`, `Tenant.TenantId`, and `CorrelationId` in `HasValidAttribution` without adding a new length cap [src/Hexalith.Timesheets.Server/Exports/ApprovedTimeExportReceipt.cs:49-53]
-- [ ] [Review][Patch] (`F7`, medium, `blind-hunter`, decision → Option 2) Require `LedgerAsOfUtc` whenever `scope.LedgerAsOfUtc` is non-null in the legacy fallback (allow omitting only `OutputRowsHashSha256` and `LedgerCursor` when `RequestId` is `null`), update the `(false, false)` test to a negative case, and update `README.md` [src/Hexalith.Timesheets.Server/Exports/ApprovedTimeExportService.cs:159-171]
-- [ ] [Review][Patch] (`F1`, high, `blind-hunter`) Unpaired-surrogate validation omits six remaining receipt string fields (`Filters.Project/Work/Contributor/ActivityTypeId`, `OutputScope.LedgerCheckpoint/LedgerCursor`, plus `Filters.TenantLocalPeriodKey` in direct `IsValid`) [src/Hexalith.Timesheets.Server/Exports/ApprovedTimeExportReceipt.cs:49-53]
-- [ ] [Review][Patch] (`F2`, medium, `blind-hunter+edge-case-hunter`) `HasValidTimestamps` permits non-null `OutputScope.LedgerAsOfUtc == default(DateTimeOffset)` [src/Hexalith.Timesheets.Server/Exports/ApprovedTimeExportReceipt.cs:56-59]
-- [ ] [Review][Patch] (`F3`, medium, `blind-hunter+edge-case-hunter+intent-alignment`) `canRecover` bypasses `HasValidAttribution` and `RequestedAtUtc != default`, not only lagging-clock ordering (and EventStore `default` `requestedAtUtc` is untested) [src/Hexalith.Timesheets.Server/Exports/ApprovedTimeExportService.cs:120-126]
-- [ ] [Review][Patch] (`F4`, medium, `blind-hunter+edge-case-hunter+intent-alignment`) Attribution and `default` request-time validation runs after protected reads and drifts from `PreviewAsync` [src/Hexalith.Timesheets.Server/Exports/ApprovedTimeExportService.cs:121-126]
-- [ ] [Review][Patch] (`F5`, medium, `blind-hunter`) Pre-record blocking returns an uncertain-completion message before calling the recorder [src/Hexalith.Timesheets.Server/Exports/ApprovedTimeExportService.cs:122-126]
-- [ ] [Review][Patch] (`F8`, medium, `verification-gap+blind-hunter`) Verification gap: legacy acknowledgement retaining `LedgerCursor` without `LedgerAsOfUtc` is untested [tests/Hexalith.Timesheets.Server.Tests/ApprovedTimeExportServiceTests.Evidence.cs:329-393]
-- [ ] [Review][Patch] (`F9`, medium, `verification-gap+blind-hunter+intent-alignment`) Verification gap: EventStore recorder path lacks coverage for missing and unpaired-surrogate `Requester` [tests/Hexalith.Timesheets.IntegrationTests/ApprovedTimeExportIntegrationTests.Receipt.cs:1]
-- [ ] [Review][Patch] (`F10`, medium, `verification-gap+blind-hunter`) Verification gap: custom-recorder acceptance of well-formed non-EventStore tenant IDs is untested [tests/Hexalith.Timesheets.Server.Tests/ApprovedTimeExportServiceTests.Evidence.cs:300-327]
-- [ ] [Review][Patch] (`F11`, medium, `verification-gap+blind-hunter`) Verification gap: non-UTC `RequestedAtUtc` offset on acknowledged receipts is untested in `HasValidTimestamps` [tests/Hexalith.Timesheets.Server.Tests/ApprovedTimeExportServiceTests.Evidence.cs:329-393]
-- [ ] [Review][Patch] (`F12`, low, `blind-hunter+edge-case-hunter`) `Blocked` echoes `Actor`, `Tenant`, and `CorrelationId` verbatim without scrubbing invalid values [src/Hexalith.Timesheets.Server/Exports/ApprovedTimeExportService.cs:212-216]
-- [ ] [Review][Patch] (`F13`, low, `blind-hunter`) `TryGetOwnerTenant` leaves `storageTenant` populated when `HasValidAttribution` returns `false` [src/Hexalith.Timesheets.Server/Exports/ApprovedTimeExportReceipt.cs:61-63]
-- [ ] [Review][Patch] (`F14`, low, `blind-hunter`) Incomplete XML summaries on `HasValidAttribution` and `HasValidTimestamps` (missing fields and `<param>`/`<returns>`) [src/Hexalith.Timesheets.Server/Exports/ApprovedTimeExportReceipt.cs:48-55]
-- [ ] [Review][Patch] (`F15`, low, `blind-hunter`) Missing other negative cases inside the `OutputRowsHashSha256 is null` legacy branch and missing `OutputScope = null!` case [tests/Hexalith.Timesheets.Server.Tests/ApprovedTimeExportServiceTests.Evidence.cs:329-393]
-- [ ] [Review][Patch] (`F16`, low, `blind-hunter+intent-alignment`) `InvalidAuditEvidenceNeverReachesCustomRecorder` omits invalid-tenant end-to-end case, `""`/`null!` `CorrelationId`, trailing surrogate `\uDC00`, and `reader` assertion [tests/Hexalith.Timesheets.Server.Tests/ApprovedTimeExportServiceTests.Evidence.cs:300-327]
-- [ ] [Review][Patch] (`F17`, low, `blind-hunter`) `LegacyCustomRecorderCanAcknowledgeAnExportWithoutNewReceiptFields` omits assertions on `Export.Scope.LedgerAsOfUtc` and `Export.Audit.OutputScope.LedgerCheckpoint` [tests/Hexalith.Timesheets.Server.Tests/ApprovedTimeExportServiceTests.Evidence.cs:442-447]
-- [ ] [Review][Patch] (`F18`, low, `blind-hunter+intent-alignment`) `AssertNoDelivery` omits `AuditResult`, `OutputRowsHashSha256`, `GeneratedAtUtc`, and `ReadinessDetail` checks [tests/Hexalith.Timesheets.Server.Tests/ApprovedTimeExportServiceTests.Evidence.cs:552-562]
-- [ ] [Review][Patch] (`F19`, low, `blind-hunter`) Custom-recorder documentation omits enforced validation and legacy rules [README.md:219-222]
-- [ ] [Review][Patch] (`F20`, low, `blind-hunter+intent-alignment`) Story plan document mismatches ("both legacy formats" vs three variants, duplicate `# ` heading / `<frozen-after-approval>` blocks, `context` list) and incomplete post-patch verification record (omits exact commands and remaining suites) [_bmad-output/initiative-timesheets/tickets/epic-qualify-project-time-and-finance-evidence/tickets/story-require-a-durable-audit-before-delivering-finance-output-plan.md:1-70]
+- [x] [Review][Patch] (`F6`, medium, `blind-hunter+edge-case-hunter`, decision → Option 2) Reject `char.IsControl` on `Requester.PartyId`, `Tenant.TenantId`, and `CorrelationId` in `HasValidAttribution` without adding a new length cap [src/Hexalith.Timesheets.Server/Exports/ApprovedTimeExportReceipt.cs:49-53]
+- [x] [Review][Patch] (`F7`, medium, `blind-hunter`, decision → Option 2) Require `LedgerAsOfUtc` whenever `scope.LedgerAsOfUtc` is non-null in the legacy fallback (allow omitting only `OutputRowsHashSha256` and `LedgerCursor` when `RequestId` is `null`), update the `(false, false)` test to a negative case, and update `README.md` [src/Hexalith.Timesheets.Server/Exports/ApprovedTimeExportService.cs:159-171]
+- [x] [Review][Patch] (`F1`, high, `blind-hunter`) Unpaired-surrogate validation omits six remaining receipt string fields (`Filters.Project/Work/Contributor/ActivityTypeId`, `OutputScope.LedgerCheckpoint/LedgerCursor`, plus `Filters.TenantLocalPeriodKey` in direct `IsValid`) [src/Hexalith.Timesheets.Server/Exports/ApprovedTimeExportReceipt.cs:49-53]
+- [x] [Review][Patch] (`F2`, medium, `blind-hunter+edge-case-hunter`) `HasValidTimestamps` permits non-null `OutputScope.LedgerAsOfUtc == default(DateTimeOffset)` [src/Hexalith.Timesheets.Server/Exports/ApprovedTimeExportReceipt.cs:56-59]
+- [x] [Review][Patch] (`F3`, medium, `blind-hunter+edge-case-hunter+intent-alignment`) `canRecover` bypasses `HasValidAttribution` and `RequestedAtUtc != default`, not only lagging-clock ordering (and EventStore `default` `requestedAtUtc` is untested) [src/Hexalith.Timesheets.Server/Exports/ApprovedTimeExportService.cs:120-126]
+- [x] [Review][Patch] (`F4`, medium, `blind-hunter+edge-case-hunter+intent-alignment`) Attribution and `default` request-time validation runs after protected reads and drifts from `PreviewAsync` [src/Hexalith.Timesheets.Server/Exports/ApprovedTimeExportService.cs:121-126]
+- [x] [Review][Patch] (`F5`, medium, `blind-hunter`) Pre-record blocking returns an uncertain-completion message before calling the recorder [src/Hexalith.Timesheets.Server/Exports/ApprovedTimeExportService.cs:122-126]
+- [x] [Review][Patch] (`F8`, medium, `verification-gap+blind-hunter`) Verification gap: legacy acknowledgement retaining `LedgerCursor` without `LedgerAsOfUtc` is untested [tests/Hexalith.Timesheets.Server.Tests/ApprovedTimeExportServiceTests.Evidence.cs:329-393]
+- [x] [Review][Patch] (`F9`, medium, `verification-gap+blind-hunter+intent-alignment`) Verification gap: EventStore recorder path lacks coverage for missing and unpaired-surrogate `Requester` [tests/Hexalith.Timesheets.IntegrationTests/ApprovedTimeExportIntegrationTests.Receipt.cs:1]
+- [x] [Review][Patch] (`F10`, medium, `verification-gap+blind-hunter`) Verification gap: custom-recorder acceptance of well-formed non-EventStore tenant IDs is untested [tests/Hexalith.Timesheets.Server.Tests/ApprovedTimeExportServiceTests.Evidence.cs:300-327]
+- [x] [Review][Patch] (`F11`, medium, `verification-gap+blind-hunter`) Verification gap: non-UTC `RequestedAtUtc` offset on acknowledged receipts is untested in `HasValidTimestamps` [tests/Hexalith.Timesheets.Server.Tests/ApprovedTimeExportServiceTests.Evidence.cs:329-393]
+- [x] [Review][Patch] (`F12`, low, `blind-hunter+edge-case-hunter`) `Blocked` echoes `Actor`, `Tenant`, and `CorrelationId` verbatim without scrubbing invalid values [src/Hexalith.Timesheets.Server/Exports/ApprovedTimeExportService.cs:212-216]
+- [x] [Review][Patch] (`F13`, low, `blind-hunter`) `TryGetOwnerTenant` leaves `storageTenant` populated when `HasValidAttribution` returns `false` [src/Hexalith.Timesheets.Server/Exports/ApprovedTimeExportReceipt.cs:61-63]
+- [x] [Review][Patch] (`F14`, low, `blind-hunter`) Incomplete XML summaries on `HasValidAttribution` and `HasValidTimestamps` (missing fields and `<param>`/`<returns>`) [src/Hexalith.Timesheets.Server/Exports/ApprovedTimeExportReceipt.cs:48-55]
+- [x] [Review][Patch] (`F15`, low, `blind-hunter`) Missing other negative cases inside the `OutputRowsHashSha256 is null` legacy branch and missing `OutputScope = null!` case [tests/Hexalith.Timesheets.Server.Tests/ApprovedTimeExportServiceTests.Evidence.cs:329-393]
+- [x] [Review][Patch] (`F16`, low, `blind-hunter+intent-alignment`) `InvalidAuditEvidenceNeverReachesCustomRecorder` omits invalid-tenant end-to-end case, `""`/`null!` `CorrelationId`, trailing surrogate `\uDC00`, and `reader` assertion [tests/Hexalith.Timesheets.Server.Tests/ApprovedTimeExportServiceTests.Evidence.cs:300-327]
+- [x] [Review][Patch] (`F17`, low, `blind-hunter`) `LegacyCustomRecorderCanAcknowledgeAnExportWithoutNewReceiptFields` omits assertions on `Export.Scope.LedgerAsOfUtc` and `Export.Audit.OutputScope.LedgerCheckpoint` [tests/Hexalith.Timesheets.Server.Tests/ApprovedTimeExportServiceTests.Evidence.cs:442-447]
+- [x] [Review][Patch] (`F18`, low, `blind-hunter+intent-alignment`) `AssertNoDelivery` omits `AuditResult`, `OutputRowsHashSha256`, `GeneratedAtUtc`, and `ReadinessDetail` checks [tests/Hexalith.Timesheets.Server.Tests/ApprovedTimeExportServiceTests.Evidence.cs:552-562]
+- [x] [Review][Patch] (`F19`, low, `blind-hunter`) Custom-recorder documentation omits enforced validation and legacy rules [README.md:219-222]
+- [x] [Review][Patch] (`F20`, low, `blind-hunter+intent-alignment`) Story plan document mismatches ("both legacy formats" vs three variants, duplicate `# ` heading / `<frozen-after-approval>` blocks, `context` list) and incomplete post-patch verification record (omits exact commands and remaining suites) [_bmad-output/initiative-timesheets/tickets/epic-qualify-project-time-and-finance-evidence/tickets/story-require-a-durable-audit-before-delivering-finance-output-plan.md:1-70]
 
 #### Rejected
 

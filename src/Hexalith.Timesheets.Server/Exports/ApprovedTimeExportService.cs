@@ -21,6 +21,7 @@ namespace Hexalith.Timesheets.Server.Exports;
 
 public sealed class ApprovedTimeExportService
 {
+    private const string InvalidEvidence = "Export audit evidence is invalid.";
     private const string DefaultFormatVersion = "approved-time-export.csv.v1";
 
     private readonly TimeProvider? _clock;
@@ -72,6 +73,7 @@ public sealed class ApprovedTimeExportService
             command.Format,
             command.FormatVersion,
             command.RequestId,
+            requestedAtUtc,
             cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -119,10 +121,9 @@ public sealed class ApprovedTimeExportService
         cancellationToken.ThrowIfCancellationRequested();
         // EventStore may recover the original receipt even when the retry clock is behind.
         bool canRecover = _auditRecorder is EventStoreApprovedTimeExportAuditRecorder;
-        if (!canRecover && (!ApprovedTimeExportReceipt.HasValidAttribution(evidence)
-            || !ApprovedTimeExportReceipt.HasValidTimestamps(evidence)))
+        if (!ApprovedTimeExportReceipt.HasValidTimestamps(evidence, allowClockSkew: canRecover))
         {
-            return Blocked("Export audit completion could not be verified.");
+            return Blocked(InvalidEvidence);
         }
 
         TimesheetsDomainResult? auditResult;
@@ -158,15 +159,11 @@ public sealed class ApprovedTimeExportService
         }
         else if (command.RequestId is null && acknowledged.OutputRowsHashSha256 is null)
         {
-            // Legacy recorders can pass the scope through or reconstruct it without the newer fields.
+            // Original recorders may omit the cursor but must attest the supplied checkpoint and snapshot time.
             evidence = evidence with
             {
                 OutputRowsHashSha256 = null,
-                OutputScope = acknowledgedScope.LedgerCursor is not null ? scope : scope with
-                {
-                    LedgerCursor = null,
-                    LedgerAsOfUtc = acknowledgedScope.LedgerAsOfUtc is null ? null : scope.LedgerAsOfUtc
-                }
+                OutputScope = acknowledgedScope.LedgerCursor is null ? scope with { LedgerCursor = null } : scope
             };
         }
 
@@ -245,6 +242,7 @@ public sealed class ApprovedTimeExportService
             query.Format,
             query.FormatVersion,
             null,
+            requestedAtUtc,
             cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -292,6 +290,7 @@ public sealed class ApprovedTimeExportService
         ApprovedTimeExportFormat format,
         string formatVersion,
         string? requestId,
+        DateTimeOffset requestedAtUtc,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -315,6 +314,9 @@ public sealed class ApprovedTimeExportService
 
         string? contractBlock = requestedFilters is null ? "Ledger filters are required for export."
             : !ApprovedTimeExportReceipt.ValidRequestId(requestId) ? "The export request identifier is invalid."
+            : requestedAtUtc == default || !ApprovedTimeExportReceipt.HasValidFilterText(ledgerQuery)
+                || !ApprovedTimeExportReceipt.HasValidAttribution(context.Actor?.PartyId, context.Tenant.TenantId, context.CorrelationId)
+                ? InvalidEvidence
             : ValidateContract(format, formatVersion, ledgerQuery);
         if (contractBlock is not null)
         {
@@ -348,15 +350,22 @@ public sealed class ApprovedTimeExportService
                 ApprovedTimeExportReceipt.Scope(ledgerQuery, ledger.Items.Count));
         }
 
+        var scope = ApprovedTimeExportReceipt.Scope(ledgerQuery, ledger.Items.Count) with
+        {
+            LedgerCheckpoint = ledger.ExportSnapshotId,
+            LedgerCursor = ledger.ProjectionFreshness.Cursor,
+            LedgerAsOfUtc = ledger.ProjectionFreshness.AsOfUtc?.ToUniversalTime()
+        };
+        if (!ApprovedTimeExportReceipt.HasValidSnapshot(scope))
+        {
+            return ExportEvaluation.Blocked(InvalidEvidence, ProjectionFreshnessMetadata.Unavailable(InvalidEvidence),
+                ApprovedTimeExportReceipt.Scope(ledgerQuery, 0));
+        }
+
         return ExportEvaluation.Ready(
             ledger.ExportReadinessDetail,
             ledger.ProjectionFreshness,
-            ApprovedTimeExportReceipt.Scope(ledgerQuery, ledger.Items.Count) with
-            {
-                LedgerCheckpoint = ledger.ExportSnapshotId,
-                LedgerCursor = ledger.ProjectionFreshness.Cursor,
-                LedgerAsOfUtc = ledger.ProjectionFreshness.AsOfUtc?.ToUniversalTime()
-            },
+            scope,
             ledger.Items,
             tenantAllows && _evidencePolicyOptions.ExportCommentsAllowed
                 ? TimesheetsCommentPolicyDecision.Allowed : TimesheetsCommentPolicyDecision.Excluded);
@@ -641,11 +650,11 @@ public sealed class ApprovedTimeExportService
         string? blockedReason,
         string? outputContentHashSha256)
         => new(
-            context.Actor,
+            ApprovedTimeExportReceipt.ValidIdentifier(context.Actor?.PartyId) ? context.Actor : null,
             ledgerQuery,
             requestedAtUtc,
             generatedAtUtc,
-            context.CorrelationId,
+            ApprovedTimeExportReceipt.ValidIdentifier(context.CorrelationId) ? context.CorrelationId : string.Empty,
             scope,
             format,
             ResolveFormatVersion(formatVersion),
@@ -653,7 +662,7 @@ public sealed class ApprovedTimeExportService
             rowCount,
             blockedReason)
         {
-            Tenant = context.Tenant,
+            Tenant = ApprovedTimeExportReceipt.ValidIdentifier(context.Tenant?.TenantId) ? context.Tenant : null,
             OutputContentHashSha256 = outputContentHashSha256
         };
 

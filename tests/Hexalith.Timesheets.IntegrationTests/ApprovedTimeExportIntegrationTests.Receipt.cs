@@ -51,6 +51,52 @@ public sealed partial class ApprovedTimeExportIntegrationTests
     }
 
     [Fact]
+    public async Task InvalidRequestEvidenceCannotCreateOrRecoverAnEventStoreReceipt()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var context = Context();
+        var now = DateTimeOffset.UtcNow;
+        var command = new GenerateApprovedTimeExport { RequestId = "receipt-validation" };
+        var storage = new ConcurrentDictionary<(string, string), InMemoryStateManager>();
+        using var gateway = new FinanceReceiptActorGateway(storage, context.Actor!.PartyId);
+        using var provider = ReceiptServices(ReceiptLedger(), gateway, now);
+        using var scope = provider.CreateScope();
+        gateway.Connect(scope.ServiceProvider.GetRequiredService<MagicLinkEventStoreDomainProcessor>());
+        var service = scope.ServiceProvider.GetRequiredService<ApprovedTimeExportService>();
+
+        await CheckInvalidRequestsAsync();
+        storage.ShouldBeEmpty();
+        var accepted = await service.GenerateAsync(context, command, now, token);
+        accepted.WasGenerated.ShouldBeTrue();
+        var actor = gateway.Actor(gateway.Submitted!.AggregateId);
+        var original = (await actor.GetEventsAsync(0)).ShouldHaveSingleItem();
+        gateway.Client.ClearReceivedCalls();
+        await CheckInvalidRequestsAsync();
+        var recorder = scope.ServiceProvider.GetRequiredService<IApprovedTimeExportAuditRecorder>();
+        var receipt = accepted.AuditResult!.Events.ShouldHaveSingleItem().ShouldBeOfType<ApprovedTimeExported>();
+        foreach (var invalid in new[]
+        {
+            receipt with { Requester = null },
+            receipt with { Requester = new("requester-\uD800") },
+            receipt with { RequestedAtUtc = default }
+        })
+        {
+            (await recorder.RecordAcceptedExportAsync(invalid, token)).Events.ShouldBeEmpty();
+        }
+
+        gateway.Client.ReceivedCalls().ShouldBeEmpty();
+        (await actor.GetEventsAsync(0)).ShouldHaveSingleItem().MessageId.ShouldBe(original.MessageId);
+
+        async Task CheckInvalidRequestsAsync()
+        {
+            AssertWithheld(await service.GenerateAsync(context with { Actor = null }, command, now, token));
+            AssertWithheld(await service.GenerateAsync(context with { Actor = new("requester-\uD800") }, command, now, token));
+            AssertWithheld(await service.GenerateAsync(context, command, default, token));
+            gateway.Client.ReceivedCalls().ShouldBeEmpty();
+        }
+    }
+
+    [Fact]
     public async Task ConcurrentFirstAttemptsWithDifferentClocksAppendExactlyOneFinanceReceipt()
     {
         var token = TestContext.Current.CancellationToken;

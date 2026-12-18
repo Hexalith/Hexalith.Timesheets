@@ -31,7 +31,8 @@ public sealed class EventStoreApprovedTimeExportAuditRecorder(IServiceScopeFacto
     {
         ArgumentNullException.ThrowIfNull(evidence);
         cancellationToken.ThrowIfCancellationRequested();
-        if (!ApprovedTimeExportReceipt.TryGetOwnerTenant(evidence, out string tenant))
+        if (!ApprovedTimeExportReceipt.TryGetOwnerTenant(evidence, out string tenant)
+            || !ApprovedTimeExportReceipt.HasValidTimestamps(evidence, allowClockSkew: true))
         {
             return TimesheetsDomainResult.NoOp();
         }

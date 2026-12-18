@@ -40,6 +40,100 @@ public sealed partial class ApprovedTimeExportServiceTests
     }
 
     [Fact]
+    public async Task ReceiptRejectsFilterTextThatCannotRoundTripThroughJson()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var reader = new TrackingLedgerReader(Page([Row("entry", ProjectTarget())]));
+        var recorder = new TrackingAuditRecorder();
+        var service = Service(new SequencedAccessGuard([]), reader, new TrackingHydrator(), recorder);
+        var command = Command();
+        var valid = command.LedgerQuery;
+        const string Invalid = "id-\uD800";
+        QueryApprovedTimeLedger[] malformed =
+        [
+            valid with { Project = new(Invalid) },
+            valid with { Work = new(Invalid) },
+            valid with { Contributor = new(Invalid) },
+            valid with { ActivityTypeId = new(Invalid) },
+            valid with { TenantLocalPeriodKey = Invalid }
+        ];
+        foreach (var filters in malformed)
+        {
+            AssertNoDelivery(await service.GenerateAsync(Context(), command with { LedgerQuery = filters }, RequestedAtUtc(), token));
+        }
+
+        reader.Calls.ShouldBe(0);
+        recorder.Events.ShouldBeEmpty();
+        (await service.GenerateAsync(Context(), command, RequestedAtUtc(), token)).WasGenerated.ShouldBeTrue();
+        var receipt = recorder.Events.ShouldHaveSingleItem();
+        ApprovedTimeExportReceipt.IsValid(receipt, out _).ShouldBeTrue();
+        foreach (var filters in malformed)
+        {
+            ApprovedTimeExportReceipt.IsValid(receipt with
+            {
+                Filters = filters,
+                OutputScope = receipt.OutputScope with { Filters = filters }
+            }, out _).ShouldBeFalse();
+        }
+
+        ApprovedTimeExportReceipt.TryGetOwnerTenant(receipt with { Requester = null }, out var ownerTenant).ShouldBeFalse();
+        ownerTenant.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("checkpoint")]
+    [InlineData("cursor")]
+    [InlineData("default-time")]
+    public async Task InvalidSnapshotBlocksPreviewAndRecording(string fault)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var page = Page([Row("entry", ProjectTarget())]);
+        var recorder = new TrackingAuditRecorder();
+        var service = Service(new SequencedAccessGuard([]), new TrackingLedgerReader(page), new TrackingHydrator(), recorder);
+        (await service.GenerateAsync(Context(), Command(), RequestedAtUtc(), token)).WasGenerated.ShouldBeTrue();
+        var valid = recorder.Events.ShouldHaveSingleItem();
+        var invalid = valid.OutputScope with
+        {
+            LedgerCheckpoint = fault == "checkpoint" ? "head-\uD800" : page.ExportSnapshotId,
+            LedgerCursor = fault == "cursor" ? "v-\uDC00" : page.ProjectionFreshness.Cursor,
+            LedgerAsOfUtc = fault == "default-time" ? default(DateTimeOffset) : null
+        };
+        ApprovedTimeExportReceipt.IsValid(valid with { OutputScope = invalid }, out _).ShouldBeFalse();
+        page = page with
+        {
+            ExportSnapshotId = invalid.LedgerCheckpoint,
+            ProjectionFreshness = page.ProjectionFreshness with { Cursor = invalid.LedgerCursor, AsOfUtc = invalid.LedgerAsOfUtc }
+        };
+        service = Service(new SequencedAccessGuard([]), new TrackingLedgerReader(page), new TrackingHydrator(), recorder);
+        (await service.PreviewAsync(Context(), new(), RequestedAtUtc(), token)).Preview!.Readiness
+            .ShouldBe(ApprovedTimeExportReadinessState.Blocked);
+        AssertNoDelivery(await service.GenerateAsync(Context(), Command(), RequestedAtUtc(), token));
+        recorder.Events.ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task CustomRecorderPreservesTenantOutsideEventStoreNamingRules()
+    {
+        const string Tenant = "équipe_finance";
+        var context = Context() with { Tenant = new(Tenant), CorrelationId = new string('a', 300) };
+        var row = Row("entry", ProjectTarget());
+        row = row with { ApprovalDecision = row.ApprovalDecision with { Tenant = context.Tenant! } };
+        var recorder = new TrackingAuditRecorder();
+        var service = Service(new SequencedAccessGuard([]), new TrackingLedgerReader(Page([row])), new TrackingHydrator(),
+            recorder, FinanceExportTestPolicy.Configured with
+            {
+                ExportCommentsAllowedByTenant = new Dictionary<string, bool>(StringComparer.Ordinal) { [Tenant] = true }
+            });
+
+        (await service.GenerateAsync(context, Command(), RequestedAtUtc(), TestContext.Current.CancellationToken))
+            .WasGenerated.ShouldBeTrue();
+        var receipt = recorder.Events.ShouldHaveSingleItem();
+        receipt.Tenant.ShouldBe(context.Tenant);
+        receipt.CorrelationId.ShouldBe(context.CorrelationId);
+        ApprovedTimeExportReceipt.TryGetOwnerTenant(receipt, out _).ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task NullLedgerFiltersRespectCancellationAndAuthorizationBeforeReportingInvalidInput()
     {
         var token = TestContext.Current.CancellationToken;
@@ -300,6 +394,13 @@ public sealed partial class ApprovedTimeExportServiceTests
     [Theory]
     [InlineData("missing-requester")]
     [InlineData("invalid-requester")]
+    [InlineData("control-requester")]
+    [InlineData("invalid-tenant")]
+    [InlineData("control-tenant")]
+    [InlineData("null-correlation")]
+    [InlineData("empty-correlation")]
+    [InlineData("control-correlation")]
+    [InlineData("trailing-surrogate")]
     [InlineData("blank-correlation")]
     [InlineData("invalid-correlation")]
     [InlineData("missing-request-time")]
@@ -310,6 +411,13 @@ public sealed partial class ApprovedTimeExportServiceTests
         {
             "missing-requester" => Context() with { Actor = null },
             "invalid-requester" => Context() with { Actor = new("operator-\uD800") },
+            "control-requester" => Context() with { Actor = new("operator\n1") },
+            "invalid-tenant" => Context() with { Tenant = new("tenant-\uD800") },
+            "control-tenant" => Context() with { Tenant = new("tenant\t1") },
+            "null-correlation" => Context() with { CorrelationId = null! },
+            "empty-correlation" => Context() with { CorrelationId = "" },
+            "control-correlation" => Context() with { CorrelationId = "trace\u0085id" },
+            "trailing-surrogate" => Context() with { CorrelationId = "trace\uDC00" },
             "blank-correlation" => Context() with { CorrelationId = " " },
             "invalid-correlation" => Context() with { CorrelationId = "trace\uD800" },
             _ => Context()
@@ -322,7 +430,34 @@ public sealed partial class ApprovedTimeExportServiceTests
         var service = new ApprovedTimeExportService(guard, new(guard, reader, new TrackingHydrator()), recorder,
             FinanceExportTestPolicy.Configured, clock);
 
-        AssertNoDelivery(await service.GenerateAsync(context, Command(), requested, TestContext.Current.CancellationToken));
+        var token = TestContext.Current.CancellationToken;
+        var result = await service.GenerateAsync(context, Command(), requested, token);
+        AssertNoDelivery(result);
+        var blocked = result.Export!;
+        blocked.ReadinessDetail.ShouldBe("Export audit evidence is invalid.");
+        if (fault != "generation-before-request")
+        {
+            var preview = (await service.PreviewAsync(context, new() { LedgerQuery = Command().LedgerQuery }, requested, token)).Preview.ShouldNotBeNull();
+            preview.Readiness.ShouldBe(ApprovedTimeExportReadinessState.Blocked);
+            preview.ReadinessDetail.ShouldBe(blocked.ReadinessDetail);
+            preview.Audit.ShouldBe(blocked.Audit);
+            reader.Calls.ShouldBe(0);
+        }
+
+        if (fault.EndsWith("requester", StringComparison.Ordinal))
+        {
+            blocked.Audit.Requester.ShouldBeNull();
+        }
+
+        if (fault.EndsWith("tenant", StringComparison.Ordinal))
+        {
+            blocked.Audit.Tenant.ShouldBeNull();
+        }
+
+        if (fault.EndsWith("correlation", StringComparison.Ordinal) || fault == "trailing-surrogate")
+        {
+            blocked.Audit.CorrelationId.ShouldBeEmpty();
+        }
         recorder.Events.ShouldBeEmpty();
     }
 
@@ -335,6 +470,13 @@ public sealed partial class ApprovedTimeExportServiceTests
     [InlineData("extra-event")]
     [InlineData("mismatch")]
     [InlineData("mismatched-checkpoint")]
+    [InlineData("non-utc-request")]
+    [InlineData("null-scope")]
+    [InlineData("legacy-no-snapshot")]
+    [InlineData("legacy-cursor-only")]
+    [InlineData("legacy-wrong-cursor")]
+    [InlineData("legacy-wrong-snapshot")]
+    [InlineData("legacy-missing-checkpoint")]
     [InlineData("non-utc-receipt")]
     [InlineData("non-utc-snapshot")]
     [InlineData("explicit-request-missing-row-hash")]
@@ -349,6 +491,10 @@ public sealed partial class ApprovedTimeExportServiceTests
             .Returns(call =>
             {
                 ApprovedTimeExported evidence = call.Arg<ApprovedTimeExported>();
+                var scope = evidence.OutputScope;
+                TimesheetsDomainResult Legacy(ApprovedTimeExportScope acknowledged)
+                    => TimesheetsDomainResult.Success([evidence with { OutputRowsHashSha256 = null, OutputScope = acknowledged }]);
+
                 return ValueTask.FromResult(fault switch
                 {
                     "rejected" => TimesheetsDomainResult.Rejection([new(TimesheetsRejectionCode.PolicyDenied, "Rejected", [])]),
@@ -359,6 +505,16 @@ public sealed partial class ApprovedTimeExportServiceTests
                     {
                         OutputScope = evidence.OutputScope with { LedgerCheckpoint = "101" }
                     }]),
+                    "non-utc-request" => TimesheetsDomainResult.Success([evidence with
+                    {
+                        RequestedAtUtc = evidence.RequestedAtUtc.ToOffset(TimeSpan.FromHours(1))
+                    }]),
+                    "null-scope" => TimesheetsDomainResult.Success([evidence with { OutputScope = null! }]),
+                    "legacy-no-snapshot" => Legacy(scope with { LedgerCursor = null, LedgerAsOfUtc = null }),
+                    "legacy-cursor-only" => Legacy(scope with { LedgerAsOfUtc = null }),
+                    "legacy-wrong-cursor" => Legacy(scope with { LedgerCursor = "101" }),
+                    "legacy-wrong-snapshot" => Legacy(scope with { LedgerCursor = null, LedgerAsOfUtc = RequestedAtUtc().AddMinutes(1) }),
+                    "legacy-missing-checkpoint" => Legacy(scope with { LedgerCursor = null, LedgerCheckpoint = null }),
                     "non-utc-receipt" => TimesheetsDomainResult.Success([evidence with
                     {
                         GeneratedAtUtc = evidence.GeneratedAtUtc.ToOffset(TimeSpan.FromHours(1))
@@ -411,10 +567,9 @@ public sealed partial class ApprovedTimeExportServiceTests
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public async Task LegacyCustomRecorderCanAcknowledgeAnExportWithoutNewReceiptFields(bool includesSnapshotTime, bool passThroughScope)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LegacyCustomRecorderCanAcknowledgeAnExportWithoutNewReceiptFields(bool passThroughScope)
     {
         var recorder = Substitute.For<IApprovedTimeExportAuditRecorder>();
         recorder.RecordAcceptedExportAsync(Arg.Any<ApprovedTimeExported>(), Arg.Any<CancellationToken>()).Returns(call =>
@@ -424,7 +579,7 @@ public sealed partial class ApprovedTimeExportServiceTests
                 evidence.OutputScope.IncludesSupersededRows, evidence.OutputScope.CurrentRowsOnly)
                 {
                     LedgerCheckpoint = evidence.OutputScope.LedgerCheckpoint,
-                    LedgerAsOfUtc = includesSnapshotTime ? evidence.OutputScope.LedgerAsOfUtc : null
+                    LedgerAsOfUtc = evidence.OutputScope.LedgerAsOfUtc
                 };
             var receipt = new ApprovedTimeExported(evidence.Requester, evidence.Tenant, evidence.Filters,
                 evidence.RequestedAtUtc, evidence.GeneratedAtUtc, evidence.CorrelationId, scope, evidence.Format,
@@ -443,7 +598,9 @@ public sealed partial class ApprovedTimeExportServiceTests
         result.WasGenerated.ShouldBeTrue();
         result.Export!.Audit.OutputRowsHashSha256.ShouldBeNull();
         result.Export.Audit.OutputScope.LedgerCursor.ShouldBe(passThroughScope ? "ledger-head" : null);
-        result.Export.Audit.OutputScope.LedgerAsOfUtc.ShouldBe(includesSnapshotTime ? RequestedAtUtc() : null);
+        result.Export.Audit.OutputScope.LedgerAsOfUtc.ShouldBe(RequestedAtUtc());
+        result.Export.Audit.OutputScope.LedgerCheckpoint.ShouldBe("fixture-snapshot");
+        result.Export.Scope.LedgerAsOfUtc.ShouldBe(RequestedAtUtc());
         result.Export.Scope.LedgerCursor.ShouldBe("ledger-head");
     }
 
@@ -554,6 +711,11 @@ public sealed partial class ApprovedTimeExportServiceTests
         result.WasGenerated.ShouldBeFalse();
         ApprovedTimeExportReadModel blocked = result.Export.ShouldNotBeNull();
         blocked.Readiness.ShouldBe(ApprovedTimeExportReadinessState.Blocked);
+        result.AuditResult.ShouldBeNull();
+        blocked.ReadinessDetail.ShouldNotBeNullOrWhiteSpace();
+        blocked.Audit.BlockedReason.ShouldBe(blocked.ReadinessDetail);
+        blocked.Audit.GeneratedAtUtc.ShouldBeNull();
+        blocked.Audit.OutputRowsHashSha256.ShouldBeNull();
         blocked.Rows.ShouldBeEmpty();
         blocked.Scope.RowCount.ShouldBe(0);
         blocked.CsvContent.ShouldBeNull();
