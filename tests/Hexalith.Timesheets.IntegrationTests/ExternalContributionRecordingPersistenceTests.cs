@@ -5,7 +5,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
+using Hexalith.EventStore.Client.Gateway;
 using Hexalith.EventStore.Contracts.Commands;
+using Hexalith.EventStore.Contracts.Streams;
 using Hexalith.EventStore.Testing.Fakes;
 using Hexalith.Timesheets.Contracts.Commands.ExternalContributions;
 using Hexalith.Timesheets.Contracts.Models;
@@ -339,6 +341,419 @@ public sealed class ExternalContributionRecordingPersistenceTests
         storage.ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData(TimeEntryApprovalState.Draft)]
+    [InlineData(TimeEntryApprovalState.Submitted)]
+    public async Task ExplicitPublishFailedOmissionWithholdsSuccessWhileInFlightRecoversSamePersistedBatch(
+        TimeEntryApprovalState initialState)
+    {
+        SubmitExternalTimeEntry command = RecordCommand($"omission-reason-{initialState.ToString().ToLowerInvariant()}");
+        string messageId = CreateMessageId(command);
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
+        var polling = new MagicLinkSubmissionPollingOptions
+        {
+            Timeout = TimeSpan.FromMilliseconds(500),
+            ReadbackTimeout = TimeSpan.FromMilliseconds(150),
+            PollInterval = TimeSpan.FromMilliseconds(20)
+        };
+        DateTimeOffset retryUtc = _firstUtc.AddHours(3);
+
+        (ResultPayloadOmissionReason? Reason, bool ExpectAccepted, int ExpectedReads, string ExpectedOutcome)[] cases =
+        [
+            (ResultPayloadOmissionReason.PublishFailed, false, 0, "indeterminate-commit"),
+            (ResultPayloadOmissionReason.InFlight, true, 1, "committed"),
+            (null, true, 1, "committed"),
+            ((ResultPayloadOmissionReason)99, false, 0, "indeterminate-commit")
+        ];
+
+        foreach ((ResultPayloadOmissionReason? reason, bool expectAccepted, int expectedReads, string expectedOutcome) in cases)
+        {
+            (ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager> storage, EventEnvelope[] original) =
+                await SeedUnpublishedBatchAsync(initialState, command, messageId, policy, polling);
+
+            using var retryHost = new ComposedConfirmationHost(storage, policy, polling)
+            {
+                EmitMissingStatusPlaceholder = true,
+                ScriptSubmitResponse = (_, response) => response with { ResultPayloadOmissionReason = reason },
+                ScriptCommandStatusAsync = (_, _, _, _) => Task.FromResult<CommandStatusQueryResponse?>(null)
+            };
+            using HttpClient retryClient = retryHost.CreateClient();
+            retryHost.Clock.UtcNow = retryUtc;
+            (await retryHost.ReadStatusAsync(Tenant, messageId)).ShouldBeNull();
+
+            using HttpResponseMessage response = await retryHost.PostWorkloadAsync(retryClient, Route, command);
+
+            if (expectAccepted)
+            {
+                response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+                (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBeEmpty();
+            }
+            else
+            {
+                await AssertOpaqueRefusalAsync(response, command, messageId);
+            }
+
+            retryHost.BoundaryCalls.ShouldBe((0, expectedReads, 1));
+            retryHost.Publisher.PublishCalls.ShouldBeEmpty();
+            EventEnvelope[] afterRetry = await retryHost.ActorEventsAsync(Tenant, command.TimeEntryId.Value);
+            AssertRecordingBatch(afterRetry, initialState, command, messageId);
+            afterRetry.Select(item => item.MessageId).ShouldBe(original.Select(item => item.MessageId));
+            AssertOutcomes(retryHost, command, messageId, expectedOutcome);
+        }
+    }
+
+    [Theory]
+    [InlineData(TimeEntryApprovalState.Draft)]
+    [InlineData(TimeEntryApprovalState.Submitted)]
+    public async Task InFlightComposedRetryTransitionsToCompletedAndPreflightCompletedSkipsSubmit(
+        TimeEntryApprovalState initialState)
+    {
+        var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
+        SubmitExternalTimeEntry command = RecordCommand($"inflight-completed-{initialState.ToString().ToLowerInvariant()}");
+        string messageId = CreateMessageId(command);
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
+        var polling = new MagicLinkSubmissionPollingOptions
+        {
+            Timeout = TimeSpan.FromSeconds(2),
+            ReadbackTimeout = TimeSpan.FromMilliseconds(200),
+            PollInterval = TimeSpan.FromMilliseconds(20)
+        };
+        int statusReads = 0;
+        int streamReads = 0;
+        using var host = new ComposedConfirmationHost(storage, policy, polling)
+        {
+            ScriptSubmitResponse = (_, response) => response with
+            {
+                ResultPayloadOmissionReason = ResultPayloadOmissionReason.InFlight
+            },
+            ScriptCommandStatusAsync = (_, _, defaultStatus, _) =>
+            {
+                int current = Interlocked.Increment(ref statusReads);
+                return Task.FromResult(current <= 2 ? null : defaultStatus);
+            },
+            BeforeStreamReadAsync = _ =>
+            {
+                if (Interlocked.Increment(ref streamReads) == 1)
+                {
+                    throw new EventStoreGatewayException(404, "Not Found", reasonCode: StreamReplayReasonCodes.MissingStream);
+                }
+
+                return Task.CompletedTask;
+            }
+        };
+        using HttpClient client = host.CreateClient();
+        host.Clock.UtcNow = _firstUtc;
+        await host.SeedFreshCatalogAsync(client, Tenant);
+
+        using HttpResponseMessage first = await host.PostWorkloadAsync(client, Route, command);
+
+        first.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        (await first.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBeEmpty();
+        host.BoundaryCalls.Submissions.ShouldBe(1);
+        host.BoundaryCalls.StreamReads.ShouldBe(2);
+        EventEnvelope[] firstEvents = await host.ActorEventsAsync(Tenant, command.TimeEntryId.Value);
+        AssertRecordingBatch(firstEvents, initialState, command, messageId);
+        AssertOutcomes(host, command, messageId, "committed");
+
+        host.ScriptCommandStatusAsync = null;
+        host.BeforeStreamReadAsync = null;
+        host.Clock.UtcNow = _firstUtc.AddMinutes(5);
+
+        using HttpResponseMessage preflight = await host.PostWorkloadAsync(client, Route, command);
+
+        preflight.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        (await preflight.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBeEmpty();
+        host.BoundaryCalls.Submissions.ShouldBe(1);
+        EventEnvelope[] secondEvents = await host.ActorEventsAsync(Tenant, command.TimeEntryId.Value);
+        AssertRecordingBatch(secondEvents, initialState, command, messageId);
+        secondEvents.Select(item => item.MessageId).ShouldBe(firstEvents.Select(item => item.MessageId));
+        AssertOutcomes(host, command, messageId, "committed", "already-recorded");
+    }
+
+    [Theory]
+    [InlineData(TimeEntryApprovalState.Draft, "publish-failed-before-read", 0)]
+    [InlineData(TimeEntryApprovalState.Submitted, "publish-failed-before-read", 0)]
+    [InlineData(TimeEntryApprovalState.Draft, "publish-failed-after-read", 1)]
+    [InlineData(TimeEntryApprovalState.Submitted, "publish-failed-after-read", 1)]
+    [InlineData(TimeEntryApprovalState.Draft, "foreign-ack-correlation", 0)]
+    [InlineData(TimeEntryApprovalState.Submitted, "foreign-ack-correlation", 0)]
+    [InlineData(TimeEntryApprovalState.Draft, "foreign-ack-message", 0)]
+    [InlineData(TimeEntryApprovalState.Submitted, "foreign-ack-message", 0)]
+    public async Task InFlightComposedRecordingHonorsTerminalPublishFailedStatusAndRejectsForeignAckIds(
+        TimeEntryApprovalState initialState, string scenario, int expectedStreamReads)
+    {
+        var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
+        SubmitExternalTimeEntry command = RecordCommand($"inflight-guard-{initialState.ToString().ToLowerInvariant()}");
+        string messageId = CreateMessageId(command);
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
+        var polling = new MagicLinkSubmissionPollingOptions
+        {
+            Timeout = TimeSpan.FromSeconds(2),
+            ReadbackTimeout = TimeSpan.FromMilliseconds(200),
+            PollInterval = TimeSpan.FromMilliseconds(20)
+        };
+        int statusReads = 0;
+        CommandStatusQueryResponse publishFailedStatus = new(
+            messageId,
+            nameof(CommandStatus.PublishFailed),
+            (int)CommandStatus.PublishFailed,
+            null,
+            messageId)
+        {
+            TenantId = Tenant,
+            Domain = "timesheets",
+            AggregateId = command.TimeEntryId.Value
+        };
+        using var host = new ComposedConfirmationHost(storage, policy, polling)
+        {
+            ScriptSubmitResponse = (_, response) => scenario switch
+            {
+                "foreign-ack-correlation" => response with
+                {
+                    CorrelationId = "foreign-correlation",
+                    ResultPayloadOmissionReason = ResultPayloadOmissionReason.InFlight
+                },
+                "foreign-ack-message" => response with
+                {
+                    MessageId = "foreign-message",
+                    ResultPayloadOmissionReason = ResultPayloadOmissionReason.InFlight
+                },
+                _ => response with { ResultPayloadOmissionReason = ResultPayloadOmissionReason.InFlight }
+            },
+            ScriptCommandStatusAsync = (_, _, _, _) =>
+            {
+                int current = Interlocked.Increment(ref statusReads);
+                return scenario switch
+                {
+                    "publish-failed-before-read" when current >= 2 => Task.FromResult<CommandStatusQueryResponse?>(publishFailedStatus),
+                    "publish-failed-after-read" when current >= 3 => Task.FromResult<CommandStatusQueryResponse?>(publishFailedStatus),
+                    _ => Task.FromResult<CommandStatusQueryResponse?>(null)
+                };
+            }
+        };
+        using HttpClient client = host.CreateClient();
+        host.Clock.UtcNow = _firstUtc;
+        await host.SeedFreshCatalogAsync(client, Tenant);
+
+        using HttpResponseMessage response = await host.PostWorkloadAsync(client, Route, command);
+
+        await AssertOpaqueRefusalAsync(response, command, messageId);
+        host.BoundaryCalls.Submissions.ShouldBe(1);
+        host.BoundaryCalls.StreamReads.ShouldBe(expectedStreamReads);
+        AssertRecordingBatch(await host.ActorEventsAsync(Tenant, command.TimeEntryId.Value), initialState, command, messageId);
+        AssertOutcomes(host, command, messageId, "indeterminate-commit");
+    }
+
+    [Theory]
+    [InlineData(TimeEntryApprovalState.Draft)]
+    [InlineData(TimeEntryApprovalState.Submitted)]
+    public async Task InFlightComposedWithoutOwnerProofWithholdsSuccess(TimeEntryApprovalState initialState)
+    {
+        var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
+        SubmitExternalTimeEntry command = RecordCommand($"inflight-missing-{initialState.ToString().ToLowerInvariant()}");
+        string messageId = CreateMessageId(command);
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
+        var polling = new MagicLinkSubmissionPollingOptions
+        {
+            Timeout = TimeSpan.FromMilliseconds(200),
+            ReadbackTimeout = TimeSpan.FromMilliseconds(80),
+            PollInterval = TimeSpan.FromMilliseconds(20)
+        };
+        using var host = new ComposedConfirmationHost(storage, policy, polling)
+        {
+            ScriptSubmitResponse = (_, response) => response with
+            {
+                ResultPayloadOmissionReason = ResultPayloadOmissionReason.InFlight
+            },
+            ScriptCommandStatusAsync = (_, _, _, _) => Task.FromResult<CommandStatusQueryResponse?>(null),
+            BeforeStreamReadAsync = _ => throw new EventStoreGatewayException(
+                404, "Not Found", reasonCode: StreamReplayReasonCodes.MissingStream)
+        };
+        using HttpClient client = host.CreateClient();
+        host.Clock.UtcNow = _firstUtc;
+        await host.SeedFreshCatalogAsync(client, Tenant);
+
+        using HttpResponseMessage response = await host.PostWorkloadAsync(client, Route, command);
+
+        await AssertOpaqueRefusalAsync(response, command, messageId);
+        host.BoundaryCalls.Submissions.ShouldBe(1);
+        host.BoundaryCalls.StreamReads.ShouldBeGreaterThanOrEqualTo(1);
+        AssertRecordingBatch(await host.ActorEventsAsync(Tenant, command.TimeEntryId.Value), initialState, command, messageId);
+        AssertOutcomes(host, command, messageId, "indeterminate-commit");
+    }
+
+    [Theory]
+    [InlineData(TimeEntryApprovalState.Draft, "wrong-correlation")]
+    [InlineData(TimeEntryApprovalState.Submitted, "wrong-correlation")]
+    [InlineData(TimeEntryApprovalState.Draft, "wrong-event-count")]
+    [InlineData(TimeEntryApprovalState.Submitted, "wrong-event-count")]
+    [InlineData(TimeEntryApprovalState.Draft, "wrong-aggregate-id")]
+    [InlineData(TimeEntryApprovalState.Submitted, "wrong-aggregate-id")]
+    public async Task InFlightComposedTransitionToMismatchedCompletedReceiptWithholdsSuccess(
+        TimeEntryApprovalState initialState, string scenario)
+    {
+        var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
+        SubmitExternalTimeEntry command = RecordCommand($"inflight-mismatch-{initialState.ToString().ToLowerInvariant()}");
+        string messageId = CreateMessageId(command);
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
+        var polling = new MagicLinkSubmissionPollingOptions
+        {
+            Timeout = TimeSpan.FromSeconds(2),
+            ReadbackTimeout = TimeSpan.FromMilliseconds(200),
+            PollInterval = TimeSpan.FromMilliseconds(20)
+        };
+        int statusReads = 0;
+        using var host = new ComposedConfirmationHost(storage, policy, polling)
+        {
+            ScriptSubmitResponse = (_, response) => response with
+            {
+                ResultPayloadOmissionReason = ResultPayloadOmissionReason.InFlight
+            },
+            ScriptCommandStatusAsync = (_, _, defaultStatus, _) =>
+            {
+                int current = Interlocked.Increment(ref statusReads);
+                if (current <= 2)
+                {
+                    return Task.FromResult<CommandStatusQueryResponse?>(null);
+                }
+
+                CommandStatusQueryResponse completed = defaultStatus.ShouldNotBeNull();
+                CommandStatusQueryResponse mismatched = scenario switch
+                {
+                    "wrong-correlation" => completed with { CorrelationId = "other-correlation" },
+                    "wrong-event-count" => completed with
+                    {
+                        EventCount = (completed.EventCount ?? 1) + 1,
+                        CommittedEventSequence = (completed.CommittedEventSequence ?? 1) + 1
+                    },
+                    _ => completed with { AggregateId = "other-entry" }
+                };
+                return Task.FromResult<CommandStatusQueryResponse?>(mismatched);
+            },
+            BeforeStreamReadAsync = _ => throw new EventStoreGatewayException(
+                404, "Not Found", reasonCode: StreamReplayReasonCodes.MissingStream)
+        };
+        using HttpClient client = host.CreateClient();
+        host.Clock.UtcNow = _firstUtc;
+        await host.SeedFreshCatalogAsync(client, Tenant);
+
+        using HttpResponseMessage response = await host.PostWorkloadAsync(client, Route, command);
+
+        await AssertOpaqueRefusalAsync(response, command, messageId);
+        host.BoundaryCalls.Submissions.ShouldBe(1);
+        host.BoundaryCalls.StreamReads.ShouldBe(1);
+        AssertRecordingBatch(await host.ActorEventsAsync(Tenant, command.TimeEntryId.Value), initialState, command, messageId);
+        AssertOutcomes(host, command, messageId, "indeterminate-commit");
+    }
+
+    [Theory]
+    [InlineData(TimeEntryApprovalState.Draft, false)]
+    [InlineData(TimeEntryApprovalState.Submitted, false)]
+    [InlineData(TimeEntryApprovalState.Draft, true)]
+    [InlineData(TimeEntryApprovalState.Submitted, true)]
+    public async Task InFlightComposedStallHonorsSingleDeadlineAndCallerCancellationPropagatesWithoutLogging(
+        TimeEntryApprovalState initialState, bool cancelCaller)
+    {
+        var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
+        SubmitExternalTimeEntry command = RecordCommand($"inflight-stall-{initialState.ToString().ToLowerInvariant()}");
+        string messageId = CreateMessageId(command);
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
+        var polling = new MagicLinkSubmissionPollingOptions
+        {
+            Timeout = cancelCaller ? TimeSpan.FromSeconds(5) : TimeSpan.FromMilliseconds(250),
+            ReadbackTimeout = cancelCaller ? TimeSpan.FromSeconds(2) : TimeSpan.FromMilliseconds(80),
+            PollInterval = TimeSpan.FromMilliseconds(20)
+        };
+        var requestCompleted = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var readStarted = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var readEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var readTokens = new ConcurrentQueue<CancellationToken>();
+        using var host = new ComposedConfirmationHost(storage, policy, polling)
+        {
+            RecordingRequestCompleted = failure => requestCompleted.TrySetResult(failure),
+            ScriptSubmitResponse = (_, response) => response with
+            {
+                ResultPayloadOmissionReason = ResultPayloadOmissionReason.InFlight
+            },
+            ScriptCommandStatusAsync = (_, _, _, _) => Task.FromResult<CommandStatusQueryResponse?>(null),
+            BeforeStreamReadAsync = async token =>
+            {
+                readTokens.Enqueue(token);
+                readStarted.TrySetResult(token);
+                try
+                {
+                    await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                }
+                finally
+                {
+                    readEnded.TrySetResult();
+                }
+            }
+        };
+        using HttpClient client = host.CreateClient();
+        host.Clock.UtcNow = _firstUtc;
+        await host.SeedFreshCatalogAsync(client, Tenant);
+
+        if (cancelCaller)
+        {
+            using CancellationTokenSource caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            Task<HttpResponseMessage> pending = host.PostWorkloadAsync(client, Route, command, caller.Token);
+            CancellationToken transport = await readStarted.Task.WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+            caller.Cancel();
+
+            await Should.ThrowAsync<OperationCanceledException>(() => pending);
+            await readEnded.Task.WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+            Exception? serverFailure = await requestCompleted.Task.WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+            serverFailure.ShouldBeAssignableTo<OperationCanceledException>();
+            transport.IsCancellationRequested.ShouldBeTrue();
+            host.BoundaryCalls.Submissions.ShouldBe(1);
+            AssertOutcomes(host, command, messageId);
+            AssertRecordingBatch(await host.ActorEventsAsync(Tenant, command.TimeEntryId.Value), initialState, command, messageId);
+        }
+        else
+        {
+            TimeSpan transportTolerance = TimeSpan.FromMilliseconds(750);
+            Stopwatch elapsed = Stopwatch.StartNew();
+            using HttpResponseMessage timedOut = await host.PostWorkloadAsync(client, Route, command)
+                .WaitAsync(polling.Timeout + transportTolerance, TestContext.Current.CancellationToken);
+            elapsed.Elapsed.ShouldBeInRange(polling.Timeout - TimeSpan.FromMilliseconds(25), polling.Timeout + transportTolerance);
+
+            await AssertOpaqueRefusalAsync(timedOut, command, messageId);
+            readTokens.ShouldNotBeEmpty();
+            readTokens.ShouldAllBe(token => token.IsCancellationRequested);
+            host.BoundaryCalls.Submissions.ShouldBe(1);
+            AssertOutcomes(host, command, messageId, "indeterminate-commit");
+            AssertRecordingBatch(await host.ActorEventsAsync(Tenant, command.TimeEntryId.Value), initialState, command, messageId);
+        }
+    }
+
+    private static async Task<(ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager> Storage, EventEnvelope[] Original)>
+        SeedUnpublishedBatchAsync(
+            TimeEntryApprovalState initialState,
+            SubmitExternalTimeEntry command,
+            string messageId,
+            ExternalContributionPolicyOptions policy,
+            MagicLinkSubmissionPollingOptions polling)
+    {
+        var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
+        using var seedHost = new ComposedConfirmationHost(storage, policy, polling);
+        using HttpClient seedClient = seedHost.CreateClient();
+        seedHost.Clock.UtcNow = _firstUtc;
+        await seedHost.SeedFreshCatalogAsync(seedClient, Tenant);
+        seedHost.Publisher.SetupFailure();
+
+        using HttpResponseMessage failed = await seedHost.PostWorkloadAsync(seedClient, Route, command);
+
+        await AssertOpaqueRefusalAsync(failed, command, messageId);
+        (await seedHost.ReadStatusAsync(Tenant, messageId)).ShouldNotBeNull().Status
+            .ShouldBeOneOf(CommandStatus.PublishFailed, CommandStatus.Processing);
+        EventEnvelope[] original = await seedHost.ActorEventsAsync(Tenant, command.TimeEntryId.Value);
+        AssertRecordingBatch(original, initialState, command, messageId);
+        seedHost.Publisher.TotalEventsPublished.ShouldBe(0);
+        AssertOutcomes(seedHost, command, messageId, "indeterminate-commit");
+        return (storage, original);
+    }
+
     private static SubmitExternalTimeEntry RecordCommand(string entryId)
         => new(new TimeEntryId(entryId),
             TimeEntryTargetReference.ForProject(new ProjectReference("project-1")),
@@ -409,6 +824,8 @@ public sealed class ExternalContributionRecordingPersistenceTests
         {
             Tenant, Actor, command.TimeEntryId.Value, command.Target.TargetId,
             command.Source.SourceSystem, command.Source.ExternalRequestId, PrivateNote, messageId,
+            nameof(ResultPayloadOmissionReason.PublishFailed), nameof(ResultPayloadOmissionReason.InFlight),
+            nameof(SubmitCommandResponse.ResultPayloadOmissionReason), "EventStore",
             "token", "bearer", "secret"
         })
         {

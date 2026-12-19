@@ -713,12 +713,16 @@ public sealed class MagicLinkDurableSubmissionService(
                 SubmitCommandResponse accepted = await gateway.SubmitWorkloadCommandAsync(request, deadlineToken)
                     .WaitAsync(deadlineToken).ConfigureAwait(false);
                 if (accepted.MessageId != messageId
-                    || enforceRecordingStatus && accepted.CorrelationId != messageId)
+                    || (enforceRecordingStatus
+                        && (accepted.CorrelationId != messageId
+                            || accepted.ResultPayloadOmissionReason == ResultPayloadOmissionReason.PublishFailed)))
                 {
                     return default;
                 }
 
-                canRecover = tryRecoverCommit is not null && accepted.CorrelationId == messageId;
+                canRecover = tryRecoverCommit is not null
+                    && accepted.CorrelationId == messageId
+                    && accepted.ResultPayloadOmissionReason is null or ResultPayloadOmissionReason.InFlight;
             }
             catch (EventStoreGatewayException exception) when (exception is
                 { StatusCode: 400 or 401 or 403 or 404 or 405 or 409 or 413 or 415 or 422, Retryable: not true, RetryAfter: null })
