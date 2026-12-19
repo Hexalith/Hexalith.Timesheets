@@ -1,4 +1,5 @@
 using Hexalith.Timesheets.Contracts.Commands.ExternalContributions;
+using Hexalith.Timesheets.Contracts.Commands.MagicLinks;
 using Hexalith.Timesheets.Contracts.Commands.TimeEntries;
 using Hexalith.Timesheets.Contracts.Events.Rejections;
 using Hexalith.Timesheets.Contracts.Events.TimeEntries;
@@ -20,6 +21,19 @@ namespace Hexalith.Timesheets.Server.Tests;
 
 public sealed class ExternalContributionCommandServiceTests
 {
+    /// <summary>Direct adjustment cannot produce evidence with a missing audit instant.</summary>
+    [Fact]
+    public void ExternalAdjustmentRejectsDefaultTimestamp()
+    {
+        var command = new AdjustTimeThroughMagicLink(new(2026, 6, 20), 75, ActivityId(), BillableState.NonBillable);
+        TimesheetsDomainResult result = TimeEntry.Handle(command, RecordedExternalState(), Context().Tenant,
+            Contributor(), TimeEntryId(), TimeEntryTargetReference.ForProject(Project()), default,
+            ActivityTypeScope.Tenant, new ExternalContributionSource("magic-link", "capability-1"));
+
+        result.Events.ShouldHaveSingleItem().ShouldBeOfType<TimesheetsRejection>()
+            .FieldErrors.ShouldContain(error => error.Field == "adjustedAtUtc" && error.Code == "utc-required");
+    }
+
     [Fact]
     public async Task ExternalRecordOverwritesCallerCommentPublicationClaim()
     {

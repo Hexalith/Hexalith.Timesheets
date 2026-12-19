@@ -190,6 +190,11 @@ public sealed class MagicLinkEventStoreDomainProcessor(
         try
         {
             intent = JsonSerializer.Deserialize<CommitMagicLinkUse>(command.Payload, _jsonOptions);
+            if (intent is null || intent.UsedAtUtc == default || intent.UsedAtUtc.Offset != TimeSpan.Zero)
+            {
+                return Reject();
+            }
+
             timeEntry = DomainStateReplay.Rehydrate<TimeEntryState>(currentState);
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException or ArgumentException
@@ -198,13 +203,12 @@ public sealed class MagicLinkEventStoreDomainProcessor(
             return Reject();
         }
 
-        if (intent?.CapabilityId is null
+        if (intent.CapabilityId is null
             || intent.Tenant is null
             || intent.TimeEntryId is null
             || intent.TokenHash is null
             || timeEntry?.IsRecorded != true
             || timeEntry.HasAmbiguousMagicLinkTerminalHistory
-            || intent.UsedAtUtc.Offset != TimeSpan.Zero
             || !StringComparer.Ordinal.Equals(command.TenantId, intent.Tenant.TenantId)
             || !StringComparer.Ordinal.Equals(command.AggregateId, intent.TimeEntryId.Value)
             || timeEntry.TimeEntryId != intent.TimeEntryId
@@ -495,6 +499,11 @@ public sealed class MagicLinkEventStoreDomainProcessor(
         try
         {
             intent = JsonSerializer.Deserialize<CommitMagicLinkIssue>(envelope.Payload, _jsonOptions);
+            if (intent is null || intent.IssuedAtUtc == default || intent.IssuedAtUtc.Offset != TimeSpan.Zero)
+            {
+                return Reject();
+            }
+
             capability = DomainStateReplay.Rehydrate<MagicLinkCapabilityState>(currentState);
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException or ArgumentException
@@ -503,7 +512,7 @@ public sealed class MagicLinkEventStoreDomainProcessor(
             return Reject();
         }
 
-        if (intent?.Command?.CapabilityId is null
+        if (intent.Command?.CapabilityId is null
             || intent.Command.Scope is null
             || intent.Command.Scope.TargetKind != MagicLinkTargetKind.ProposedTimeEntry
             || intent.Command.Scope.Contributor is null
@@ -518,7 +527,6 @@ public sealed class MagicLinkEventStoreDomainProcessor(
             || intent.Issuer is null
             || intent.TokenHash is null
             || !HasVerifiedActor(envelope, intent.Issuer.PartyId)
-            || intent.IssuedAtUtc.Offset != TimeSpan.Zero
             || clock.GetUtcNow() >= intent.Command.ExpiresAtUtc
             || envelope.TenantId != intent.Tenant.TenantId
             || envelope.AggregateId != intent.Command.CapabilityId.Value
@@ -560,6 +568,11 @@ public sealed class MagicLinkEventStoreDomainProcessor(
         try
         {
             intent = JsonSerializer.Deserialize<CommitMagicLinkTransition>(envelope.Payload, _jsonOptions);
+            if (intent is null || intent.AtUtc == default || intent.AtUtc.Offset != TimeSpan.Zero)
+            {
+                return Reject();
+            }
+
             timeEntry = DomainStateReplay.Rehydrate<TimeEntryState>(currentState);
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException or ArgumentException
@@ -568,7 +581,7 @@ public sealed class MagicLinkEventStoreDomainProcessor(
             return Reject();
         }
 
-        if (intent?.CapabilityId is null
+        if (intent.CapabilityId is null
             || intent.Tenant is null
             || intent.TimeEntryId is null
             || intent.Source is null
@@ -581,7 +594,6 @@ public sealed class MagicLinkEventStoreDomainProcessor(
                     || (timeEntry.IsRecorded && timeEntry.TimeEntryId != intent.TimeEntryId)
                     || (!timeEntry.IsRecorded && timeEntry.TimeEntryId is not null)
                     || timeEntry.HasTerminalMagicLinkCapability(intent.CapabilityId)))
-            || intent.AtUtc.Offset != TimeSpan.Zero
             || envelope.TenantId != intent.Tenant.TenantId
             || envelope.AggregateId != intent.TimeEntryId.Value
             || intent.Action is not (MagicLinkTransitionAction.Revoke or MagicLinkTransitionAction.Expire))

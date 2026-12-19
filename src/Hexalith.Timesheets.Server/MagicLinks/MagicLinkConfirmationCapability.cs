@@ -303,6 +303,11 @@ public static class MagicLinkConfirmationCapability
             errors.Add(new("allowedAction", "required", "Magic-link allowed action is required."));
         }
 
+        if (issuedAtUtc == default)
+        {
+            errors.Add(new("issuedAtUtc", "utc-required", "Magic-link issuance requires a valid UTC instant."));
+        }
+
         if (issuedAtUtc.Offset != TimeSpan.Zero || command.ExpiresAtUtc.Offset != TimeSpan.Zero)
         {
             errors.Add(new("expiresAtUtc", "utc-required", "Magic-link issue and expiry instants must be UTC."));
@@ -338,9 +343,9 @@ public static class MagicLinkConfirmationCapability
             errors.Add(new("actor", "required", "Actor authority is required."));
         }
 
-        if (transitionAtUtc.Offset != TimeSpan.Zero)
+        if (transitionAtUtc == default || transitionAtUtc.Offset != TimeSpan.Zero)
         {
-            errors.Add(new("transitionAtUtc", "utc-required", "Magic-link transition instant must be UTC."));
+            errors.Add(new("transitionAtUtc", "utc-required", "Magic-link transition requires a valid UTC instant."));
         }
 
         if (state?.Exists != true)
@@ -373,7 +378,7 @@ public static class MagicLinkConfirmationCapability
             errors.Add(InvalidLink("tenant"));
         }
 
-        if (usedAtUtc.Offset != TimeSpan.Zero)
+        if (usedAtUtc == default || usedAtUtc.Offset != TimeSpan.Zero)
         {
             errors.Add(InvalidLink("usedAtUtc"));
         }

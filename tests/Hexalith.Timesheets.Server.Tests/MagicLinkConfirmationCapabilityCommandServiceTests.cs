@@ -24,6 +24,41 @@ namespace Hexalith.Timesheets.Server.Tests;
 
 public sealed partial class MagicLinkConfirmationCapabilityCommandServiceTests
 {
+    /// <summary>Direct capability commands reject missing audit instants even without the processor.</summary>
+    [Theory]
+    [InlineData("issue", "issuedAtUtc", "utc-required")]
+    [InlineData("confirm", "usedAtUtc", "invalid-link")]
+    [InlineData("adjust", "usedAtUtc", "invalid-link")]
+    [InlineData("revoke", "transitionAtUtc", "utc-required")]
+    [InlineData("expire", "transitionAtUtc", "utc-required")]
+    public void CapabilityRejectsDefaultTimestamp(string action, string field, string code)
+    {
+        var state = IssuedState(allowedAction: MagicLinkAllowedAction.ConfirmOrAdjust);
+        var tenant = state.Tenant;
+        var hash = state.TokenHash!;
+        TimesheetsDomainResult result = action switch
+        {
+            "issue" => MagicLinkConfirmationCapability.HandleIssue(IssueCommand(), null, tenant, Context().Actor, hash, default),
+            "confirm" => MagicLinkConfirmationCapability.HandleUse(ConfirmCommand(), state, tenant, hash, default),
+            "adjust" => MagicLinkConfirmationCapability.HandleUse(AdjustCommand(), state, tenant, hash, default),
+            "revoke" => MagicLinkConfirmationCapability.HandleRevoke(RevokeCommand(), state, tenant, Context().Actor, default),
+            "expire" => MagicLinkConfirmationCapability.HandleExpire(ExpireCommand(), state, tenant, default),
+            _ => throw new ArgumentOutOfRangeException(nameof(action))
+        };
+
+        result.Events.ShouldHaveSingleItem().ShouldBeOfType<TimesheetsRejection>()
+            .FieldErrors.ShouldContain(error => error.Field == field && error.Code == code);
+    }
+
+    /// <summary>Both display checks require a non-default evaluation instant.</summary>
+    [Fact]
+    public void DefaultTimestampDisallowsConfirmationAndAdjustment()
+    {
+        var state = IssuedState(allowedAction: MagicLinkAllowedAction.ConfirmOrAdjust);
+        MagicLinkConfirmationCapability.IsValidForUse(state, state.Tenant, state.TokenHash!, default).ShouldBeFalse();
+        MagicLinkConfirmationCapability.IsValidForAdjustment(state, state.Tenant, state.TokenHash!, default).ShouldBeFalse();
+    }
+
     [Theory]
     [InlineData("valid")]
     [InlineData("missing")]

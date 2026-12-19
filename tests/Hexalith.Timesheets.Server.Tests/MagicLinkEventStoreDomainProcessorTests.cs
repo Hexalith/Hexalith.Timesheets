@@ -219,9 +219,10 @@ public sealed class MagicLinkEventStoreDomainProcessorTests
         ITimesheetsAccessGuard Guard) ExpiryDependencies(bool partyAllowed,
             MagicLinkConfirmationCapabilityIssued? issuance = null, ActivityTypeCatalogReadModel? catalog = null,
             Func<ActivityTypeCatalogReadModel?>? readCatalog = null,
-            TimeEntryApprovalState initialApprovalState = TimeEntryApprovalState.Draft)
+            TimeEntryApprovalState initialApprovalState = TimeEntryApprovalState.Draft,
+            IEventStoreGatewayClient? gateway = null)
     {
-        IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
+        gateway ??= Substitute.For<IEventStoreGatewayClient>();
         var issued = issuance ?? Issued() with { TargetKind = MagicLinkTargetKind.ProposedTimeEntry };
         var streamEvent = new StreamReadEvent(1, typeof(MagicLinkConfirmationCapabilityIssued).FullName!,
             JsonSerializer.SerializeToUtf8Bytes(issued, new JsonSerializerOptions(JsonSerializerDefaults.Web)),
@@ -986,6 +987,80 @@ public sealed class MagicLinkEventStoreDomainProcessorTests
         };
     }
 
+    /// <summary>Missing audit instants must be refused before replay, lookup or authorization.</summary>
+    [Theory]
+    [InlineData("issue")]
+    [InlineData("confirm")]
+    [InlineData("adjust")]
+    [InlineData("revoke")]
+    [InlineData("expire")]
+    public async Task DefaultMagicLinkTimestampRejectsBeforeReadingStateOrAuthorizing(string action)
+    {
+        int ownerReads = 0;
+        IEnumerable<object> OwnerHistory()
+        {
+            ownerReads++;
+            if (action != "issue")
+            {
+                yield return Recorded();
+            }
+        }
+
+        int catalogReads = 0;
+        var gateway = Substitute.For<IEventStoreGatewayClient>();
+        var (loader, service, external, guard) = ExpiryDependencies(true, Issued() with
+        {
+            TargetKind = MagicLinkTargetKind.ProposedTimeEntry,
+            AllowedAction = MagicLinkAllowedAction.ConfirmOrAdjust
+        }, readCatalog: () =>
+        {
+            catalogReads++;
+            return FreshCatalog();
+        }, gateway: gateway);
+        TimeProvider clock = Substitute.For<TimeProvider>();
+        clock.GetUtcNow().Returns(action == "expire" ? Issued().ExpiresAtUtc : DateTimeOffset.UnixEpoch.AddDays(1));
+        var processor = new MagicLinkEventStoreDomainProcessor(loader, service, external, clock);
+
+        DomainResult result = await processor.ProcessAsync(MagicLinkEnvelope(action, default), OwnerHistory(),
+            TestContext.Current.CancellationToken);
+
+        result.IsRejection.ShouldBeTrue();
+        result.Events.ShouldHaveSingleItem().ShouldBeOfType<MagicLinkCommitRejected>();
+        ownerReads.ShouldBe(0);
+        gateway.ReceivedCalls().ShouldBeEmpty();
+        catalogReads.ShouldBe(0);
+        guard.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    private static ActivityTypeCatalogReadModel FreshCatalog()
+        => new([new(new("activity-1"), ActivityTypeScope.Tenant, null, "Delivery", true, BillableState.Billable)],
+            ProjectionFreshnessMetadata.Fresh) { ProjectPolicy = new(new("tenant-1"), true, []) };
+
+    private static CommandEnvelope MagicLinkEnvelope(string action, DateTimeOffset atUtc)
+    {
+        object intent = action switch
+        {
+            "issue" => new CommitMagicLinkIssue(new IssueMagicLinkConfirmationCapability(new("capability-1"),
+                new MagicLinkConfirmationScope(new("actor-1"), Recorded().Target, new("activity-1"), new("entry-1"),
+                    MagicLinkTargetKind.ProposedTimeEntry), MagicLinkAllowedAction.Confirm, Issued().ExpiresAtUtc,
+                new("timesheets", "snapshot-issue")), new("tenant-1"), new("actor-1"), new("hash-1"),
+                atUtc),
+            "confirm" or "adjust" => new CommitMagicLinkUse(new("capability-1"), new("tenant-1"), new("entry-1"), new("hash-1"),
+                action == "adjust" ? MagicLinkUseAction.Adjust : MagicLinkUseAction.Confirm,
+                action == "adjust" ? new(new(2026, 6, 19), 90, new("activity-1"), BillableState.Billable) : null,
+                atUtc),
+            "revoke" or "expire" => new CommitMagicLinkTransition(new("capability-1"), new("tenant-1"),
+                new("entry-1"), new("actor-1"), action == "revoke" ? MagicLinkTransitionAction.Revoke : MagicLinkTransitionAction.Expire,
+                new("timesheets", "transition-1"), atUtc),
+            _ => throw new ArgumentOutOfRangeException(nameof(action))
+        };
+        return Envelope(intent.GetType().FullName!) with
+        {
+            AggregateId = action == "issue" ? "capability-1" : "entry-1",
+            Payload = JsonSerializer.SerializeToUtf8Bytes(intent, intent.GetType(), new JsonSerializerOptions(JsonSerializerDefaults.Web))
+        };
+    }
+
     [Theory]
     [InlineData("issue", false)]
     [InlineData("adjust", false)]
@@ -995,11 +1070,7 @@ public sealed class MagicLinkEventStoreDomainProcessorTests
     [InlineData("confirm", true)]
     public async Task AwaitedAuthorizationUsesProcessingCatalogSnapshotAndNextDecisionObservesUpdate(string action, bool policyOnly)
     {
-        var catalog = new ActivityTypeCatalogReadModel([new(new("activity-1"), ActivityTypeScope.Tenant,
-            null, "Delivery", true, BillableState.Billable)], ProjectionFreshnessMetadata.Fresh)
-        {
-            ProjectPolicy = new(new("tenant-1"), true, [])
-        };
+        var catalog = FreshCatalog();
         var (loader, service, external, guard) = ExpiryDependencies(true, issuance: Issued() with
         {
             TargetKind = MagicLinkTargetKind.ProposedTimeEntry,
@@ -1018,21 +1089,7 @@ public sealed class MagicLinkEventStoreDomainProcessorTests
         TimeProvider clock = Substitute.For<TimeProvider>();
         clock.GetUtcNow().Returns(DateTimeOffset.UnixEpoch.AddDays(1));
         var processor = new MagicLinkEventStoreDomainProcessor(loader, service, external, clock);
-        object intent = action == "issue"
-            ? new CommitMagicLinkIssue(new IssueMagicLinkConfirmationCapability(new("capability-1"),
-                new MagicLinkConfirmationScope(new("actor-1"), Recorded().Target, new("activity-1"), new("entry-1"),
-                    MagicLinkTargetKind.ProposedTimeEntry), MagicLinkAllowedAction.Confirm, Issued().ExpiresAtUtc,
-                new("timesheets", "snapshot-issue")), new("tenant-1"), new("actor-1"), new("hash-1"),
-                DateTimeOffset.UnixEpoch.AddDays(1))
-            : new CommitMagicLinkUse(new("capability-1"), new("tenant-1"), new("entry-1"), new("hash-1"),
-                action == "adjust" ? MagicLinkUseAction.Adjust : MagicLinkUseAction.Confirm,
-                action == "adjust" ? new(new(2026, 6, 19), 90, new("activity-1"), BillableState.Billable) : null,
-                DateTimeOffset.UnixEpoch.AddDays(1));
-        CommandEnvelope command = Envelope(intent.GetType().FullName!) with
-        {
-            AggregateId = action == "issue" ? "capability-1" : "entry-1",
-            Payload = JsonSerializer.SerializeToUtf8Bytes(intent, intent.GetType(), new JsonSerializerOptions(JsonSerializerDefaults.Web))
-        };
+        CommandEnvelope command = MagicLinkEnvelope(action, DateTimeOffset.UnixEpoch.AddDays(1));
         object? owner = action == "issue" ? null : new object[] { Recorded() };
         Task<DomainResult> first = processor.ProcessAsync(command, owner, TestContext.Current.CancellationToken);
         await entered.Task.WaitAsync(TestContext.Current.CancellationToken);

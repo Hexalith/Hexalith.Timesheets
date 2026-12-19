@@ -1133,9 +1133,9 @@ public static class TimeEntry
             errors.Add(new("source", "required", "External adjustment source metadata is required."));
         }
 
-        if (adjustedAtUtc.Offset != TimeSpan.Zero)
+        if (adjustedAtUtc == default || adjustedAtUtc.Offset != TimeSpan.Zero)
         {
-            errors.Add(new("adjustedAtUtc", "utc-required", "Adjustment timestamp must be a UTC instant."));
+            errors.Add(new("adjustedAtUtc", "utc-required", "Adjustment timestamp must be a valid UTC instant."));
         }
 
         if (command.ActivityTypeId is null || string.IsNullOrWhiteSpace(command.ActivityTypeId.Value))
