@@ -3,7 +3,7 @@ title: 'Recording reports success after publication fails'
 type: bugfix
 ticket: 9
 created: '2026-12-19'
-status: built
+status: done
 baseline_revision: '067563aae6c7163ceef6b5a02d4533fc55cda3b3'
 route: full
 route_source: auto

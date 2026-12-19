@@ -2089,9 +2089,9 @@ origin: Story 6.6 code review of Story 6.5 behavior, 2026-11-28
 location: src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkDurableSubmissionService.cs
 severity: medium
 reason: An acknowledgement can report a publication failure even when command status is unavailable.
-status: open
+status: done 2026-12-19
 
-disposition: Ready for local verification on 2026-12-19. The [Builds catalog](../../references/Hexalith.Builds/Props/Directory.Packages.props) now selects EventStore 7.0.1. The [response contract](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Contracts/Commands/SubmitCommandResponse.cs) and published package expose `ResultPayloadOmissionReason`, removing the 5.6.0 limitation. The recording path still checks only the returned identifiers at acknowledgement.
+resolution: Commit 97c1fabb02cf2b1d72c61999cc153bf071d226c1 (PR #3, merged as 3fe8ab53158b183a9b5152209c071e6fcbc5c948) honors explicit `ResultPayloadOmissionReason.PublishFailed` on external recording submissions by withholding success immediately (opaque HTTP 403 and one `indeterminate-commit` log) and restricts missing-status owner recovery to omitted or `InFlight` omission reasons. All 175 recording Server cases, 52 composed recording Integration cases, the full six-suite local run, and compiled AppHost guards passed. DW-196 and DW-198 remain open separately.
 
 ### DW-208: Reject ambiguous paging input on the SDK ledger query
 
