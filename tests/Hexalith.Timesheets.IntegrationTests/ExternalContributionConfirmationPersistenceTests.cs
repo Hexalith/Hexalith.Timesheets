@@ -734,6 +734,10 @@ public sealed class ExternalContributionConfirmationPersistenceTests
 
         public Func<CancellationToken, Task>? BeforeStreamReadAsync { get; set; }
 
+        public Func<SubmitCommandRequest, SubmitCommandResponse, SubmitCommandResponse>? ScriptSubmitResponse { get; set; }
+
+        public Func<string, string, CommandStatusQueryResponse?, CancellationToken, Task<CommandStatusQueryResponse?>>? ScriptCommandStatusAsync { get; set; }
+
         public Action<Exception?>? RecordingRequestCompleted { get; init; }
 
         public bool EmitMissingStatusPlaceholder { get; set; }
@@ -1204,7 +1208,10 @@ public sealed class ExternalContributionConfirmationPersistenceTests
                     throw new HttpRequestException("Simulated lost submit acknowledgement after actor commit.");
                 }
 
-                return new SubmitCommandResponse(request.CorrelationId ?? request.MessageId, MessageId: request.MessageId);
+                SubmitCommandResponse response = new(request.CorrelationId ?? request.MessageId, MessageId: request.MessageId);
+                return host.ScriptSubmitResponse is { } scriptSubmit
+                    ? scriptSubmit(request, response)
+                    : response;
             }
 
             public async Task<CommandStatusQueryResponse?> GetWorkloadCommandStatusAsync(
@@ -1214,7 +1221,7 @@ public sealed class ExternalContributionConfirmationPersistenceTests
             {
                 CommandStatusRecord? status = await host._statuses.ReadStatusAsync(tenant, messageId, cancellationToken);
                 // Workload status is visible only when the stored row matches the bound domain and message.
-                return status is null || status.Domain != "timesheets" || status.MessageId != messageId
+                CommandStatusQueryResponse? response = status is null || status.Domain != "timesheets" || status.MessageId != messageId
                     ? null
                     : new CommandStatusQueryResponse(
                         status.CorrelationId!,
@@ -1231,6 +1238,9 @@ public sealed class ExternalContributionConfirmationPersistenceTests
                         FailureReason = status.FailureReason,
                         Retryable = status.Retryable
                     };
+                return host.ScriptCommandStatusAsync is { } scriptStatus
+                    ? await scriptStatus(tenant, messageId, response, cancellationToken).ConfigureAwait(false)
+                    : response;
             }
 
             public async Task<StreamReadPage> ReadWorkloadStreamAsync(

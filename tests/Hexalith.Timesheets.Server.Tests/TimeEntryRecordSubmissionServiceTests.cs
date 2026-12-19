@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
@@ -1252,6 +1253,478 @@ public sealed class TimeEntryRecordSubmissionServiceTests
         (await service.SubmitAsync(Context(), Command(), default, TestContext.Current.CancellationToken)).ShouldBeFalse();
     }
 
+    [Theory]
+    [InlineData(TimeEntryApprovalState.Draft)]
+    [InlineData(TimeEntryApprovalState.Submitted)]
+    public async Task ExplicitPublishFailedOmissionWithholdsSuccessEvenWithMatchingOwnerBatch(TimeEntryApprovalState initialState)
+    {
+        const string privateNote = "confidential-publication-failure-comment";
+        var clock = new PollingTestTimeProvider();
+        var logger = new RecordingOutcomeTestLogger();
+        SubmitExternalTimeEntry command = Command() with
+        {
+            Comment = new TimeEntryComment(privateNote, TimeEntryCommentPolicy.SensitiveDefault)
+        };
+        TimeEntryComment expectedComment = new TimeEntryCommentPublicationIssuer()
+            .Issue(Context(), command.Comment, evaluateFinance: false).ShouldNotBeNull();
+        IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(restoredStatus: false, out string messageId);
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new SubmitCommandResponse(messageId, MessageId: messageId)
+            {
+                ResultPayloadOmissionReason = ResultPayloadOmissionReason.PublishFailed
+            });
+        gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>())
+            .Returns(RecoveryPage(command, messageId, initialState, DateTimeOffset.UnixEpoch, expectedComment));
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
+        using Activity activity = new Activity("recording-publish-failed-omission").Start();
+
+        Task<bool> pending = Service(gateway, policy: policy, polling: Polling(5_000, 50), logger: logger, clock: clock)
+            .SubmitAsync(Context(), command, DateTimeOffset.UnixEpoch, TestContext.Current.CancellationToken);
+
+        (await pending.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken)).ShouldBeFalse();
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        await gateway.Received(1).GetWorkloadCommandStatusAsync("tenant-1", messageId, Arg.Any<CancellationToken>());
+        await gateway.DidNotReceive().ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+
+        var entry = logger.Entries.ShouldHaveSingleItem();
+        entry.Exception.ShouldBeNull();
+        entry.EventId.Id.ShouldBe(1404);
+        string message = logger.Messages.ShouldHaveSingleItem();
+        message.ShouldContain($"outcome=indeterminate-commit trace={activity.TraceId.ToHexString()}");
+        message.ShouldNotContain("outcome=committed");
+        message.ShouldNotContain("outcome=already-recorded");
+        message.ShouldNotContain("outcome=policy-refusal");
+        foreach (string sensitive in new[]
+        {
+            "tenant-1", "contributor-1", "entry-1", "project-1", "supplier", "request-1",
+            messageId, privateNote, nameof(ResultPayloadOmissionReason.PublishFailed), "token", "bearer", "secret"
+        })
+        {
+            message.ShouldNotContain(sensitive, Case.Insensitive);
+        }
+    }
+
+    [Theory]
+    [InlineData(TimeEntryApprovalState.Draft, null)]
+    [InlineData(TimeEntryApprovalState.Draft, ResultPayloadOmissionReason.InFlight)]
+    [InlineData(TimeEntryApprovalState.Submitted, null)]
+    [InlineData(TimeEntryApprovalState.Submitted, ResultPayloadOmissionReason.InFlight)]
+    public async Task InFlightAndOmittedReasonRecoverMatchingOwnerBatchIdentically(
+        TimeEntryApprovalState initialState, ResultPayloadOmissionReason? omissionReason)
+    {
+        var clock = new PollingTestTimeProvider();
+        var logger = new RecordingOutcomeTestLogger();
+        SubmitExternalTimeEntry command = Command();
+        IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(restoredStatus: false, out string messageId);
+        int statusChecks = 0;
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", messageId, Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                statusChecks++;
+                return Task.FromResult<CommandStatusQueryResponse?>(null);
+            });
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new SubmitCommandResponse(messageId, MessageId: messageId)
+            {
+                ResultPayloadOmissionReason = omissionReason
+            });
+        gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>())
+            .Returns(RecoveryPage(command, messageId, initialState, DateTimeOffset.UnixEpoch));
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
+
+        bool accepted = await Service(gateway, policy: policy, polling: Polling(5_000, 50), logger: logger, clock: clock)
+            .SubmitAsync(Context(), command, DateTimeOffset.UnixEpoch, TestContext.Current.CancellationToken);
+
+        accepted.ShouldBeTrue();
+        statusChecks.ShouldBe(3);
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        await gateway.Received(1).ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+        logger.Messages.ShouldHaveSingleItem().ShouldContain("outcome=committed");
+    }
+
+    [Theory]
+    [InlineData(TimeEntryApprovalState.Draft, "missing-stream")]
+    [InlineData(TimeEntryApprovalState.Submitted, "missing-stream")]
+    [InlineData(TimeEntryApprovalState.Draft, "wrong-actor")]
+    [InlineData(TimeEntryApprovalState.Submitted, "wrong-actor")]
+    [InlineData(TimeEntryApprovalState.Draft, "wrong-payload")]
+    [InlineData(TimeEntryApprovalState.Submitted, "wrong-payload")]
+    [InlineData(TimeEntryApprovalState.Draft, "wrong-sequence")]
+    [InlineData(TimeEntryApprovalState.Submitted, "wrong-sequence")]
+    public async Task InFlightWithoutOwnerProofWithholdsSuccess(TimeEntryApprovalState initialState, string scenario)
+    {
+        var clock = new PollingTestTimeProvider();
+        var logger = new RecordingOutcomeTestLogger();
+        SubmitExternalTimeEntry command = Command();
+        IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(restoredStatus: false, out string messageId);
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new SubmitCommandResponse(messageId, MessageId: messageId)
+            {
+                ResultPayloadOmissionReason = ResultPayloadOmissionReason.InFlight
+            });
+        StreamReadPage page = RecoveryPage(command, messageId, initialState, DateTimeOffset.UnixEpoch);
+        if (scenario == "missing-stream")
+        {
+            gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>())
+                .Returns(_ => Task.FromException<StreamReadPage>(new EventStoreGatewayException(
+                    404, "Not Found", reasonCode: StreamReplayReasonCodes.MissingStream)));
+        }
+        else
+        {
+            page = scenario switch
+            {
+                "wrong-actor" => page with { Events = [.. page.Events.Select(item => item with { UserId = "another-actor" })] },
+                "wrong-payload" => RecoveryPage(command with { DurationMinutes = 99 }, messageId, initialState, DateTimeOffset.UnixEpoch),
+                _ => page with
+                {
+                    Events = [.. page.Events.Select(item => item with { SequenceNumber = item.SequenceNumber + 1 })],
+                    Metadata = page.Metadata with
+                    {
+                        LastSequenceReturned = page.Metadata.LastSequenceReturned + 1,
+                        LatestSequence = page.Metadata.LatestSequence + 1
+                    }
+                }
+            };
+            gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>()).Returns(page);
+        }
+
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
+        MagicLinkSubmissionPollingOptions polling = scenario == "missing-stream" ? Polling(30, 15) : Polling(5_000, 50);
+        CancellationToken caller = TestContext.Current.CancellationToken;
+        Task<bool> pending = Service(gateway, policy: policy, polling: polling, logger: logger, clock: clock)
+            .SubmitAsync(Context(), command, DateTimeOffset.UnixEpoch, caller);
+
+        if (scenario == "missing-stream")
+        {
+            await clock.WaitForPollAsync(caller);
+            clock.Advance(TimeSpan.FromMilliseconds(30));
+        }
+
+        (await pending.WaitAsync(TimeSpan.FromSeconds(2), caller)).ShouldBeFalse();
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        if (scenario != "missing-stream")
+        {
+            await gateway.Received(1).ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+        }
+
+        logger.Messages.ShouldHaveSingleItem().ShouldContain("outcome=indeterminate-commit");
+    }
+
+    [Theory]
+    [InlineData(TimeEntryApprovalState.Draft, false)]
+    [InlineData(TimeEntryApprovalState.Submitted, false)]
+    [InlineData(TimeEntryApprovalState.Draft, true)]
+    [InlineData(TimeEntryApprovalState.Submitted, true)]
+    public async Task InFlightRetriesWithoutResubmitUntilCompletedStatus(
+        TimeEntryApprovalState initialState, bool restoredWithoutSequence)
+    {
+        var clock = new PollingTestTimeProvider();
+        var logger = new RecordingOutcomeTestLogger();
+        SubmitExternalTimeEntry command = Command();
+        int count = initialState == TimeEntryApprovalState.Submitted ? 2 : 1;
+        IEventStoreGatewayClient gateway = GatewayWithCompletedStatus(out string messageId, preflight: false, count: count);
+        int statusChecks = 0;
+        CommandStatusQueryResponse completed = Status(messageId) with
+        {
+            EventCount = count,
+            CommittedEventSequence = restoredWithoutSequence ? null : count
+        };
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", messageId, Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult<CommandStatusQueryResponse?>(++statusChecks <= 2 ? null : completed));
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new SubmitCommandResponse(messageId, MessageId: messageId)
+            {
+                ResultPayloadOmissionReason = ResultPayloadOmissionReason.InFlight
+            });
+        StreamReadPage committed = RecoveryPage(command, messageId, initialState, DateTimeOffset.UnixEpoch);
+        int reads = 0;
+        gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>())
+            .Returns(_ => ++reads == 1
+                ? Task.FromException<StreamReadPage>(new EventStoreGatewayException(
+                    404, "Not Found", reasonCode: StreamReplayReasonCodes.MissingStream))
+                : Task.FromResult(committed));
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
+        CancellationToken caller = TestContext.Current.CancellationToken;
+
+        Task<bool> pending = Service(gateway, policy: policy, polling: Polling(100, 25), logger: logger, clock: clock)
+            .SubmitAsync(Context(), command, DateTimeOffset.UnixEpoch, caller);
+
+        await clock.WaitForPollAsync(caller);
+        clock.Advance(TimeSpan.FromMilliseconds(10));
+
+        (await pending.WaitAsync(TimeSpan.FromSeconds(2), caller)).ShouldBeTrue();
+        reads.ShouldBe(2);
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        logger.Messages.ShouldHaveSingleItem().ShouldContain("outcome=committed");
+    }
+
+    [Theory]
+    [InlineData(TimeEntryApprovalState.Draft)]
+    [InlineData(TimeEntryApprovalState.Submitted)]
+    public async Task PreflightCompletedSkipsSubmitForDraftAndSubmitted(TimeEntryApprovalState initialState)
+    {
+        var logger = new RecordingOutcomeTestLogger();
+        SubmitExternalTimeEntry command = Command();
+        int count = initialState == TimeEntryApprovalState.Submitted ? 2 : 1;
+        IEventStoreGatewayClient gateway = GatewayWithCompletedStatus(out string messageId, preflight: true, count: count);
+        gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>())
+            .Returns(RecoveryPage(command, messageId, initialState, DateTimeOffset.UnixEpoch));
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
+
+        bool accepted = await Service(gateway, policy: policy, logger: logger)
+            .SubmitAsync(Context(), command, DateTimeOffset.UnixEpoch, TestContext.Current.CancellationToken);
+
+        accepted.ShouldBeTrue();
+        await gateway.DidNotReceive().SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        await gateway.Received(1).ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+        logger.Messages.ShouldHaveSingleItem().ShouldContain("outcome=already-recorded");
+    }
+
+    [Theory]
+    [InlineData(TimeEntryApprovalState.Draft, "publish-failed-before-read", false)]
+    [InlineData(TimeEntryApprovalState.Submitted, "publish-failed-before-read", false)]
+    [InlineData(TimeEntryApprovalState.Draft, "publish-failed-after-read", true)]
+    [InlineData(TimeEntryApprovalState.Submitted, "publish-failed-after-read", true)]
+    [InlineData(TimeEntryApprovalState.Draft, "foreign-message-id", false)]
+    [InlineData(TimeEntryApprovalState.Submitted, "foreign-message-id", false)]
+    [InlineData(TimeEntryApprovalState.Draft, "foreign-correlation-id", false)]
+    [InlineData(TimeEntryApprovalState.Submitted, "foreign-correlation-id", false)]
+    public async Task InFlightHonorsTerminalPublishFailedStatusAndRejectsForeignAckIds(
+        TimeEntryApprovalState initialState, string scenario, bool shouldRead)
+    {
+        var clock = new PollingTestTimeProvider();
+        var logger = new RecordingOutcomeTestLogger();
+        SubmitExternalTimeEntry command = Command();
+        IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(restoredStatus: false, out string messageId);
+        CommandStatusQueryResponse publishFailed = Status(messageId) with
+        {
+            Status = nameof(CommandStatus.PublishFailed),
+            StatusCode = (int)CommandStatus.PublishFailed,
+            EventCount = null,
+            CommittedEventSequence = null
+        };
+        int statusChecks = 0;
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", messageId, Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                statusChecks++;
+                return scenario switch
+                {
+                    "publish-failed-before-read" when statusChecks >= 2 => Task.FromResult<CommandStatusQueryResponse?>(publishFailed),
+                    "publish-failed-after-read" when statusChecks >= 3 => Task.FromResult<CommandStatusQueryResponse?>(publishFailed),
+                    _ => Task.FromResult<CommandStatusQueryResponse?>(null)
+                };
+            });
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new SubmitCommandResponse(
+                scenario == "foreign-correlation-id" ? "foreign-correlation" : messageId,
+                MessageId: scenario == "foreign-message-id" ? "foreign-message" : messageId)
+            {
+                ResultPayloadOmissionReason = ResultPayloadOmissionReason.InFlight
+            });
+        gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>())
+            .Returns(RecoveryPage(command, messageId, initialState, DateTimeOffset.UnixEpoch));
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
+
+        Task<bool> pending = Service(gateway, policy: policy, polling: Polling(5_000, 50), logger: logger, clock: clock)
+            .SubmitAsync(Context(), command, DateTimeOffset.UnixEpoch, TestContext.Current.CancellationToken);
+
+        (await pending.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken)).ShouldBeFalse();
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        if (shouldRead)
+        {
+            await gateway.Received(1).ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+            statusChecks.ShouldBe(3);
+        }
+        else
+        {
+            await gateway.DidNotReceive().ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+        }
+
+        logger.Messages.ShouldHaveSingleItem().ShouldContain("outcome=indeterminate-commit");
+    }
+
+    [Theory]
+    [InlineData(TimeEntryApprovalState.Draft, false)]
+    [InlineData(TimeEntryApprovalState.Submitted, false)]
+    [InlineData(TimeEntryApprovalState.Draft, true)]
+    [InlineData(TimeEntryApprovalState.Submitted, true)]
+    public async Task UnknownOmissionReasonDisablesRecoveryAndRequiresCompletedStatus(
+        TimeEntryApprovalState initialState, bool transitionsToCompleted)
+    {
+        var clock = new PollingTestTimeProvider();
+        var logger = new RecordingOutcomeTestLogger();
+        SubmitExternalTimeEntry command = Command();
+        int count = initialState == TimeEntryApprovalState.Submitted ? 2 : 1;
+        IEventStoreGatewayClient gateway = GatewayWithCompletedStatus(out string messageId, preflight: false, count: count);
+        int statusChecks = 0;
+        CommandStatusQueryResponse completed = Status(messageId) with { EventCount = count, CommittedEventSequence = count };
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", messageId, Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                statusChecks++;
+                return Task.FromResult<CommandStatusQueryResponse?>(
+                    transitionsToCompleted && statusChecks >= 3 ? completed : null);
+            });
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new SubmitCommandResponse(messageId, MessageId: messageId)
+            {
+                ResultPayloadOmissionReason = (ResultPayloadOmissionReason)99
+            });
+        gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>())
+            .Returns(RecoveryPage(command, messageId, initialState, DateTimeOffset.UnixEpoch));
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
+        CancellationToken caller = TestContext.Current.CancellationToken;
+
+        Task<bool> pending = Service(gateway, policy: policy, polling: Polling(30, 15), logger: logger, clock: clock)
+            .SubmitAsync(Context(), command, DateTimeOffset.UnixEpoch, caller);
+
+        await clock.WaitForPollAsync(caller);
+        await gateway.DidNotReceive().ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+        clock.Advance(TimeSpan.FromMilliseconds(transitionsToCompleted ? 10 : 30));
+
+        (await pending.WaitAsync(TimeSpan.FromSeconds(2), caller)).ShouldBe(transitionsToCompleted);
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        if (transitionsToCompleted)
+        {
+            await gateway.Received(1).ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+            logger.Messages.ShouldHaveSingleItem().ShouldContain("outcome=committed");
+        }
+        else
+        {
+            await gateway.DidNotReceive().ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+            logger.Messages.ShouldHaveSingleItem().ShouldContain("outcome=indeterminate-commit");
+        }
+    }
+
+    [Theory]
+    [InlineData(TimeEntryApprovalState.Draft, "wrong-correlation")]
+    [InlineData(TimeEntryApprovalState.Submitted, "wrong-correlation")]
+    [InlineData(TimeEntryApprovalState.Draft, "wrong-event-count")]
+    [InlineData(TimeEntryApprovalState.Submitted, "wrong-event-count")]
+    [InlineData(TimeEntryApprovalState.Draft, "wrong-aggregate-id")]
+    [InlineData(TimeEntryApprovalState.Submitted, "wrong-aggregate-id")]
+    public async Task InFlightTransitionToMismatchedCompletedReceiptWithholdsSuccess(
+        TimeEntryApprovalState initialState, string scenario)
+    {
+        var clock = new PollingTestTimeProvider();
+        var logger = new RecordingOutcomeTestLogger();
+        SubmitExternalTimeEntry command = Command();
+        int count = initialState == TimeEntryApprovalState.Submitted ? 2 : 1;
+        IEventStoreGatewayClient gateway = GatewayWithCompletedStatus(out string messageId, preflight: false, count: count);
+        CommandStatusQueryResponse baseCompleted = Status(messageId) with { EventCount = count, CommittedEventSequence = count };
+        CommandStatusQueryResponse mismatched = scenario switch
+        {
+            "wrong-correlation" => baseCompleted with { CorrelationId = "other-correlation" },
+            "wrong-event-count" => baseCompleted with { EventCount = count + 1, CommittedEventSequence = count + 1 },
+            _ => baseCompleted with { AggregateId = "other-entry" }
+        };
+        int statusChecks = 0;
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", messageId, Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult<CommandStatusQueryResponse?>(++statusChecks <= 2 ? null : mismatched));
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new SubmitCommandResponse(messageId, MessageId: messageId)
+            {
+                ResultPayloadOmissionReason = ResultPayloadOmissionReason.InFlight
+            });
+        gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromException<StreamReadPage>(new EventStoreGatewayException(
+                404, "Not Found", reasonCode: StreamReplayReasonCodes.MissingStream)));
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
+        CancellationToken caller = TestContext.Current.CancellationToken;
+
+        Task<bool> pending = Service(gateway, policy: policy, polling: Polling(100, 25), logger: logger, clock: clock)
+            .SubmitAsync(Context(), command, DateTimeOffset.UnixEpoch, caller);
+
+        await clock.WaitForPollAsync(caller);
+        clock.Advance(TimeSpan.FromMilliseconds(10));
+
+        (await pending.WaitAsync(TimeSpan.FromSeconds(2), caller)).ShouldBeFalse();
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        await gateway.Received(1).ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+        logger.Messages.ShouldHaveSingleItem().ShouldContain("outcome=indeterminate-commit");
+    }
+
+    [Theory]
+    [InlineData(TimeEntryApprovalState.Draft, false)]
+    [InlineData(TimeEntryApprovalState.Submitted, false)]
+    [InlineData(TimeEntryApprovalState.Draft, true)]
+    [InlineData(TimeEntryApprovalState.Submitted, true)]
+    public async Task InFlightStallHonorsSingleDeadlineAndCallerCancellationPropagatesWithoutLogging(
+        TimeEntryApprovalState initialState, bool cancelCaller)
+    {
+        var clock = new PollingTestTimeProvider();
+        var logger = new RecordingOutcomeTestLogger();
+        SubmitExternalTimeEntry command = Command();
+        IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(restoredStatus: false, out string messageId);
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new SubmitCommandResponse(messageId, MessageId: messageId)
+            {
+                ResultPayloadOmissionReason = ResultPayloadOmissionReason.InFlight
+            });
+        var stalledRead = new TaskCompletionSource<StreamReadPage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var firstReadStarted = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondReadStarted = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var readTokens = new ConcurrentQueue<CancellationToken>();
+        int readCount = 0;
+        gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                CancellationToken token = call.ArgAt<CancellationToken>(1);
+                readTokens.Enqueue(token);
+                if (Interlocked.Increment(ref readCount) == 1)
+                {
+                    firstReadStarted.TrySetResult(token);
+                }
+                else
+                {
+                    secondReadStarted.TrySetResult(token);
+                }
+
+                return stalledRead.Task;
+            });
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
+        using CancellationTokenSource caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+
+        Task<bool> pending = Service(gateway, policy: policy, polling: Polling(65, 40), logger: logger, clock: clock)
+            .SubmitAsync(Context(), command, DateTimeOffset.UnixEpoch, caller.Token);
+
+        CancellationToken firstToken = await firstReadStarted.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        if (cancelCaller)
+        {
+            caller.Cancel();
+            await Should.ThrowAsync<OperationCanceledException>(() =>
+                pending.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+            firstToken.IsCancellationRequested.ShouldBeTrue();
+            logger.Messages.ShouldBeEmpty();
+        }
+        else
+        {
+            clock.Advance(TimeSpan.FromMilliseconds(39));
+            firstToken.IsCancellationRequested.ShouldBeFalse();
+            pending.IsCompleted.ShouldBeFalse();
+            clock.Advance(TimeSpan.FromMilliseconds(1));
+            firstToken.IsCancellationRequested.ShouldBeTrue();
+            await clock.WaitForPollAsync(TestContext.Current.CancellationToken);
+            clock.Advance(TimeSpan.FromMilliseconds(10));
+
+            CancellationToken secondToken = await secondReadStarted.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+            clock.Advance(TimeSpan.FromMilliseconds(14));
+            secondToken.IsCancellationRequested.ShouldBeFalse();
+            pending.IsCompleted.ShouldBeFalse();
+            clock.Advance(TimeSpan.FromMilliseconds(1));
+            secondToken.IsCancellationRequested.ShouldBeTrue();
+
+            (await pending.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken)).ShouldBeFalse();
+            readTokens.Count.ShouldBe(2);
+            readTokens.ShouldAllBe(token => token.IsCancellationRequested);
+            logger.Messages.ShouldHaveSingleItem().ShouldContain("outcome=indeterminate-commit");
+        }
+
+        stalledRead.TrySetResult(RecoveryPage(command, messageId, initialState, DateTimeOffset.UnixEpoch));
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+    }
+
     private static IEventStoreGatewayClient GatewayWithCompletedStatus(out string identity, bool preflight = true, int count = 1)
     {
         SubmitExternalTimeEntry command = Command();
@@ -1279,10 +1752,18 @@ public sealed class TimeEntryRecordSubmissionServiceTests
         return gateway;
     }
 
-    private static StreamReadPage RecoveryPage(SubmitExternalTimeEntry command, string messageId)
+    private static StreamReadPage RecoveryPage(
+        SubmitExternalTimeEntry command, string messageId,
+        TimeEntryApprovalState initialState = TimeEntryApprovalState.Draft,
+        DateTimeOffset? submittedAtUtc = null,
+        TimeEntryComment? storedComment = null)
     {
-        StreamReadPage page = Page(Recorded(command), messageId);
-        return page with { Events = [page.Events[0] with { UserId = Context().Actor!.PartyId }] };
+        TimeEntryRecorded recorded = Recorded(command) with { Comment = storedComment };
+        TimeEntrySubmitted? submitted = initialState == TimeEntryApprovalState.Submitted
+            ? Submitted(command, submittedAtUtc ?? DateTimeOffset.UnixEpoch)
+            : null;
+        StreamReadPage page = Page(recorded, messageId, submitted);
+        return page with { Events = [.. page.Events.Select(item => item with { UserId = Context().Actor!.PartyId })] };
     }
 
     private static MagicLinkSubmissionPollingOptions Polling(int timeoutMs, int readbackMs)
