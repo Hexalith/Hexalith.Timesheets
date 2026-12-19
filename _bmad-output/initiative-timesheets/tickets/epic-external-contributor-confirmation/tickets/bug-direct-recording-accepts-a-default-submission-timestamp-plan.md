@@ -3,7 +3,7 @@ title: 'Reject invalid direct recording timestamps before writing Time Entry eve
 type: bugfix
 ticket: 8
 created: '2026-12-19'
-status: built
+status: done
 baseline_revision: 'fb06dfc10788099b88a1db0d18966f9767c57f13'
 route: oneshot
 route_source: auto

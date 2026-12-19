@@ -2,7 +2,7 @@
 
 ## Work during the deployment hold
 
-On 2026-12-19 the three deployment stories remain blocked. The three local bugs below have been implemented locally (DW-207 and DW-214 are marked done; DW-213 is built in commit `54a2110`, code-reviewed with follow-up test patches, and awaiting closure sign-off). Their [verification limits](tickets/epic-external-contributor-confirmation/epic-external-contributor-confirmation.md#local-verification-during-the-deployment-hold) preserve every deployment gate.
+On 2026-12-19 the three deployment stories remain blocked. All three local bugs below (DW-213, DW-207, and DW-214) are implemented, reviewed, and marked done. Their [verification limits](tickets/epic-external-contributor-confirmation/epic-external-contributor-confirmation.md#local-verification-during-the-deployment-hold) preserve every deployment gate.
 
 | Order | Local ticket | Local check |
 | --- | --- | --- |
@@ -2155,9 +2155,9 @@ origin: Epic 6 deferred batch code review, 2026-11-29
 location: src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkEventStoreDomainProcessor.cs
 severity: medium
 reason: The recording receiver rejects non-UTC timestamps but accepts the default value, which automatic submission can persist. The HTTP recording service rejects default timestamps and projection validation requires a nondefault timestamp on a submitted event.
-status: open
+status: done 2026-12-19
 
-disposition: Commit `54a2110` implemented the default-timestamp check in `MagicLinkEventStoreDomainProcessor.ProcessRecordAsync` (Ticket 3.8 `status: built`), and 2026-12-19 code-review test patches added permanent processor-to-projection replay and strengthened Server/Projections assertions; awaiting user sign-off to mark Ticket 3.8 and DW-213 done.
+resolution: Commit 54a21103ec9e2b0f6782434e4f2e07ac32f31145 rejects `default` `SubmittedAtUtc` (alongside nonzero offsets) in `MagicLinkEventStoreDomainProcessor.ProcessRecordAsync` before catalog access or recording under both Draft and Submitted policies, emitting only `MagicLinkCommitRejected` with zero owner events while preserving exact UTC timestamps and lineage on valid recordings. Review follow-up commit 25e89abd0008097e534f6a67d9d0020e6d75eb07 adds permanent cross-boundary processor-to-projection replay tests (`DirectRecordingProjectionReplayTests`, 12 passed), strengthens pre-catalog/authorization short-circuit, Draft actor/stale, negative/min-offset, null-state, missing-JSON-field, and submission-metadata checks in `MagicLinkEventStoreDomainProcessorTests` (115 passed), and strengthens `ExternalSource`, `TimeEntryId`, `Contributor`, Draft-only replay, and existing-entry rejection invariance checks in `TimeEntryEvidenceProjectionHandlerTests` (90 passed). The three pre-existing code-review deferrals (`TimeEntry.ValidateSubmission`, sibling magic-link direct-command handlers/validators, and `_strictJsonOptions` deserialization) and the deployed acceptance gates remain open separately.
 
 ### DW-214: Classify definitive refusals during magic-link issue and use
 
