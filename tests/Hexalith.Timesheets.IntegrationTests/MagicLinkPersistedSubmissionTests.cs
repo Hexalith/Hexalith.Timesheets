@@ -33,6 +33,145 @@ namespace Hexalith.Timesheets.IntegrationTests;
 
 public sealed partial class MagicLinkConfirmationHttpBoundaryTests
 {
+    /// <summary>Proves definitive gateway submit refusals return opaque 403 parity without extra polling or sensitive logs.</summary>
+    [Theory]
+    [InlineData("issue")]
+    [InlineData("confirm")]
+    [InlineData("adjust")]
+    public async Task DefinitiveSubmitRefusalReturnsOpaqueForbiddenWithoutPollingOrDisclosure(string operation)
+    {
+        const string GatewayReason = "gateway-internal-policy-refusal-detail";
+        const string IssuedToken = "issued-refusal-secret-token";
+        IMagicLinkTokenGenerator? tokenGenerator = null;
+        if (operation == "issue")
+        {
+            tokenGenerator = Substitute.For<IMagicLinkTokenGenerator>();
+            tokenGenerator.Generate().Returns(
+                new MagicLinkTokenMaterial(IssuedToken, new MagicLinkTokenHash(Hash(IssuedToken))));
+            tokenGenerator.DeriveHash(Arg.Any<string>())
+                .Returns(call => new MagicLinkTokenHash(Hash(call.Arg<string>())));
+        }
+
+        using MagicLinkHttpBoundaryFactory factory = new(
+            useConcreteLoader: true,
+            useMismatchedClaims: false,
+            tokenGenerator: tokenGenerator);
+        using HttpClient client = factory.CreateClient();
+        var seededCapabilityId = new MagicLinkCapabilityId($"capability-http-refusal-seed-{operation}");
+        var seededEntryId = new TimeEntryId($"entry-http-refusal-seed-{operation}");
+        bool isAdjust = operation == "adjust";
+        string token = operation switch
+        {
+            "issue" => IssuedToken,
+            "adjust" => ValidAdjustToken(),
+            _ => ValidConfirmToken()
+        };
+        await factory.ProjectValidStateAsync(
+            client,
+            isAdjust ? ValidAdjustToken() : ValidConfirmToken(),
+            isAdjust ? MagicLinkAllowedAction.Adjust : MagicLinkAllowedAction.Confirm,
+            seededCapabilityId,
+            seededEntryId);
+
+        var targetCapabilityId = operation == "issue"
+            ? new MagicLinkCapabilityId("capability-http-refusal-issued")
+            : seededCapabilityId;
+        string targetEntryId = operation == "issue" ? "proposed-http-refusal-entry" : seededEntryId.Value;
+        string targetAggregateId = operation == "issue" ? targetCapabilityId.Value : seededEntryId.Value;
+        StreamReadEvent[] storedBefore = factory.Gateway.StoredEvents(Tenant().TenantId, targetAggregateId);
+
+        using HttpResponseMessage invalidLinkResponse = await client.PostAsJsonAsync(
+            $"/api/timesheets/magic-links/{(isAdjust ? "adjust" : "confirm")}/submit?t=unknown-http-refusal-baseline",
+            isAdjust ? (object)AdjustCommand() : new ConfirmTimeThroughMagicLink(),
+            TestContext.Current.CancellationToken);
+        CapturedFailure invalidLinkBaseline = await CaptureFailureAsync(
+            invalidLinkResponse, $"baseline:{operation}", "unknown-http-refusal-baseline");
+
+        CapturedFailure issueBaseline = invalidLinkBaseline;
+        if (operation == "issue")
+        {
+            using HttpResponseMessage invalidIssueResponse = await factory.PostProtectedManagementAsync(
+                client,
+                "/api/timesheets/magic-links/confirmation-capabilities",
+                new { });
+            issueBaseline = await CaptureFailureAsync(invalidIssueResponse, "baseline:issue", string.Empty);
+        }
+
+        int probesBefore = factory.Gateway.StatusProbeCount;
+        int submitsBefore = factory.Gateway.SubmissionCount;
+        int logsBefore = factory.Logs.Records.Count;
+        int readsAtSubmit = -1;
+        factory.Gateway.ScriptSubmitAsync = (_, _) =>
+        {
+            readsAtSubmit = factory.Gateway.Requests.Count;
+            return Task.FromException<SubmitCommandResponse>(
+                new EventStoreGatewayException(403, GatewayReason, retryable: false));
+        };
+
+        using HttpResponseMessage response = operation switch
+        {
+            "issue" => await factory.PostProtectedManagementAsync(
+                client,
+                "/api/timesheets/magic-links/confirmation-capabilities",
+                new IssueMagicLinkConfirmationCapability(
+                    targetCapabilityId,
+                    new MagicLinkConfirmationScope(
+                        Contributor(),
+                        TimeEntryTargetReference.ForProject(Project()),
+                        ActivityId(),
+                        new TimeEntryId(targetEntryId),
+                        MagicLinkTargetKind.ProposedTimeEntry),
+                    MagicLinkAllowedAction.Confirm,
+                    ObservedAtUtc.AddDays(1),
+                    new MagicLinkAuditMetadata("timesheets", "http-refusal-issue"))),
+            "adjust" => await client.PostAsJsonAsync(
+                $"/api/timesheets/magic-links/adjust/submit?t={token}",
+                AdjustCommand(),
+                TestContext.Current.CancellationToken),
+            _ => await client.PostAsJsonAsync(
+                $"/api/timesheets/magic-links/confirm/submit?t={token}",
+                new ConfirmTimeThroughMagicLink(),
+                TestContext.Current.CancellationToken)
+        };
+
+        CapturedFailure refusal = await CaptureFailureAsync(response, $"refusal:{operation}", token);
+        CapturedFailure expectedBaseline = operation == "issue" ? issueBaseline : invalidLinkBaseline;
+        refusal.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        refusal.ContentType.ShouldBe(invalidLinkBaseline.ContentType);
+        refusal.NormalizedBody.ShouldBe(invalidLinkBaseline.NormalizedBody);
+        refusal.Headers.ShouldBe(expectedBaseline.Headers);
+        RawByteLength(refusal.RawBody).ShouldBe(RawByteLength(invalidLinkBaseline.RawBody));
+        refusal.RawBody.ShouldNotContain(GatewayReason, Case.Insensitive);
+        refusal.RawBody.ShouldNotContain(targetCapabilityId.Value, Case.Insensitive);
+        refusal.RawBody.ShouldNotContain(targetEntryId, Case.Insensitive);
+        if (operation is "confirm" or "adjust")
+        {
+            AssertPrivateLinkHeaders(response);
+            string refusalDiagnostics = string.Join(
+                ' ',
+                factory.Logs.Records
+                    .Skip(logsBefore)
+                    .Where(static record => record.Category.StartsWith("Hexalith.Timesheets", StringComparison.Ordinal))
+                    .Select(static record => string.Join(' ', record.State)));
+            refusalDiagnostics.ShouldContain("Category=Unknown");
+        }
+
+        (factory.Gateway.SubmissionCount - submitsBefore).ShouldBe(1);
+        (factory.Gateway.StatusProbeCount - probesBefore).ShouldBe(1);
+        readsAtSubmit.ShouldBeGreaterThanOrEqualTo(0);
+        factory.Gateway.Requests.Count.ShouldBe(readsAtSubmit);
+        factory.Gateway.StoredEvents(Tenant().TenantId, targetAggregateId).ShouldBe(storedBefore);
+
+        foreach (LogRecord record in factory.Logs.Records)
+        {
+            AssertSensitiveDiagnosticsAbsent(record, token);
+            string rendered = $"{record.Category} {record.Message} {string.Join(' ', record.State)} {string.Join(' ', record.Scopes)} {record.Exception}";
+            rendered.ShouldNotContain(GatewayReason, Case.Insensitive);
+            rendered.ShouldNotContain(targetCapabilityId.Value, Case.Insensitive);
+            rendered.ShouldNotContain(targetEntryId, Case.Insensitive);
+        }
+    }
+
     /// <summary>Keeps the raw subject fallback local to a verified Project workflow request.</summary>
     [Fact]
     public async Task RawSubjectDoesNotBecomeGenericPartyOrActorBinding()

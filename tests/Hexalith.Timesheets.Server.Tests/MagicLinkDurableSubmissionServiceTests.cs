@@ -27,6 +27,810 @@ namespace Hexalith.Timesheets.Server.Tests;
 
 public sealed class MagicLinkDurableSubmissionServiceTests
 {
+    /// <summary>Stops immediately on a definitive 403 submit refusal without polling or readback.</summary>
+    [Theory]
+    [InlineData("issue")]
+    [InlineData("confirm")]
+    [InlineData("adjust")]
+    public async Task DefinitiveForbiddenSubmitRefusalStopsImmediatelyWithoutPolling(string operation)
+    {
+        IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<CommandStatusQueryResponse?>(null));
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<SubmitCommandResponse>(
+                new EventStoreGatewayException(403, "gateway-refusal", retryable: false)));
+        var clock = new PollingTestTimeProvider();
+        long started = clock.GetTimestamp();
+        var service = new MagicLinkDurableSubmissionService(gateway, Options.Create(new MagicLinkSubmissionPollingOptions
+        {
+            Timeout = TimeSpan.FromSeconds(5),
+            PollInterval = TimeSpan.FromMilliseconds(10)
+        }), null, clock);
+        CancellationToken testToken = TestContext.Current.CancellationToken;
+        using var guard = CancellationTokenSource.CreateLinkedTokenSource(testToken);
+        Task<bool> submitted = SubmitObservedOperationAsync(service, operation, guard.Token);
+        try
+        {
+            (await submitted.WaitAsync(TimeSpan.FromMilliseconds(500), testToken)).ShouldBeFalse();
+        }
+        finally
+        {
+            await guard.CancelAsync();
+        }
+
+        clock.GetElapsedTime(started).ShouldBe(TimeSpan.Zero);
+        await gateway.Received(1).GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        await gateway.DidNotReceive().ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Supplies every definitive refusal and ambiguous gateway fault case for observed submissions.</summary>
+    public static TheoryData<string, int, string?, bool?, bool> ObservedGatewaySubmitMatrix()
+    {
+        var data = new TheoryData<string, int, string?, bool?, bool>();
+        (int StatusCode, string? RetryAfter, bool? Retryable, bool Definitive)[] cases =
+        [
+            (400, null, null, true),
+            (401, null, null, true),
+            (403, null, null, true),
+            (404, null, null, true),
+            (405, null, null, true),
+            (409, null, null, true),
+            (409, null, false, true),
+            (413, null, null, true),
+            (415, null, null, true),
+            (422, null, null, true),
+            (202, null, null, false),
+            (408, null, null, false),
+            (409, "1", null, false),
+            (409, null, true, false),
+            (429, null, null, false),
+            (500, null, null, false),
+            (503, null, false, false),
+            (504, null, null, false)
+        ];
+        foreach (string operation in new[] { "issue", "confirm", "adjust" })
+        {
+            foreach ((int statusCode, string? retryAfter, bool? retryable, bool definitive) in cases)
+            {
+                data.Add(operation, statusCode, retryAfter, retryable, definitive);
+            }
+        }
+
+        return data;
+    }
+
+    /// <summary>Stops immediately on definitive submit refusals and continues observing ambiguous gateway faults.</summary>
+    [Theory]
+    [MemberData(nameof(ObservedGatewaySubmitMatrix))]
+    public async Task ImmediateSubmitFailureMatrixSeparatesDefinitiveRefusalsFromAmbiguousFaults(
+        string operation, int statusCode, string? retryAfter, bool? retryable, bool definitive)
+    {
+        IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
+        string? submittedMessageId = null;
+        int statusReads = 0;
+        var probedMessageIds = new List<string>();
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                string messageId = call.ArgAt<string>(1);
+                probedMessageIds.Add(messageId);
+                return Task.FromResult<CommandStatusQueryResponse?>(Interlocked.Increment(ref statusReads) == 1
+                    ? null
+                    : ObservedOperationStatus(operation, messageId));
+            });
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                submittedMessageId = call.ArgAt<SubmitCommandRequest>(0).MessageId;
+                return Task.FromException<SubmitCommandResponse>(
+                    new EventStoreGatewayException(statusCode, "fixture-refusal", retryAfter: retryAfter, retryable: retryable));
+            });
+        gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(ObservedReceiptPage(operation, submittedMessageId!)));
+
+        var clock = new PollingTestTimeProvider();
+        long started = clock.GetTimestamp();
+        var service = new MagicLinkDurableSubmissionService(gateway, Options.Create(new MagicLinkSubmissionPollingOptions
+        {
+            Timeout = TimeSpan.FromSeconds(5),
+            PollInterval = TimeSpan.FromMilliseconds(10)
+        }), null, clock);
+
+        bool succeeded = await SubmitObservedOperationAsync(service, operation, TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+
+        succeeded.ShouldBe(!definitive);
+        clock.GetElapsedTime(started).ShouldBe(TimeSpan.Zero);
+        submittedMessageId.ShouldNotBeNullOrWhiteSpace();
+        probedMessageIds.Distinct().ShouldHaveSingleItem().ShouldBe(submittedMessageId);
+        statusReads.ShouldBe(definitive ? 1 : 2);
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        await gateway.Received(definitive ? 0 : 1).ReadWorkloadStreamAsync(
+            Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Continues observing the original identity on non-gateway ambiguous submit exceptions.</summary>
+    [Theory]
+    [InlineData("issue", "http")]
+    [InlineData("confirm", "timeout")]
+    [InlineData("adjust", "internal-cancel")]
+    public async Task AmbiguousTransportSubmitFaultsObserveOriginalIdentityToVerifiedCompletion(
+        string operation, string faultKind)
+    {
+        IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
+        string? submittedMessageId = null;
+        int statusReads = 0;
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                string messageId = call.ArgAt<string>(1);
+                return Task.FromResult<CommandStatusQueryResponse?>(Interlocked.Increment(ref statusReads) switch
+                {
+                    1 => null,
+                    2 => ObservedOperationStatus(operation, messageId, CommandStatus.Processing),
+                    _ => ObservedOperationStatus(operation, messageId, CommandStatus.Completed)
+                });
+            });
+        Exception fault = faultKind switch
+        {
+            "http" => new HttpRequestException("connection reset"),
+            "timeout" => new TimeoutException("gateway timeout"),
+            _ => new TaskCanceledException("http client timeout")
+        };
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                submittedMessageId = call.ArgAt<SubmitCommandRequest>(0).MessageId;
+                return Task.FromException<SubmitCommandResponse>(fault);
+            });
+        gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(ObservedReceiptPage(operation, submittedMessageId!)));
+
+        var clock = new PollingTestTimeProvider();
+        var service = new MagicLinkDurableSubmissionService(gateway, Options.Create(new MagicLinkSubmissionPollingOptions
+        {
+            Timeout = TimeSpan.FromMilliseconds(200),
+            PollInterval = TimeSpan.FromMilliseconds(10)
+        }), null, clock);
+        CancellationToken testToken = TestContext.Current.CancellationToken;
+        Task<bool> submitted = SubmitObservedOperationAsync(service, operation, testToken);
+
+        await clock.WaitForPollAsync(testToken);
+        submitted.IsCompleted.ShouldBeFalse();
+        clock.Advance(TimeSpan.FromMilliseconds(10));
+
+        (await submitted.WaitAsync(TimeSpan.FromSeconds(2), testToken)).ShouldBeTrue();
+        statusReads.ShouldBe(3);
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        await gateway.Received(1).ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Cancels an in-flight status probe and stops immediately when a raced submit refusal or mismatch arrives.</summary>
+    [Theory]
+    [InlineData("issue", false)]
+    [InlineData("confirm", false)]
+    [InlineData("adjust", false)]
+    [InlineData("confirm", true)]
+    public async Task RacedDefinitiveRefusalOrMismatchDuringActiveProbeCancelsProbeAndStopsImmediately(
+        string operation, bool messageIdMismatch)
+    {
+        IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
+        var submitTcs = new TaskCompletionSource<SubmitCommandResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var probeTcs = new TaskCompletionSource<CommandStatusQueryResponse?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var probeStarted = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int statusReads = 0;
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                if (Interlocked.Increment(ref statusReads) == 1)
+                {
+                    return Task.FromResult<CommandStatusQueryResponse?>(null);
+                }
+
+                probeStarted.TrySetResult(call.ArgAt<CancellationToken>(2));
+                return probeTcs.Task;
+            });
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(submitTcs.Task);
+
+        var clock = new PollingTestTimeProvider();
+        long started = clock.GetTimestamp();
+        var service = new MagicLinkDurableSubmissionService(gateway, Options.Create(new MagicLinkSubmissionPollingOptions
+        {
+            Timeout = TimeSpan.FromSeconds(5),
+            PollInterval = TimeSpan.FromMilliseconds(10)
+        }), null, clock);
+        CancellationToken testToken = TestContext.Current.CancellationToken;
+        Task<bool> submitted = SubmitObservedOperationAsync(service, operation, testToken);
+
+        CancellationToken probeToken = await probeStarted.Task.WaitAsync(TimeSpan.FromSeconds(2), testToken);
+        submitted.IsCompleted.ShouldBeFalse();
+        probeToken.IsCancellationRequested.ShouldBeFalse();
+
+        if (messageIdMismatch)
+        {
+            submitTcs.SetResult(new SubmitCommandResponse("forged-id", MessageId: "forged-id"));
+        }
+        else
+        {
+            submitTcs.SetException(new EventStoreGatewayException(403, "late-refusal", retryable: false));
+        }
+
+        (await submitted.WaitAsync(TimeSpan.FromSeconds(2), testToken)).ShouldBeFalse();
+        clock.GetElapsedTime(started).ShouldBe(TimeSpan.Zero);
+        probeToken.IsCancellationRequested.ShouldBeTrue();
+        statusReads.ShouldBe(2);
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        await gateway.DidNotReceive().ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Cancels the poll delay timer and stops immediately when a raced definitive refusal arrives during delay.</summary>
+    [Theory]
+    [InlineData("issue")]
+    [InlineData("confirm")]
+    [InlineData("adjust")]
+    public async Task RacedDefinitiveRefusalDuringPollDelayCancelsDelayAndStopsImmediately(string operation)
+    {
+        IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
+        var submitTcs = new TaskCompletionSource<SubmitCommandResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int statusReads = 0;
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromResult<CommandStatusQueryResponse?>(Interlocked.Increment(ref statusReads) == 1
+                ? null
+                : ObservedOperationStatus(operation, call.ArgAt<string>(1), CommandStatus.Processing)));
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(submitTcs.Task);
+
+        var clock = new PollingTestTimeProvider();
+        long started = clock.GetTimestamp();
+        var service = new MagicLinkDurableSubmissionService(gateway, Options.Create(new MagicLinkSubmissionPollingOptions
+        {
+            Timeout = TimeSpan.FromSeconds(5),
+            PollInterval = TimeSpan.FromMilliseconds(10)
+        }), null, clock);
+        CancellationToken testToken = TestContext.Current.CancellationToken;
+        Task<bool> submitted = SubmitObservedOperationAsync(service, operation, testToken);
+
+        await clock.WaitForPollAsync(testToken);
+        submitted.IsCompleted.ShouldBeFalse();
+        submitTcs.SetException(new EventStoreGatewayException(422, "late-refusal-during-delay", retryable: false));
+
+        (await submitted.WaitAsync(TimeSpan.FromSeconds(2), testToken)).ShouldBeFalse();
+        clock.GetElapsedTime(started).ShouldBe(TimeSpan.Zero);
+        statusReads.ShouldBe(2);
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        await gateway.DidNotReceive().ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Keeps a completed status probe when a definitive submit refusal completes at the same time.</summary>
+    [Theory]
+    [InlineData("issue")]
+    [InlineData("confirm")]
+    [InlineData("adjust")]
+    public async Task CompletedProbeWinsOverSimultaneousDefinitiveSubmitRefusal(string operation)
+    {
+        IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
+        var submitTcs = new TaskCompletionSource<SubmitCommandResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+        string? submittedMessageId = null;
+        int statusReads = 0;
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                if (Interlocked.Increment(ref statusReads) == 1)
+                {
+                    return Task.FromResult<CommandStatusQueryResponse?>(null);
+                }
+
+                string messageId = call.ArgAt<string>(1);
+                submitTcs.TrySetException(new EventStoreGatewayException(409, "late-conflict", retryable: false));
+                return Task.FromResult<CommandStatusQueryResponse?>(
+                    ObservedOperationStatus(operation, messageId, CommandStatus.Completed));
+            });
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                submittedMessageId = call.ArgAt<SubmitCommandRequest>(0).MessageId;
+                return submitTcs.Task;
+            });
+        gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(ObservedReceiptPage(operation, submittedMessageId!)));
+
+        var service = Service(gateway, 500, 10);
+        (await SubmitObservedOperationAsync(service, operation, TestContext.Current.CancellationToken)).ShouldBeTrue();
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        await gateway.Received(1).ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Permits status checks while acknowledgement is pending and cancels the pending submit after proof.</summary>
+    [Theory]
+    [InlineData("issue")]
+    [InlineData("confirm")]
+    [InlineData("adjust")]
+    public async Task PendingSubmitAcknowledgementSucceedsOnVerifiedCompletionAndCancelsPendingSubmit(string operation)
+    {
+        IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
+        var pendingSubmit = new TaskCompletionSource<SubmitCommandResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken submitToken = default;
+        string? submittedMessageId = null;
+        int statusReads = 0;
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                string messageId = call.ArgAt<string>(1);
+                return Task.FromResult<CommandStatusQueryResponse?>(Interlocked.Increment(ref statusReads) switch
+                {
+                    1 => null,
+                    2 => ObservedOperationStatus(operation, messageId, CommandStatus.Processing),
+                    _ => ObservedOperationStatus(operation, messageId, CommandStatus.Completed)
+                });
+            });
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                submittedMessageId = call.ArgAt<SubmitCommandRequest>(0).MessageId;
+                submitToken = call.ArgAt<CancellationToken>(1);
+                return pendingSubmit.Task;
+            });
+        gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(ObservedReceiptPage(operation, submittedMessageId!)));
+
+        var clock = new PollingTestTimeProvider();
+        var service = new MagicLinkDurableSubmissionService(gateway, Options.Create(new MagicLinkSubmissionPollingOptions
+        {
+            Timeout = TimeSpan.FromMilliseconds(200),
+            PollInterval = TimeSpan.FromMilliseconds(10)
+        }), null, clock);
+        CancellationToken testToken = TestContext.Current.CancellationToken;
+        Task<bool> submitted = SubmitObservedOperationAsync(service, operation, testToken);
+
+        await clock.WaitForPollAsync(testToken);
+        submitToken.IsCancellationRequested.ShouldBeFalse();
+        clock.Advance(TimeSpan.FromMilliseconds(10));
+
+        (await submitted.WaitAsync(TimeSpan.FromSeconds(2), testToken)).ShouldBeTrue();
+        submitToken.IsCancellationRequested.ShouldBeTrue();
+        statusReads.ShouldBe(3);
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        await gateway.Received(1).ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Keeps awaiting active probe or poll delay when an ambiguous submit fault arrives mid-observation.</summary>
+    [Theory]
+    [InlineData("issue", true)]
+    [InlineData("confirm", false)]
+    [InlineData("adjust", true)]
+    public async Task RacedAmbiguousSubmitFaultKeepsPollingUnderOriginalDeadline(string operation, bool duringProbe)
+    {
+        IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
+        var submitTcs = new TaskCompletionSource<SubmitCommandResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var probeTcs = new TaskCompletionSource<CommandStatusQueryResponse?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var probeStarted = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        string? submittedMessageId = null;
+        int statusReads = 0;
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                string messageId = call.ArgAt<string>(1);
+                int read = Interlocked.Increment(ref statusReads);
+                if (read == 1)
+                {
+                    return Task.FromResult<CommandStatusQueryResponse?>(null);
+                }
+
+                if (duringProbe && read == 2)
+                {
+                    probeStarted.TrySetResult(call.ArgAt<CancellationToken>(2));
+                    return probeTcs.Task;
+                }
+
+                return Task.FromResult<CommandStatusQueryResponse?>(
+                    ObservedOperationStatus(operation, messageId,
+                        !duringProbe && read == 2 ? CommandStatus.Processing : CommandStatus.Completed));
+            });
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                submittedMessageId = call.ArgAt<SubmitCommandRequest>(0).MessageId;
+                return submitTcs.Task;
+            });
+        gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(ObservedReceiptPage(operation, submittedMessageId!)));
+
+        var clock = new PollingTestTimeProvider();
+        var service = new MagicLinkDurableSubmissionService(gateway, Options.Create(new MagicLinkSubmissionPollingOptions
+        {
+            Timeout = TimeSpan.FromMilliseconds(200),
+            PollInterval = TimeSpan.FromMilliseconds(10)
+        }), null, clock);
+        CancellationToken testToken = TestContext.Current.CancellationToken;
+        Task<bool> submitted = SubmitObservedOperationAsync(service, operation, testToken);
+
+        if (duringProbe)
+        {
+            CancellationToken probeToken = await probeStarted.Task.WaitAsync(TimeSpan.FromSeconds(2), testToken);
+            submitTcs.SetException(new TaskCanceledException("internal transport timeout"));
+            await Task.Delay(20, testToken);
+            submitted.IsCompleted.ShouldBeFalse();
+            probeToken.IsCancellationRequested.ShouldBeFalse();
+            probeTcs.SetResult(ObservedOperationStatus(operation, submittedMessageId!, CommandStatus.Completed));
+        }
+        else
+        {
+            await clock.WaitForPollAsync(testToken);
+            submitTcs.SetException(new EventStoreGatewayException(409, "retry-guided", retryAfter: "1"));
+            await Task.Delay(20, testToken);
+            submitted.IsCompleted.ShouldBeFalse();
+            clock.Advance(TimeSpan.FromMilliseconds(10));
+        }
+
+        (await submitted.WaitAsync(TimeSpan.FromSeconds(2), testToken)).ShouldBeTrue();
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Stops at the original deadline when an ambiguous submit fault never reaches terminal status.</summary>
+    [Theory]
+    [InlineData("issue")]
+    [InlineData("confirm")]
+    [InlineData("adjust")]
+    public async Task AmbiguousSubmitFaultExpiresAtOriginalDeadline(string operation)
+    {
+        IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<CommandStatusQueryResponse?>(null));
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<SubmitCommandResponse>(
+                new EventStoreGatewayException(409, "retry-guided", retryable: true)));
+        var clock = new PollingTestTimeProvider();
+        long started = clock.GetTimestamp();
+        var service = new MagicLinkDurableSubmissionService(gateway, Options.Create(new MagicLinkSubmissionPollingOptions
+        {
+            Timeout = TimeSpan.FromMilliseconds(40),
+            PollInterval = TimeSpan.FromMilliseconds(10)
+        }), null, clock);
+        CancellationToken testToken = TestContext.Current.CancellationToken;
+        Task<bool> submitted = SubmitObservedOperationAsync(service, operation, testToken);
+
+        for (int poll = 0; poll < 3; poll++)
+        {
+            await clock.WaitForPollAsync(testToken);
+            submitted.IsCompleted.ShouldBeFalse();
+            clock.Advance(TimeSpan.FromMilliseconds(10));
+        }
+
+        await clock.WaitForPollAsync(testToken);
+        submitted.IsCompleted.ShouldBeFalse();
+        clock.Advance(TimeSpan.FromMilliseconds(10));
+
+        (await submitted.WaitAsync(TimeSpan.FromSeconds(2), testToken)).ShouldBeFalse();
+        clock.GetElapsedTime(started).ShouldBe(TimeSpan.FromMilliseconds(40));
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        await gateway.DidNotReceive().ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Terminal non-Completed status cancels an in-flight pending submit without reading the stream.</summary>
+    [Theory]
+    [InlineData("issue", CommandStatus.Rejected)]
+    [InlineData("confirm", CommandStatus.PublishFailed)]
+    [InlineData("adjust", CommandStatus.TimedOut)]
+    public async Task TerminalNonCompletedStatusCancelsPendingSubmitWithoutReadback(
+        string operation, CommandStatus terminalStatus)
+    {
+        IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
+        CancellationToken submitToken = default;
+        var pendingSubmit = new TaskCompletionSource<SubmitCommandResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int statusReads = 0;
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromResult<CommandStatusQueryResponse?>(Interlocked.Increment(ref statusReads) == 1
+                ? null
+                : ObservedOperationStatus(operation, call.ArgAt<string>(1), terminalStatus)));
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                submitToken = call.ArgAt<CancellationToken>(1);
+                return pendingSubmit.Task;
+            });
+
+        (await SubmitObservedOperationAsync(Service(gateway, 500, 10), operation, TestContext.Current.CancellationToken))
+            .ShouldBeFalse();
+
+        submitToken.IsCancellationRequested.ShouldBeTrue();
+        statusReads.ShouldBe(2);
+        await gateway.DidNotReceive().ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Status-read refusal stops observation and cancels pending submit without classifying it as a submit refusal.</summary>
+    [Theory]
+    [InlineData("issue")]
+    [InlineData("confirm")]
+    [InlineData("adjust")]
+    public async Task RefusedStatusReadDuringPendingSubmitStopsAndCancelsPendingSubmit(string operation)
+    {
+        IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
+        CancellationToken submitToken = default;
+        var pendingSubmit = new TaskCompletionSource<SubmitCommandResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int statusReads = 0;
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Interlocked.Increment(ref statusReads) == 1
+                ? Task.FromResult<CommandStatusQueryResponse?>(null)
+                : Task.FromException<CommandStatusQueryResponse?>(new EventStoreGatewayException(403, "status-denied")));
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                submitToken = call.ArgAt<CancellationToken>(1);
+                return pendingSubmit.Task;
+            });
+
+        (await SubmitObservedOperationAsync(Service(gateway, 500, 10), operation, TestContext.Current.CancellationToken))
+            .ShouldBeFalse();
+
+        submitToken.IsCancellationRequested.ShouldBeTrue();
+        statusReads.ShouldBe(2);
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        await gateway.DidNotReceive().ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Propagates pre-cancelled caller tokens before invoking any gateway operation.</summary>
+    [Theory]
+    [InlineData("issue")]
+    [InlineData("confirm")]
+    [InlineData("adjust")]
+    public async Task PreCancelledCallerTokenPropagatesWithoutCallingGateway(string operation)
+    {
+        IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
+        using var caller = new CancellationTokenSource();
+        caller.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() =>
+            SubmitObservedOperationAsync(Service(gateway, 500, 10), operation, caller.Token));
+
+        await gateway.DidNotReceive().GetWorkloadCommandStatusAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await gateway.DidNotReceive().SubmitWorkloadCommandAsync(
+            Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Propagates caller cancellation while submit and probe are in flight and cancels both transport tokens.</summary>
+    [Theory]
+    [InlineData("issue")]
+    [InlineData("confirm")]
+    [InlineData("adjust")]
+    public async Task CallerCancellationDuringInFlightSubmitAndProbePropagatesAndCancelsAllTransportTokens(string operation)
+    {
+        IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
+        var submitTcs = new TaskCompletionSource<SubmitCommandResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var probeTcs = new TaskCompletionSource<CommandStatusQueryResponse?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var probeStarted = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken submitToken = default;
+        int statusReads = 0;
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                if (Interlocked.Increment(ref statusReads) == 1)
+                {
+                    return Task.FromResult<CommandStatusQueryResponse?>(null);
+                }
+
+                probeStarted.TrySetResult(call.ArgAt<CancellationToken>(2));
+                return probeTcs.Task;
+            });
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                submitToken = call.ArgAt<CancellationToken>(1);
+                return submitTcs.Task;
+            });
+
+        CancellationToken testToken = TestContext.Current.CancellationToken;
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(testToken);
+        Task<bool> submitted = SubmitObservedOperationAsync(Service(gateway, 5_000, 10), operation, caller.Token);
+
+        CancellationToken probeToken = await probeStarted.Task.WaitAsync(TimeSpan.FromSeconds(2), testToken);
+        await caller.CancelAsync();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => submitted.WaitAsync(TimeSpan.FromSeconds(2), testToken));
+        submitToken.IsCancellationRequested.ShouldBeTrue();
+        probeToken.IsCancellationRequested.ShouldBeTrue();
+        statusReads.ShouldBe(2);
+        await gateway.DidNotReceive().ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Stops keyed confirm and adjust submissions immediately on definitive refusal without polling.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task KeyedUseStopsImmediatelyOnDefinitiveRefusalWithoutPolling(bool adjust)
+    {
+        CommitMagicLinkUse intent = adjust ? AdjustmentIntent() : Intent();
+        ServerMagicLinkCapabilityState capability = ResolvedCapability(intent);
+        IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<CommandStatusQueryResponse?>(null));
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<SubmitCommandResponse>(
+                new EventStoreGatewayException(403, "keyed-refusal", retryable: false)));
+        var clock = new PollingTestTimeProvider();
+        long started = clock.GetTimestamp();
+        var service = new MagicLinkDurableSubmissionService(gateway, Options.Create(new MagicLinkSubmissionPollingOptions
+        {
+            Timeout = TimeSpan.FromSeconds(5),
+            PollInterval = TimeSpan.FromMilliseconds(10)
+        }), null, clock);
+
+        bool accepted = await service.SubmitKeyedResolvedUseAsync(capability, intent.Action, intent.Adjustment,
+            intent.UsedAtUtc, "keyed-refusal-key", true, TestContext.Current.CancellationToken,
+            adjust ? PriorValues() : null).WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+
+        accepted.ShouldBeFalse();
+        clock.GetElapsedTime(started).ShouldBe(TimeSpan.Zero);
+        await gateway.Received(1).GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        await gateway.DidNotReceive().ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Retries stale stream readback within the original deadline before verifying exact stored evidence.</summary>
+    [Theory]
+    [InlineData("issue")]
+    [InlineData("confirm")]
+    [InlineData("adjust")]
+    public async Task StaleReadbackRetriesWithinOriginalDeadlineBeforeSucceeding(string operation)
+    {
+        IEventStoreGatewayClient gateway = GatewayWithAcceptedSubmission();
+        string? submittedMessageId = null;
+        int statusReads = 0;
+        int streamReads = 0;
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromResult<CommandStatusQueryResponse?>(Interlocked.Increment(ref statusReads) == 1
+                ? null
+                : ObservedOperationStatus(operation, call.ArgAt<string>(1), CommandStatus.Completed)));
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                submittedMessageId = call.ArgAt<SubmitCommandRequest>(0).MessageId;
+                return Task.FromResult(new SubmitCommandResponse(submittedMessageId, MessageId: submittedMessageId));
+            });
+        gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                StreamReadPage valid = ObservedReceiptPage(operation, submittedMessageId!);
+                return Task.FromResult(Interlocked.Increment(ref streamReads) == 1
+                    ? valid with { Events = [] }
+                    : valid);
+            });
+
+        var clock = new PollingTestTimeProvider();
+        var service = new MagicLinkDurableSubmissionService(gateway, Options.Create(new MagicLinkSubmissionPollingOptions
+        {
+            Timeout = TimeSpan.FromMilliseconds(200),
+            PollInterval = TimeSpan.FromMilliseconds(10)
+        }), null, clock);
+        CancellationToken testToken = TestContext.Current.CancellationToken;
+        Task<bool> submitted = SubmitObservedOperationAsync(service, operation, testToken);
+
+        await clock.WaitForPollAsync(testToken);
+        submitted.IsCompleted.ShouldBeFalse();
+        clock.Advance(TimeSpan.FromMilliseconds(10));
+
+        (await submitted.WaitAsync(TimeSpan.FromSeconds(2), testToken)).ShouldBeTrue();
+        streamReads.ShouldBe(2);
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Prevents command submission when caller cancellation or deadline expiration occurs during preflight.</summary>
+    [Theory]
+    [InlineData("issue", true)]
+    [InlineData("issue", false)]
+    [InlineData("confirm", true)]
+    [InlineData("confirm", false)]
+    [InlineData("adjust", true)]
+    [InlineData("adjust", false)]
+    public async Task PreflightCancellationOrDeadlineExpiryPreventsCommandSubmission(string operation, bool cancelCaller)
+    {
+        IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
+        var clock = new PollingTestTimeProvider();
+        TimeSpan timeout = TimeSpan.FromMilliseconds(80);
+        CancellationToken testToken = TestContext.Current.CancellationToken;
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(testToken);
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                if (cancelCaller)
+                {
+                    caller.Cancel();
+                }
+                else
+                {
+                    clock.Advance(timeout);
+                }
+
+                return Task.FromResult<CommandStatusQueryResponse?>(null);
+            });
+        var service = new MagicLinkDurableSubmissionService(gateway, Options.Create(new MagicLinkSubmissionPollingOptions
+        {
+            Timeout = timeout,
+            PollInterval = TimeSpan.FromMilliseconds(10)
+        }), null, clock);
+
+        if (cancelCaller)
+        {
+            await Should.ThrowAsync<OperationCanceledException>(() =>
+                SubmitObservedOperationAsync(service, operation, caller.Token));
+        }
+        else
+        {
+            (await SubmitObservedOperationAsync(service, operation, caller.Token)).ShouldBeFalse();
+        }
+
+        await gateway.Received(1).GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await gateway.DidNotReceive().SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        await gateway.DidNotReceive().ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Propagates caller cancellation when submission simultaneously completes with a definitive refusal.</summary>
+    [Theory]
+    [InlineData("issue")]
+    [InlineData("confirm")]
+    [InlineData("adjust")]
+    public async Task CallerCancellationTakesPrecedenceOverDefinitiveSubmitRefusal(string operation)
+    {
+        IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
+        CancellationToken testToken = TestContext.Current.CancellationToken;
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(testToken);
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<CommandStatusQueryResponse?>(null));
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                caller.Cancel();
+                return Task.FromException<SubmitCommandResponse>(
+                    new EventStoreGatewayException(403, "refused-after-cancel", retryable: false));
+            });
+
+        await Should.ThrowAsync<OperationCanceledException>(() =>
+            SubmitObservedOperationAsync(Service(gateway, 5_000, 10), operation, caller.Token)
+                .WaitAsync(TimeSpan.FromSeconds(2), testToken));
+
+        await gateway.Received(1).GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        await gateway.DidNotReceive().ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Rejects incomplete or altered stored proof even after matching Completed status.</summary>
+    [Theory]
+    [InlineData("issue")]
+    [InlineData("confirm")]
+    [InlineData("adjust")]
+    public async Task BadStoredEvidenceAfterCompletedStatusReturnsFalse(string operation)
+    {
+        IEventStoreGatewayClient gateway = GatewayWithAcceptedSubmission();
+        string? submittedMessageId = null;
+        int statusReads = 0;
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromResult<CommandStatusQueryResponse?>(Interlocked.Increment(ref statusReads) == 1
+                ? null
+                : ObservedOperationStatus(operation, call.ArgAt<string>(1), CommandStatus.Completed)));
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                submittedMessageId = call.ArgAt<SubmitCommandRequest>(0).MessageId;
+                return Task.FromResult(new SubmitCommandResponse(submittedMessageId, MessageId: submittedMessageId));
+            });
+        gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                StreamReadPage valid = ObservedReceiptPage(operation, submittedMessageId!);
+                StreamReadEvent[] tampered = operation == "issue"
+                    ? [valid.Events[0] with { CausationId = "foreign-command" }]
+                    : [valid.Events[0], valid.Events[1] with { MessageId = valid.Events[0].MessageId }];
+                return Task.FromResult(valid with { Events = tampered });
+            });
+
+        (await SubmitObservedOperationAsync(Service(gateway, 500, 10), operation, TestContext.Current.CancellationToken))
+            .ShouldBeFalse();
+        await gateway.Received(1).ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+    }
+
     /// <summary>Stops on an explicit refusal and observes ambiguous failures using the original identity.</summary>
     [Theory]
     [InlineData(400, null, null, true)]
@@ -717,6 +1521,63 @@ public sealed class MagicLinkDurableSubmissionServiceTests
         });
         (await SubmitOperationAsync(Service(gateway, 500, 10), operation, TestContext.Current.CancellationToken)).ShouldBeTrue();
     }
+
+    private static CommandStatusQueryResponse ObservedOperationStatus(
+        string operation, string messageId, CommandStatus status = CommandStatus.Completed)
+        => OperationStatus(operation == "issue" ? "issue" : "use", messageId, status);
+
+    private static CommitMagicLinkUse ObservedUseIntent(string operation)
+        => (operation == "adjust" ? AdjustmentIntent() : Intent()) with { UsedAtUtc = _intentTime };
+
+    private static StreamReadPage ObservedReceiptPage(string operation, string messageId)
+    {
+        var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        if (operation == "issue")
+        {
+            CommitMagicLinkIssue issue = IssueIntent();
+            var evidence = new MagicLinkConfirmationCapabilityIssued(issue.Command.CapabilityId, issue.Tenant,
+                issue.Command.Scope.Contributor, issue.Command.Scope.Target, issue.Command.Scope.ActivityTypeId,
+                issue.Command.Scope.TimeEntryId, issue.Command.Scope.TargetKind, issue.Command.AllowedAction,
+                issue.TokenHash, issue.Command.ExpiresAtUtc, issue.Issuer, issue.IssuedAtUtc, issue.Command.Source, true);
+            var stored = new StreamReadEvent(3, evidence.GetType().FullName!,
+                JsonSerializer.SerializeToUtf8Bytes(evidence, jsonOptions),
+                "json", 1, $"{messageId}-0", messageId, messageId, issue.IssuedAtUtc, "fixture");
+            return new StreamReadPage("tenant-1", "timesheets", issue.Command.CapabilityId.Value, [stored],
+                new StreamReadMetadata(1, null, 3, 3, 1, false, null));
+        }
+
+        CommitMagicLinkUse intent = ObservedUseIntent(operation);
+        var contributor = new PartyReference("contributor-1");
+        var used = new MagicLinkConfirmationCapabilityUsed(intent.CapabilityId, intent.Tenant, contributor,
+            intent.TimeEntryId, intent.UsedAtUtc, new("magic-link", intent.CapabilityId.Value))
+            { OutcomeCategory = intent.Action == MagicLinkUseAction.Confirm ? "confirmed" : "adjusted" };
+        object effect = intent.Action == MagicLinkUseAction.Confirm
+            ? new TimeEntryContributorConfirmed(intent.TimeEntryId, contributor, intent.Tenant, intent.UsedAtUtc,
+                new("magic-link", intent.CapabilityId.Value))
+            : new TimeEntryAdjustedThroughMagicLink(intent.TimeEntryId, intent.Tenant, contributor,
+                intent.UsedAtUtc, ActivityTypeScope.Tenant, PriorValues(), PriorValues() with
+                {
+                    ActivityTypeId = intent.Adjustment!.ActivityTypeId,
+                    ServiceDate = intent.Adjustment.ServiceDate,
+                    DurationMinutes = intent.Adjustment.DurationMinutes,
+                    BillableState = intent.Adjustment.BillableState
+                }, new("magic-link", intent.CapabilityId.Value));
+        StreamReadEvent[] events = new object[] { used, effect }.Select((payload, index) => new StreamReadEvent(
+            index + 2, payload.GetType().FullName!,
+            JsonSerializer.SerializeToUtf8Bytes(payload, payload.GetType(), jsonOptions),
+            "json", 1, $"{messageId}-{index}", messageId, messageId, intent.UsedAtUtc, "fixture")).ToArray();
+        return new StreamReadPage("tenant-1", "timesheets", intent.TimeEntryId.Value, events,
+            new StreamReadMetadata(1, null, 3, 3, 2, false, null));
+    }
+
+    private static Task<bool> SubmitObservedOperationAsync(
+        MagicLinkDurableSubmissionService service, string operation, CancellationToken token)
+        => operation switch
+        {
+            "issue" => service.SubmitIssueAsync(IssueIntent(), "request", token),
+            "adjust" => service.SubmitUseAsync(ObservedUseIntent("adjust"), "request", token, PriorValues()),
+            _ => service.SubmitUseAsync(ObservedUseIntent("confirm"), "request", token)
+        };
 
     private static Task<bool> SubmitOperationAsync(MagicLinkDurableSubmissionService service, string operation, CancellationToken token)
         => operation switch

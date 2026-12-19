@@ -123,6 +123,7 @@ public sealed class MagicLinkDurableSubmissionService(
     {
         ArgumentNullException.ThrowIfNull(intent);
         ArgumentException.ThrowIfNullOrWhiteSpace(requestId);
+        cancellationToken.ThrowIfCancellationRequested();
         string messageId = CreateMessageId(
             $"issue\n{intent.Tenant.TenantId}\n{intent.Command.CapabilityId.Value}\n{requestId}");
         try
@@ -354,73 +355,179 @@ public sealed class MagicLinkDurableSubmissionService(
         {
             status = await ProbeStatusAsync(tenant, messageId, deadlineToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when (IsRetryableGatewayFailure(exception, callerCancellationToken))
+        catch (Exception exception) when (IsRetryableGatewayFailure(exception, deadlineToken))
         {
             // A transient status outage cannot prevent the first submission. Keep the
             // same message identity and require a terminal status plus exact readback.
         }
 
-        if (status is null && !submitIfMissing) return null;
-
-        Task<SubmitCommandResponse>? submission = null;
-        if (status is null)
+        if (status is null && !submitIfMissing)
         {
-            submission = gateway.SubmitWorkloadCommandAsync(new SubmitCommandRequest(
-                messageId, tenant, TimesheetsEventStoreIntegration.DomainName, aggregateId,
-                commandType.FullName!, JsonSerializer.SerializeToElement(intent, commandType, _jsonOptions),
-                CorrelationId: messageId), deadlineToken);
-            // EventStore may commit and expose a terminal status before the submit HTTP response
-            // survives projection delivery. The status and exact stored batch, never this pending
-            // transport response, authorize a successful external response.
-            _ = submission.ContinueWith(static task => _ = task.Exception,
-                CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted,
-                TaskScheduler.Default);
+            return null;
         }
 
-        while (true)
+        using CancellationTokenSource submissionCts = CancellationTokenSource.CreateLinkedTokenSource(deadlineToken);
+        try
         {
-            deadlineToken.ThrowIfCancellationRequested();
-            if (submission is { IsCompleted: true })
+            Task<SubmitCommandResponse>? submission = null;
+            if (status is null)
             {
-                try
+                deadlineToken.ThrowIfCancellationRequested();
+                submission = gateway.SubmitWorkloadCommandAsync(new SubmitCommandRequest(
+                    messageId, tenant, TimesheetsEventStoreIntegration.DomainName, aggregateId,
+                    commandType.FullName!, JsonSerializer.SerializeToElement(intent, commandType, _jsonOptions),
+                    CorrelationId: messageId), submissionCts.Token);
+                // EventStore may commit and expose a terminal status before the submit HTTP response
+                // survives projection delivery. The status and exact stored batch, never this pending
+                // transport response, authorize a successful external response.
+                _ = submission.ContinueWith(static task => _ = task.Exception,
+                    CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted,
+                    TaskScheduler.Default);
+            }
+
+            while (true)
+            {
+                deadlineToken.ThrowIfCancellationRequested();
+                if (submission is { IsCompleted: true })
                 {
-                    SubmitCommandResponse accepted = await submission.ConfigureAwait(false);
-                    if (accepted.MessageId != messageId)
+                    if (ShouldStopAfterCompletedSubmission(
+                        submission, messageId, callerCancellationToken, deadlineToken))
                     {
                         return null;
                     }
+
+                    submission = null;
                 }
-                catch (Exception) when (!callerCancellationToken.IsCancellationRequested)
+
+                if (IsTerminalStatus(status))
                 {
-                    // Any failed submit response has an unknown commit outcome, including an HTTP
-                    // resilience timeout. Only terminal status plus exact readback can prove success.
+                    return status;
                 }
 
-                submission = null;
-            }
+                using (CancellationTokenSource probeCts = CancellationTokenSource.CreateLinkedTokenSource(deadlineToken))
+                {
+                    Task<CommandStatusQueryResponse?> probeTask = ProbeStatusAsync(tenant, messageId, probeCts.Token);
+                    _ = probeTask.ContinueWith(static task => _ = task.Exception,
+                        CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted,
+                        TaskScheduler.Default);
+                    try
+                    {
+                        if (submission is not null && !probeTask.IsCompleted)
+                        {
+                            Task completed = await Task.WhenAny(probeTask, submission).ConfigureAwait(false);
+                            if (ReferenceEquals(completed, submission) && !probeTask.IsCompleted)
+                            {
+                                if (ShouldStopAfterCompletedSubmission(
+                                    submission, messageId, callerCancellationToken, deadlineToken))
+                                {
+                                    probeCts.Cancel();
+                                    return null;
+                                }
 
-            if (status?.Status is nameof(CommandStatus.Completed) or nameof(CommandStatus.Rejected)
-                or nameof(CommandStatus.PublishFailed) or nameof(CommandStatus.TimedOut))
-            {
-                return status;
-            }
+                                submission = null;
+                            }
+                        }
 
-            try
-            {
-                status = await ProbeStatusAsync(tenant, messageId, deadlineToken).ConfigureAwait(false);
-            }
-            catch (Exception exception) when (IsRetryableGatewayFailure(exception, callerCancellationToken))
-            {
-                status = null;
-            }
+                        status = await probeTask.ConfigureAwait(false);
+                    }
+                    catch (Exception exception) when (IsRetryableGatewayFailure(exception, deadlineToken))
+                    {
+                        status = null;
+                    }
+                    finally
+                    {
+                        probeCts.Cancel();
+                    }
+                }
 
-            if (status?.Status is nameof(CommandStatus.Completed) or nameof(CommandStatus.Rejected)
-                or nameof(CommandStatus.PublishFailed) or nameof(CommandStatus.TimedOut))
-            {
-                return status;
-            }
+                if (IsTerminalStatus(status))
+                {
+                    return status;
+                }
 
-            await Task.Delay(_polling.PollInterval, _clock, deadlineToken).ConfigureAwait(false);
+                if (submission is { IsCompleted: true })
+                {
+                    if (ShouldStopAfterCompletedSubmission(
+                        submission, messageId, callerCancellationToken, deadlineToken))
+                    {
+                        return null;
+                    }
+
+                    submission = null;
+                }
+
+                deadlineToken.ThrowIfCancellationRequested();
+                using (CancellationTokenSource delayCts = CancellationTokenSource.CreateLinkedTokenSource(deadlineToken))
+                {
+                    Task delayTask = Task.Delay(_polling.PollInterval, _clock, delayCts.Token);
+                    _ = delayTask.ContinueWith(static task => _ = task.Exception,
+                        CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted,
+                        TaskScheduler.Default);
+                    try
+                    {
+                        if (submission is not null && !delayTask.IsCompleted)
+                        {
+                            Task completed = await Task.WhenAny(delayTask, submission).ConfigureAwait(false);
+                            if (ReferenceEquals(completed, submission))
+                            {
+                                if (ShouldStopAfterCompletedSubmission(
+                                    submission, messageId, callerCancellationToken, deadlineToken))
+                                {
+                                    delayCts.Cancel();
+                                    return null;
+                                }
+
+                                submission = null;
+                            }
+                        }
+
+                        await delayTask.ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        delayCts.Cancel();
+                    }
+                }
+            }
+        }
+        finally
+        {
+            submissionCts.Cancel();
+        }
+    }
+
+    private static bool IsTerminalStatus(CommandStatusQueryResponse? status)
+        => status?.Status is nameof(CommandStatus.Completed) or nameof(CommandStatus.Rejected)
+            or nameof(CommandStatus.PublishFailed) or nameof(CommandStatus.TimedOut);
+
+    private static bool ShouldStopAfterCompletedSubmission(
+        Task<SubmitCommandResponse> submission,
+        string messageId,
+        CancellationToken callerCancellationToken,
+        CancellationToken deadlineToken)
+    {
+        try
+        {
+            SubmitCommandResponse accepted = submission.GetAwaiter().GetResult();
+            callerCancellationToken.ThrowIfCancellationRequested();
+            deadlineToken.ThrowIfCancellationRequested();
+            return accepted.MessageId != messageId;
+        }
+        catch (EventStoreGatewayException exception) when (IsDefinitiveSubmitRefusal(exception))
+        {
+            callerCancellationToken.ThrowIfCancellationRequested();
+            deadlineToken.ThrowIfCancellationRequested();
+            return true;
+        }
+        catch (Exception) when (callerCancellationToken.IsCancellationRequested || deadlineToken.IsCancellationRequested)
+        {
+            callerCancellationToken.ThrowIfCancellationRequested();
+            deadlineToken.ThrowIfCancellationRequested();
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
         }
     }
 
@@ -447,6 +554,15 @@ public sealed class MagicLinkDurableSubmissionService(
         return await gateway.ReadWorkloadStreamAsync(request, readback.Token)
             .WaitAsync(readback.Token).ConfigureAwait(false);
     }
+
+    /// <summary>Identifies explicit gateway submit refusals that cannot succeed through later polling.</summary>
+    internal static bool IsDefinitiveSubmitRefusal(EventStoreGatewayException exception)
+        => exception is
+        {
+            StatusCode: 400 or 401 or 403 or 404 or 405 or 409 or 413 or 415 or 422,
+            Retryable: not true,
+            RetryAfter: null
+        };
 
     /// <summary>Identifies recoverable transport failures while preserving caller cancellation.</summary>
     internal static bool IsRetryableGatewayFailure(
@@ -724,8 +840,7 @@ public sealed class MagicLinkDurableSubmissionService(
                     && accepted.CorrelationId == messageId
                     && accepted.ResultPayloadOmissionReason is null or ResultPayloadOmissionReason.InFlight;
             }
-            catch (EventStoreGatewayException exception) when (exception is
-                { StatusCode: 400 or 401 or 403 or 404 or 405 or 409 or 413 or 415 or 422, Retryable: not true, RetryAfter: null })
+            catch (EventStoreGatewayException exception) when (IsDefinitiveSubmitRefusal(exception))
             {
                 // A retryable conflict carries retry guidance. Other explicit submit refusals
                 // cannot be repaired by polling the status for a command the gateway refused.
