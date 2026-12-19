@@ -2,7 +2,7 @@
 
 ## Work during the deployment hold
 
-On 2026-12-19 the three deployment stories remain blocked. The local bugs below are open and unassigned. Their [verification limits](tickets/epic-external-contributor-confirmation/epic-external-contributor-confirmation.md#local-verification-during-the-deployment-hold) preserve every deployment gate.
+On 2026-12-19 the three deployment stories remain blocked. The three local bugs below have been implemented locally (DW-207 and DW-214 are marked done; DW-213 is built in commit `54a2110`, code-reviewed with follow-up test patches, and awaiting closure sign-off). Their [verification limits](tickets/epic-external-contributor-confirmation/epic-external-contributor-confirmation.md#local-verification-during-the-deployment-hold) preserve every deployment gate.
 
 | Order | Local ticket | Local check |
 | --- | --- | --- |
@@ -2157,6 +2157,8 @@ severity: medium
 reason: The recording receiver rejects non-UTC timestamps but accepts the default value, which automatic submission can persist. The HTTP recording service rejects default timestamps and projection validation requires a nondefault timestamp on a submitted event.
 status: open
 
+disposition: Commit `54a2110` implemented the default-timestamp check in `MagicLinkEventStoreDomainProcessor.ProcessRecordAsync` (Ticket 3.8 `status: built`), and 2026-12-19 code-review test patches added permanent processor-to-projection replay and strengthened Server/Projections assertions; awaiting user sign-off to mark Ticket 3.8 and DW-213 done.
+
 ### DW-214: Classify definitive refusals during magic-link issue and use
 
 origin: Epic 6 deferred batch code review, 2026-11-29
@@ -2195,3 +2197,9 @@ The two Python suites passed 52 and 321 tests respectively.
   evidence: A disposable variant of RecoveredReceiptBindsRedactedCorrectionRowsAndSnapshotIndependentlyOfCsv returned different historical correction reasons ending in U+D800 and U+DC00 on the same request. The in-memory reader supplied unpaired surrogates, JSON replaced both with U+FFFD, and the CSV omitted the reason. The two exports matched one persisted receipt. This behavior predates the receipt validation changes.
   status: resolved 2026-12-19
   resolution: Generation rejects lone surrogates in the redacted rows before either digest or recorder call. The [Story 6.2 regression](tickets/epic-qualify-project-time-and-finance-evidence/tickets/story-require-a-durable-audit-before-delivering-finance-output-plan.md#redacted-row-utf-16) checks both malformed reasons against an empty owner and a committed receipt for literal U+FFFD.
+
+## Deferred from: code review of bug-direct-recording-accepts-a-default-submission-timestamp-plan (2026-12-19)
+
+- **High** — `TimeEntry.ValidateSubmission` (`src/Hexalith.Timesheets.Server/TimeEntries/TimeEntry.cs:704-707`) checks only `submittedAtUtc.Offset != TimeSpan.Zero` and omits `submittedAtUtc == default` (unlike `ValidateExternalConfirmation` at line 1023). Any direct caller of `TimeEntry.Handle(SubmitTimeEntriesForApproval, ...)`, `TimeEntrySubmissionCommandService.SubmitAsync`, or `ExternalContributionCommandService.SubmitAsync` can emit a `TimeEntrySubmitted` event with `SubmittedAtUtc == default` that `TimeEntryEvidenceProjectionHandler.ValidateEvidence` (`line 794`) rejects, blocking projection replay. Pre-existing omission outside commit `54a2110` and Ticket 3.8's `ProcessRecordAsync` receiver scope.
+- **High** — Sibling magic-link direct-command handlers in `MagicLinkEventStoreDomainProcessor` (`ProcessUseAsync` at line 210, `ProcessIssueAsync` at line 516, `ProcessTransitionAsync` at line 576) and downstream validators (`MagicLinkConfirmationCapability.cs:306,340,380`, `TimeEntry.cs:1138`) check only `.Offset != TimeSpan.Zero` and omit `== default`. Direct EventStore dispatch of `CommitMagicLinkIssue`, `CommitMagicLinkUse` (`Adjust`), or `CommitMagicLinkTransition` (`Revoke`) with `default` timestamps persists events that `MagicLinkConfirmationCapabilityProjectionHandler.cs:1278-1299` and `TimeEntryEvidenceProjectionHandler.cs:804` reject, blocking projection replay. Pre-existing omission outside commit `54a2110` and Ticket 3.8's direct-recording scope.
+- **Medium** — `MagicLinkEventStoreDomainProcessor.ProcessRecordAsync` (`src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkEventStoreDomainProcessor.cs:341`, shared with sibling `ProcessUseAsync`/`ProcessExportAsync`/`ProcessIssueAsync`/`ProcessTransitionAsync`) deserializes payloads with permissive `_jsonOptions` instead of `_strictJsonOptions` (`AllowDuplicateProperties = false`, `RespectRequiredConstructorParameters = true`), allowing duplicate JSON properties (last-wins) and omitted required constructor parameters rather than failing closed like `ProcessConfirmationAsync` (`line 425`) and `ProjectTimeEntryEventStoreReceiver` (`lines 36-40`). Pre-existing outside Ticket 3.8's timestamp fix.

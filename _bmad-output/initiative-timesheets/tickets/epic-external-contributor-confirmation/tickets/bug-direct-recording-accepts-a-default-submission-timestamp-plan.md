@@ -65,3 +65,24 @@ Run in a disposable workspace under `run-with-temp`. Reproduce the default failu
 - `tests/Hexalith.Timesheets.Server.Tests/bin/Debug/net11.0/Hexalith.Timesheets.Server.Tests -class Hexalith.Timesheets.Server.Tests.MagicLinkEventStoreDomainProcessorTests` covers both policies with default, UTC epoch and the same epoch at +01:00, plus authority controls.
 - `tests/Hexalith.Timesheets.Projections.Tests/bin/Debug/net11.0/Hexalith.Timesheets.Projections.Tests -class Hexalith.Timesheets.Projections.Tests.TimeEntryEvidenceProjectionHandlerTests` checks stored rows and lineage.
 - Run each of the six Debug test executables individually, then `python3 scripts/check_magic_link_apphost_guards.py --configuration-only`. Require zero failures and report any skips separately.
+
+## Code Review
+
+### 2026-12-19
+
+> **Code review complete.** 0 `decision-needed`, 4 `patch`, 3 `defer`, 4 rejected.
+
+- [x] [Review][Patch] Add permanent cross-boundary processor-to-projection regression test replaying `MagicLinkEventStoreDomainProcessor.ProcessAsync` output through `TimeEntryEvidenceProjectionHandler.ProjectAsync` [tests/Hexalith.Timesheets.IntegrationTests/Hexalith.Timesheets.IntegrationTests.csproj:21]
+- [x] [Review][Patch] Strengthen `MagicLinkEventStoreDomainProcessorTests` with pre-catalog/authorization short-circuit assertions, `Draft` actor/stale cases, negative-offset/null-state/missing-JSON-field inputs, and `TimeEntrySubmissionId`/`owner.SubmittedAtUtc` checks [tests/Hexalith.Timesheets.Server.Tests/MagicLinkEventStoreDomainProcessorTests.cs:722]
+- [x] [Review][Patch] Strengthen `TimeEntryEvidenceProjectionHandlerTests` to assert `entry.ExternalSource`, `entry.TimeEntryId`, and `entry.Contributor`, add Draft-only direct-recording replay, and verify rejection invariance against an existing entry [tests/Hexalith.Timesheets.Projections.Tests/TimeEntryEvidenceProjectionHandlerTests.cs:746]
+- [x] [Review][Patch] Reconcile DW-213 tracking status in `deferred-work.md` so it no longer describes Ticket 8 as open and unassigned after commit `54a2110` built it [_bmad-output/initiative-timesheets/deferred-work.md:5]
+- [x] [Review][Defer] Reject `default` `submittedAtUtc` in `TimeEntry.ValidateSubmission` so direct aggregate and submission-service callers cannot emit unprojectable `TimeEntrySubmitted` events [src/Hexalith.Timesheets.Server/TimeEntries/TimeEntry.cs:704] — deferred: pre-existing omission outside commit `54a2110` and Ticket 3.8's `ProcessRecordAsync` receiver scope.
+- [x] [Review][Defer] Reject `default` timestamps in sibling magic-link direct-command handlers (`ProcessUseAsync`, `ProcessIssueAsync`, `ProcessTransitionAsync`) and downstream validators (`MagicLinkConfirmationCapability`, `TimeEntry.ValidateExternalAdjustment`) [src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkEventStoreDomainProcessor.cs:210] — deferred: pre-existing omission outside commit `54a2110` and Ticket 3.8's direct-recording scope.
+- [x] [Review][Defer] Deserialize `CommitTimeEntryRecord` (and sibling direct command payloads) with `_strictJsonOptions` instead of permissive `_jsonOptions` in `MagicLinkEventStoreDomainProcessor` [src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkEventStoreDomainProcessor.cs:341] — deferred: pre-existing permissive JSON deserialization shared across sibling `Process*Async` handlers, outside Ticket 3.8's timestamp fix.
+
+#### Rejected
+
+- **False** (`R3`, `blind-hunter`): Post-dispatch `SubmittedAtUtc`/`TimeEntrySubmissionId` check in `ProcessRecordAsync` (`MagicLinkEventStoreDomainProcessor.cs:407-413`) — refuted because `ProcessRecordAsync` validates non-default UTC `intent.SubmittedAtUtc` and non-whitespace `ExternalRequestId` before calling sealed `ExternalContributionCommandService` -> sealed `TimeEntrySubmissionCommandService` -> static `TimeEntry.Handle`, making a mismatched emitted event unreachable.
+- **False** (`R12`, `intent-alignment`): Missing HTTP timestamp and EventStore route/actor tests in this diff — refuted because `TimeEntryRecordSubmissionServiceTests`, `CommandRouteCatalogDiscoveryTests`, and `ExternalContributionRecordingPersistenceTests` already cover those untouched surfaces, and Ticket 3.8 explicitly scopes new tests to `MagicLinkEventStoreDomainProcessorTests` and `TimeEntryEvidenceProjectionHandlerTests`.
+- **Low** (`R9`, `blind-hunter`): Ticket 9 (DW-207) and Ticket 10 (DW-214) specs bundled in commit `54a2110` — rejected because the commit message discloses the backlog tracking and `54a2110` is already 4 commits behind `HEAD` on `main`, so splitting it would require rewriting `main` history for zero runtime benefit.
+- **Low** (`R15`, `intent-alignment`): Diff artifact scope extends to DW-207 and DW-214 backlog docs — rejected for the same reason as `R9` (procedural commit-hygiene issue on an already-merged commit behind `HEAD`).

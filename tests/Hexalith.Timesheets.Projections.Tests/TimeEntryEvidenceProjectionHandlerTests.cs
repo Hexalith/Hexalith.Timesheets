@@ -753,6 +753,50 @@ public sealed class TimeEntryEvidenceProjectionHandlerTests
         store.HasValue.ShouldBeFalse();
     }
 
+    /// <summary>A refused direct recording leaves pre-existing projected evidence unchanged.</summary>
+    [Fact]
+    public async Task DirectRecordingRejectionLeavesExistingEvidenceUnchanged()
+    {
+        var store = new TestStore();
+        var handler = new TimeEntryEvidenceProjectionHandler(store);
+        TimeEntryRecorded recorded = Recorded() with { ExternalSource = new("external", "source-1") };
+        (await handler.ProjectAsync(Request(Event(1, new StoredTimeEntryRecorded(recorded))),
+            "initial", TestContext.Current.CancellationToken)).Status.ShouldBe(ProjectionDispatchStatus.Completed);
+
+        (await handler.ProjectAsync(Request(Event(2, new MagicLinkCommitRejected())),
+            "rejected-after-recorded", TestContext.Current.CancellationToken))
+            .Status.ShouldBe(ProjectionDispatchStatus.Completed);
+
+        store.Keys.ShouldHaveSingleItem();
+        TimeEntryEvidenceReadModel entry = store.Get();
+        entry.TimeEntryId.ShouldBe(recorded.TimeEntryId);
+        entry.Contributor.ShouldBe(recorded.Contributor);
+        entry.ExternalSource.ShouldBe(recorded.ExternalSource);
+        entry.ApprovalState.ShouldBe(TimeEntryApprovalState.Draft);
+        entry.EventLineage.Select(item => (item.EventName, item.Ordinal)).ShouldBe(
+            [(nameof(TimeEntryRecorded), 1L)]);
+    }
+
+    /// <summary>Replays a Draft direct recording as one entry preserving its external source.</summary>
+    [Fact]
+    public async Task DirectRecordingDraftReplaysSingleRecordedEntryWithExternalSource()
+    {
+        var store = new TestStore();
+        var handler = new TimeEntryEvidenceProjectionHandler(store);
+        TimeEntryRecorded recorded = Recorded() with { ExternalSource = new("external", "source-1") };
+        (await handler.ProjectAsync(Request(Event(1, new StoredTimeEntryRecorded(recorded))),
+            "draft", TestContext.Current.CancellationToken)).Status.ShouldBe(ProjectionDispatchStatus.Completed);
+
+        store.Keys.ShouldHaveSingleItem();
+        TimeEntryEvidenceReadModel entry = store.Get();
+        entry.TimeEntryId.ShouldBe(recorded.TimeEntryId);
+        entry.Contributor.ShouldBe(recorded.Contributor);
+        entry.ExternalSource.ShouldBe(recorded.ExternalSource);
+        entry.ApprovalState.ShouldBe(TimeEntryApprovalState.Draft);
+        entry.EventLineage.Select(item => (item.EventName, item.Ordinal)).ShouldBe(
+            [(nameof(TimeEntryRecorded), 1L)]);
+    }
+
     /// <summary>Replays the external UTC recording and automatic submission as a single entry.</summary>
     [Fact]
     public async Task DirectRecordingAtUnixEpochReplaysSubmittedWithBothEvents()
@@ -772,6 +816,9 @@ public sealed class TimeEntryEvidenceProjectionHandlerTests
 
         store.Keys.ShouldHaveSingleItem();
         TimeEntryEvidenceReadModel entry = store.Get();
+        entry.TimeEntryId.ShouldBe(recorded.TimeEntryId);
+        entry.Contributor.ShouldBe(recorded.Contributor);
+        entry.ExternalSource.ShouldBe(recorded.ExternalSource);
         entry.ApprovalState.ShouldBe(TimeEntryApprovalState.Submitted);
         entry.EventLineage.Select(item => (item.EventName, item.Ordinal)).ShouldBe(
             [(nameof(TimeEntryRecorded), 1L), (nameof(TimeEntrySubmitted), 2L)]);
