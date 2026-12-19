@@ -3,7 +3,7 @@ title: 'Time Entry submission accepts a default UTC timestamp'
 type: bugfix
 ticket: 1
 created: '2026-12-19'
-status: built
+status: done
 baseline_revision: 'b94f0ee1faa9547d574daaa7c44d53c17e9f0702'
 route: oneshot
 route_source: auto
