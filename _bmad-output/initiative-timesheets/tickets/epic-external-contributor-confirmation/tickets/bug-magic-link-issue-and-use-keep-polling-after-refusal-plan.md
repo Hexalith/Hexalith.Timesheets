@@ -3,7 +3,7 @@ title: 'Magic-link issue and use keep polling after refusal'
 type: bugfix
 ticket: 10
 created: '2026-12-19'
-status: built
+status: done
 baseline_revision: 'ff1bc336c90b32c653adcb0c162c50470b86416c'
 route: full
 route_source: auto

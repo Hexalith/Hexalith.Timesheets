@@ -2163,9 +2163,9 @@ origin: Epic 6 deferred batch code review, 2026-11-29
 location: src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkDurableSubmissionService.cs
 severity: medium
 reason: The separate issue and use observer can still poll until timeout after an immediate definitive gateway refusal. It also allows status observation while an acknowledgement is outstanding.
-status: open
+status: done 2026-12-19
 
-disposition: Preserve issue and use cancellation, polling and exact readback while qualifying definitive refusals on both paths.
+resolution: Commit 4f8756a4eeae3244f4d2463f188983b5494fbb30 (PR #4, merged as 18378491ecd7853d54a07ae6db897692de4ec3f2) shares the DW-202 definitive submit-refusal predicate inside `MagicLinkDurableSubmissionService.SubmitAndObserveStatusAsync` for immediate and raced submit completions, cancels outstanding submit, probe, and delay transport work when observation ends, and adds pre-dispatch deadline/caller cancellation checks while preserving concurrent observation for pending/ambiguous acknowledgements, exact readback, keyed retry idempotency, and opaque HTTP 403 responses. All 173 `MagicLinkDurableSubmissionServiceTests` cases, the 3 in-process HTTP refusal parity cases (`DefinitiveSubmitRefusalReturnsOpaqueForbiddenWithoutPollingOrDisclosure`), the full six-suite local run, and compiled AppHost guards passed. DW-211 and the deployed acceptance gates remain open separately.
 
 ### Batch verification
 
