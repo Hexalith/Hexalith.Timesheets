@@ -83,3 +83,39 @@ after = []
 hitl = false
 risk = "high"
 v6_key = "3-7-prove-magic-link-no-disclosure-at-the-http-boundary"
+
+[[entry]]
+id = 8
+type = "bug"
+title = "Direct recording accepts a default submission timestamp"
+description = "DW-213 protects external submissions from a timestamp that prevents projection. Reject invalid instants before recording any entry facts."
+verify = "Compare default, non-UTC and valid UTC submissions on empty owners. Inspect the ordered events and replay the valid pair into the evidence projection."
+covers = ["R2", "R4"]
+after = []
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 9
+type = "bug"
+title = "Recording reports success after publication fails"
+description = "DW-207 prevents a stored batch from overriding an explicit PublishFailed acknowledgement when command status is missing."
+verify = "Compare PublishFailed and InFlight under the same identity and deadline. Check the HTTP result, outcome log and owner history against a verified completion."
+covers = ["R2", "R4", "R5"]
+after = []
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 10
+type = "bug"
+title = "Magic-link issue and use keep polling after refusal"
+description = "DW-214 ends observation on definitive refusal while preserving bounded recovery for uncertain issuance, confirmation and adjustment."
+verify = "Count probes after an immediate refusal. Race a pending acknowledgement against status, cancellation and exact owner evidence for each operation."
+covers = ["R3", "R4", "R5"]
+after = []
+hitl = false
+risk = "medium"
+refine = true

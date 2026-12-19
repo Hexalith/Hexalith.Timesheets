@@ -218,7 +218,8 @@ public sealed class MagicLinkEventStoreDomainProcessorTests
         MagicLinkConfirmationCapabilityCommandService Service, ExternalContributionCommandService External,
         ITimesheetsAccessGuard Guard) ExpiryDependencies(bool partyAllowed,
             MagicLinkConfirmationCapabilityIssued? issuance = null, ActivityTypeCatalogReadModel? catalog = null,
-            Func<ActivityTypeCatalogReadModel?>? readCatalog = null)
+            Func<ActivityTypeCatalogReadModel?>? readCatalog = null,
+            TimeEntryApprovalState initialApprovalState = TimeEntryApprovalState.Draft)
     {
         IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
         var issued = issuance ?? Issued() with { TargetKind = MagicLinkTargetKind.ProposedTimeEntry };
@@ -239,7 +240,7 @@ public sealed class MagicLinkEventStoreDomainProcessorTests
             .Returns(partyAllowed ? TimesheetsAuthorizationDecision.Allowed()
                 : TimesheetsAuthorizationDecision.Denied(TimesheetsDenialCategory.UnconfiguredPolicy, "Denied"));
         var external = new ExternalContributionCommandService(new(guard), new(guard), guard,
-            ExternalContributionPolicyOptions.Default);
+            new ExternalContributionPolicyOptions { InitialApprovalState = initialApprovalState });
         return (loader, new(guard, tokens, external), external, guard);
     }
 
@@ -716,6 +717,82 @@ public sealed class MagicLinkEventStoreDomainProcessorTests
         owner.IsRecorded.ShouldBeTrue();
         owner.ServiceDate.ShouldBe(command.ServiceDate);
         owner.BillableState.ShouldBe(billableState);
+    }
+
+    /// <summary>Invalid instants and unverified recording contexts leave the entire owner empty.</summary>
+    [Theory]
+    [InlineData(TimeEntryApprovalState.Draft, "default")]
+    [InlineData(TimeEntryApprovalState.Submitted, "default")]
+    [InlineData(TimeEntryApprovalState.Draft, "offset")]
+    [InlineData(TimeEntryApprovalState.Submitted, "offset")]
+    [InlineData(TimeEntryApprovalState.Submitted, "actor")]
+    [InlineData(TimeEntryApprovalState.Submitted, "stale")]
+    public async Task DirectRecordingRejectsInvalidTimestampOrContext(TimeEntryApprovalState policy, string scenario)
+    {
+        DateTimeOffset instant = scenario switch
+        {
+            "default" => default,
+            "offset" => DateTimeOffset.UnixEpoch.ToOffset(TimeSpan.FromHours(1)),
+            _ => DateTimeOffset.UnixEpoch
+        };
+        var owner = new TimeEntryState();
+        DomainResult result = await RecordDirectlyAsync(owner, policy, instant,
+            mismatchedActor: scenario == "actor", staleCatalog: scenario == "stale");
+
+        result.IsRejection.ShouldBeTrue();
+        owner.Apply(result.Events.ShouldHaveSingleItem().ShouldBeOfType<MagicLinkCommitRejected>());
+        owner.IsRecorded.ShouldBeFalse();
+        owner.TimeEntryId.ShouldBeNull();
+        owner.ApprovalState.ShouldBe(TimeEntryApprovalState.Unknown);
+        owner.TimeEntrySubmissionId.ShouldBeNull();
+    }
+
+    /// <summary>A UTC recording preserves the source and submits exactly once when required by policy.</summary>
+    [Theory]
+    [InlineData(TimeEntryApprovalState.Draft)]
+    [InlineData(TimeEntryApprovalState.Submitted)]
+    public async Task DirectRecordingPreservesUtcAndAppliesPolicy(TimeEntryApprovalState policy)
+    {
+        var owner = new TimeEntryState();
+        DomainResult result = await RecordDirectlyAsync(owner, policy, DateTimeOffset.UnixEpoch);
+
+        result.IsRejection.ShouldBeFalse();
+        result.Events.Count.ShouldBe(policy == TimeEntryApprovalState.Submitted ? 2 : 1);
+        owner.Apply(result.Events[0].ShouldBeOfType<StoredTimeEntryRecorded>());
+        owner.ExternalSource.ShouldBe(new ExternalContributionSource("external", "source-1"));
+        owner.ApprovalState.ShouldBe(TimeEntryApprovalState.Draft);
+        if (policy == TimeEntryApprovalState.Submitted)
+        {
+            var submitted = result.Events[1].ShouldBeOfType<StoredTimeEntrySubmitted>();
+            submitted.Event.TimeEntryId.ShouldBe(Recorded().TimeEntryId);
+            submitted.Event.Tenant.ShouldBe(new TenantReference("tenant-1"));
+            submitted.Event.Submitter.ShouldBe(Recorded().Contributor);
+            submitted.Event.SubmittedAtUtc.EqualsExact(DateTimeOffset.UnixEpoch).ShouldBeTrue();
+            owner.Apply(submitted);
+            owner.ApprovalState.ShouldBe(TimeEntryApprovalState.Submitted);
+        }
+    }
+
+    private static async Task<DomainResult> RecordDirectlyAsync(TimeEntryState owner, TimeEntryApprovalState policy,
+        DateTimeOffset instant, bool mismatchedActor = false, bool staleCatalog = false)
+    {
+        TimeEntryRecorded recorded = Recorded();
+        var catalog = new ActivityTypeCatalogReadModel([new(recorded.ActivityTypeId, ActivityTypeScope.Tenant,
+            null, "Delivery", true, BillableState.Billable)],
+            staleCatalog ? ProjectionFreshnessMetadata.Stale() : ProjectionFreshnessMetadata.Fresh);
+        var (loader, service, external, _) = ExpiryDependencies(true, catalog: catalog, initialApprovalState: policy);
+        var processor = new MagicLinkEventStoreDomainProcessor(loader, service, external, TimeProvider.System);
+        var command = new SubmitExternalTimeEntry(recorded.TimeEntryId, recorded.Target, recorded.Contributor,
+            recorded.ActivityTypeId, recorded.ServiceDate, recorded.DurationMinutes, recorded.BillableState,
+            new("external", "source-1"));
+        var intent = new CommitTimeEntryRecord(command, new("tenant-1"), recorded.Contributor, instant);
+        CommandEnvelope envelope = Envelope(typeof(CommitTimeEntryRecord).FullName!) with
+        {
+            AggregateId = command.TimeEntryId.Value,
+            UserId = mismatchedActor ? "actor-2" : recorded.Contributor.PartyId,
+            Payload = JsonSerializer.SerializeToUtf8Bytes(intent, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+        };
+        return await processor.ProcessAsync(envelope, owner, TestContext.Current.CancellationToken);
     }
 
     /// <summary>A verified non-period owner command cannot write a domain event or a rejection into a period journal.</summary>

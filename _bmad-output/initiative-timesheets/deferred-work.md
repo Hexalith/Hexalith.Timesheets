@@ -2,13 +2,13 @@
 
 ## Work during the deployment hold
 
-On 2026-12-19 the three remaining stories require an authorized deployment. These open findings can be tested locally. They are candidates for refinement, with no work started or assigned.
+On 2026-12-19 the three deployment stories remain blocked. The local bugs below are open and unassigned. Their [verification limits](tickets/epic-external-contributor-confirmation/epic-external-contributor-confirmation.md#local-verification-during-the-deployment-hold) preserve every deployment gate.
 
-| Order | Candidate | Local check |
+| Order | Local ticket | Local check |
 | --- | --- | --- |
-| 1 | [DW-213 · Direct recording timestamps](#dw-213-validate-direct-recording-submission-timestamps) | Send default and non-UTC instants through the direct receiver with automatic submission. Verify zero owner events. A valid UTC control should record and submit once. Start here because a stored default instant can prevent projection. |
-| 2 | [DW-207 · Explicit publication failure](#dw-207-honor-explicit-publishfailed-result-omission-on-recording-submissions) | With command status unavailable, verify that an explicit publication failure cannot become a success from stored events alone. Compare an in-flight response under the same deadline and identity. |
-| 3 | [DW-214 · Magic-link refusals](#dw-214-classify-definitive-refusals-during-magic-link-issue-and-use) | For issue and use, distinguish definitive refusal from ambiguous transport failure. Check prompt termination on refusal, bounded observation on uncertainty, cancellation and exact readback without duplicate effects. |
+| 1 | [DW-213 · Direct recording timestamps](tickets/epic-external-contributor-confirmation/tickets/bug-direct-recording-accepts-a-default-submission-timestamp.md) | Send default and non-UTC instants through the direct receiver with automatic submission. Verify zero owner events. A valid UTC control should record and submit once. Start here because a stored default instant can prevent projection. |
+| 2 | [DW-207 · Explicit publication failure](tickets/epic-external-contributor-confirmation/tickets/bug-recording-reports-success-after-publication-fails.md) | With command status unavailable, verify that an explicit publication failure cannot become a success from stored events alone. Compare an in-flight response under the same deadline and identity. |
+| 3 | [DW-214 · Magic-link refusals](tickets/epic-external-contributor-confirmation/tickets/bug-magic-link-issue-and-use-keep-polling-after-refusal.md) | For issue and use, distinguish definitive refusal from ambiguous transport failure. Check prompt termination on refusal, bounded observation on uncertainty, cancellation and exact readback without duplicate effects. |
 
 In parallel, refresh the managed project guidance against the [route inventory](../../docs/ci-cd.md), [AppHost SDK](../../src/Hexalith.Timesheets.AppHost/Hexalith.Timesheets.AppHost.csproj) and [initiative](initiative-timesheets.md). The guidance still points to the former planning folder, ten commands and SDK 17.0.0. The repository has twelve commands, five named projections, one query and AppHost SDK 17.0.1.
 

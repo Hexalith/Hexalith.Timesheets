@@ -742,6 +742,41 @@ public sealed class TimeEntryEvidenceProjectionHandlerTests
             TestContext.Current.CancellationToken)).Value.ShouldBeNull();
     }
 
+    /// <summary>A refused recording contributes no Time Entry evidence.</summary>
+    [Fact]
+    public async Task DirectRecordingRejectionLeavesEvidenceEmpty()
+    {
+        var store = new TestStore();
+        var handler = new TimeEntryEvidenceProjectionHandler(store);
+        (await handler.ProjectAsync(Request(Event(1, new MagicLinkCommitRejected())),
+            "rejected", TestContext.Current.CancellationToken)).Status.ShouldBe(ProjectionDispatchStatus.AlreadyCompleted);
+        store.HasValue.ShouldBeFalse();
+    }
+
+    /// <summary>Replays the external UTC recording and automatic submission as a single entry.</summary>
+    [Fact]
+    public async Task DirectRecordingAtUnixEpochReplaysSubmittedWithBothEvents()
+    {
+        var store = new TestStore();
+        var handler = new TimeEntryEvidenceProjectionHandler(store);
+        TimeEntryRecorded recorded = Recorded() with { ExternalSource = new("external", "source-1") };
+        TimeEntrySubmitted submitted = Submitted() with
+        {
+            Submitter = recorded.Contributor,
+            SubmittedAtUtc = DateTimeOffset.UnixEpoch,
+            TimeEntrySubmissionId = new("source-1")
+        };
+        (await handler.ProjectAsync(Request(Event(1, new StoredTimeEntryRecorded(recorded)),
+            Event(2, new StoredTimeEntrySubmitted(submitted))), "submitted", TestContext.Current.CancellationToken))
+            .Status.ShouldBe(ProjectionDispatchStatus.Completed);
+
+        store.Keys.ShouldHaveSingleItem();
+        TimeEntryEvidenceReadModel entry = store.Get();
+        entry.ApprovalState.ShouldBe(TimeEntryApprovalState.Submitted);
+        entry.EventLineage.Select(item => (item.EventName, item.Ordinal)).ShouldBe(
+            [(nameof(TimeEntryRecorded), 1L), (nameof(TimeEntrySubmitted), 2L)]);
+    }
+
     [Fact]
     public async Task CompactSelectedRowRestoresExpectedMixedEventNamesAndOrdinals()
     {

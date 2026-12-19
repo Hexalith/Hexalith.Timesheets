@@ -359,6 +359,7 @@ public sealed class MagicLinkEventStoreDomainProcessor(
             || string.IsNullOrWhiteSpace(proposed.Source.ExternalRequestId)
             || intent?.Tenant is null
             || intent.Actor is null
+            || intent.SubmittedAtUtc == default
             || intent.SubmittedAtUtc.Offset != TimeSpan.Zero
             || !HasVerifiedActor(envelope, intent.Actor.PartyId)
             || envelope.TenantId != intent.Tenant.TenantId
