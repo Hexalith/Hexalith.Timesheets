@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using Hexalith.Timesheets.Contracts.Commands.TimeEntries;
 using Hexalith.Timesheets.Contracts.Events.Rejections;
 using Hexalith.Timesheets.Contracts.Events.TimeEntries;
@@ -297,6 +299,70 @@ public sealed class TimeEntryAggregateTests
             ActivityTypeScope.Tenant);
 
         result.IsNoOp.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(false, "0001-01-01T00:00:00Z")]
+    [InlineData(false, "1970-01-01T01:00:00+01:00")]
+    [InlineData(true, "0001-01-01T00:00:00Z")]
+    [InlineData(true, "1970-01-01T01:00:00+01:00")]
+    public void SubmitRejectsDefaultAndNonUtcTimestampsOnDraftAndRetry(bool alreadySubmitted, string timestampText)
+    {
+        RecordTimeEntry command = ValidCommand();
+        TimeEntryState state = RecordedState(command);
+        SubmitTimeEntriesForApproval submit = SubmitCommand(command.TimeEntryId);
+        if (alreadySubmitted)
+        {
+            state.Apply(new TimeEntrySubmitted(
+                command.TimeEntryId,
+                new PartyReference("submitter-1"),
+                new TenantReference("tenant-1"),
+                new DateTimeOffset(2026, 6, 19, 12, 0, 0, TimeSpan.Zero),
+                submit.TimeEntrySubmissionId,
+                submit.SubmissionScope,
+                TimeEntryApprovalState.Submitted));
+        }
+
+        DateTimeOffset submittedAtUtc = DateTimeOffset.Parse(timestampText, CultureInfo.InvariantCulture);
+
+        TimesheetsDomainResult result = TimeEntry.Handle(
+            submit,
+            command.TimeEntryId,
+            state,
+            new PartyReference("submitter-1"),
+            new TenantReference("tenant-1"),
+            submittedAtUtc,
+            ActivityTypeScope.Tenant);
+
+        result.IsNoOp.ShouldBeFalse();
+        TimesheetsRejection rejection = Rejection(result);
+        rejection.Code.ShouldBe(TimesheetsRejectionCode.ValidationFailed);
+        rejection.FieldErrors.ShouldContain(static error => error.Field == "submittedAtUtc" && error.Code == "utc-required");
+    }
+
+    [Theory]
+    [InlineData("1970-01-01T00:00:00Z")]
+    [InlineData("2026-06-19T12:34:56.7890123Z")]
+    public void SubmitAcceptsValidUtcInstantsAndPreservesExactTimestamp(string timestampText)
+    {
+        RecordTimeEntry command = ValidCommand();
+        TimeEntryState state = RecordedState(command);
+        SubmitTimeEntriesForApproval submit = SubmitCommand(command.TimeEntryId);
+        DateTimeOffset submittedAtUtc = DateTimeOffset.Parse(timestampText, CultureInfo.InvariantCulture);
+
+        TimeEntrySubmitted submitted = SingleSuccess<TimeEntrySubmitted>(
+            TimeEntry.Handle(
+                submit,
+                command.TimeEntryId,
+                state,
+                new PartyReference("submitter-1"),
+                new TenantReference("tenant-1"),
+                submittedAtUtc,
+                ActivityTypeScope.Tenant));
+
+        submitted.SubmittedAtUtc.ShouldBe(submittedAtUtc);
+        submitted.SubmittedAtUtc.Offset.ShouldBe(TimeSpan.Zero);
+        submitted.ApprovalState.ShouldBe(TimeEntryApprovalState.Submitted);
     }
 
     [Fact]

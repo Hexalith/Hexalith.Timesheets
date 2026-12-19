@@ -228,6 +228,48 @@ public sealed class ExternalContributionCommandServiceTests
         submitted.ApprovalState.ShouldBe(TimeEntryApprovalState.Submitted);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SubmitExternalTimeEntrySubmittedPolicyRejectsDefaultTimestampAtSubmissionStage(bool fromExistingDraft)
+    {
+        Fixture fixture = AuthorizedProjectFixture();
+        ExternalContributionPolicyOptions options = new()
+        {
+            InitialApprovalState = TimeEntryApprovalState.Submitted
+        };
+        TimeEntryState? initialState = fromExistingDraft ? RecordedExternalState() : null;
+
+        ExternalContributionCommandResult result = await fixture.CreateExternalService(options).SubmitAsync(
+            Context(),
+            SubmitExternalCommand(),
+            initialState,
+            FreshCatalog(),
+            default,
+            TestContext.Current.CancellationToken);
+
+        result.RecordResult.WasDispatched.ShouldBeTrue();
+        if (fromExistingDraft)
+        {
+            result.RecordResult.DomainResult.ShouldNotBeNull().IsNoOp.ShouldBeTrue();
+        }
+        else
+        {
+            result.RecordResult.DomainResult.ShouldNotBeNull()
+                .Events.ShouldHaveSingleItem()
+                .ShouldBeOfType<TimeEntryRecorded>();
+        }
+
+        TimeEntrySubmissionEntryResult submittedEntry = result.SubmissionResult.ShouldNotBeNull()
+            .Entries.ShouldHaveSingleItem();
+        submittedEntry.WasDispatched.ShouldBeTrue();
+        TimesheetsDomainResult domainResult = submittedEntry.DomainResult.ShouldNotBeNull();
+        domainResult.IsRejection.ShouldBeTrue();
+        TimesheetsRejection rejection = domainResult.Events.ShouldHaveSingleItem().ShouldBeOfType<TimesheetsRejection>();
+        rejection.Code.ShouldBe(TimesheetsRejectionCode.ValidationFailed);
+        rejection.FieldErrors.ShouldContain(static error => error.Field == "submittedAtUtc" && error.Code == "utc-required");
+    }
+
     [Fact]
     public async Task SubmittedPolicyRecordsAfterRetainedRejectionState()
     {

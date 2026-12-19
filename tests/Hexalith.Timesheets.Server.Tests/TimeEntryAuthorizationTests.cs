@@ -6,6 +6,7 @@ using Hexalith.Timesheets.Contracts.Policies;
 using Hexalith.Timesheets.Contracts.Queries.TimeEntries;
 using Hexalith.Timesheets.Contracts.References;
 using Hexalith.Timesheets.Contracts.ValueObjects;
+using Hexalith.Timesheets.Server.ActivityTypes;
 using Hexalith.Timesheets.Server.ApprovalAuthority;
 using Hexalith.Timesheets.Server.Authorization;
 using Hexalith.Timesheets.Server.Policies;
@@ -429,6 +430,28 @@ public sealed class TimeEntryAuthorizationTests
                     && request.Project == Project()
                     && request.Contributor == Contributor()),
                 Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ProjectSubmissionRejectsDefaultTimestampWithZeroDomainEvents()
+    {
+        Fixture fixture = AuthorizedProjectFixture();
+
+        TimeEntrySubmissionCommandResult result = await fixture.CreateSubmissionService().SubmitAsync(
+            Context(),
+            SubmitCommand(TimeEntryId()),
+            States(RecordedState(ProjectCommand())),
+            FreshCatalog(ActivityTypeScope.Tenant),
+            default,
+            TestContext.Current.CancellationToken);
+
+        TimeEntrySubmissionEntryResult entry = result.Entries.ShouldHaveSingleItem();
+        entry.WasDispatched.ShouldBeTrue();
+        TimesheetsDomainResult domainResult = entry.DomainResult.ShouldNotBeNull();
+        domainResult.IsRejection.ShouldBeTrue();
+        TimesheetsRejection rejection = domainResult.Events.ShouldHaveSingleItem().ShouldBeOfType<TimesheetsRejection>();
+        rejection.Code.ShouldBe(TimesheetsRejectionCode.ValidationFailed);
+        rejection.FieldErrors.ShouldContain(static error => error.Field == "submittedAtUtc" && error.Code == "utc-required");
     }
 
     [Fact]
