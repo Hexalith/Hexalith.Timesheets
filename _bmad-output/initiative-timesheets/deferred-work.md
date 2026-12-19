@@ -1,5 +1,24 @@
 # Deferred Work
 
+## Work during the deployment hold
+
+On 2026-12-19 the three remaining stories require an authorized deployment. These open findings can be tested locally. They are candidates for refinement, with no work started or assigned.
+
+| Order | Candidate | Local check |
+| --- | --- | --- |
+| 1 | [DW-213 · Direct recording timestamps](#dw-213-validate-direct-recording-submission-timestamps) | Send default and non-UTC instants through the direct receiver with automatic submission. Verify zero owner events. A valid UTC control should record and submit once. Start here because a stored default instant can prevent projection. |
+| 2 | [DW-207 · Explicit publication failure](#dw-207-honor-explicit-publishfailed-result-omission-on-recording-submissions) | With command status unavailable, verify that an explicit publication failure cannot become a success from stored events alone. Compare an in-flight response under the same deadline and identity. |
+| 3 | [DW-214 · Magic-link refusals](#dw-214-classify-definitive-refusals-during-magic-link-issue-and-use) | For issue and use, distinguish definitive refusal from ambiguous transport failure. Check prompt termination on refusal, bounded observation on uncertainty, cancellation and exact readback without duplicate effects. |
+
+In parallel, refresh the managed project guidance against the [route inventory](../../docs/ci-cd.md), [AppHost SDK](../../src/Hexalith.Timesheets.AppHost/Hexalith.Timesheets.AppHost.csproj) and [initiative](initiative-timesheets.md). The guidance still points to the former planning folder, ten commands and SDK 17.0.0. The repository has twelve commands, five named projections, one query and AppHost SDK 17.0.1.
+
+### Review reconciliation on 2026-12-19
+
+- Story 6.10 remains done. The [production review follow-up](plan-6-10-period-recovery-review-follow-up.md#review-triage-log) records 34 dispositions and the [post-hardening follow-up](plan-6-10-period-recovery-post-hardening.md#review-triage-log) covers 22 more. The original checklists predate those fixes. The managed route inventory refresh remains separate.
+- The [deployed magic-link evidence](../../docs/deployed-magic-link-qualification-handoff.md#evidence-required-for-each-deferral) and [Project acceptance](../../docs/project-capture-to-ledger.md#story-68-qualification-tooling-and-local-scope) stay open. Local work cannot authorize either run.
+
+## Findings
+
 ### DW-1: Codex hooks hard-code this machine path and still call deleted bmad-story-automator.
 
 status: done 2026-10-21
@@ -1962,7 +1981,7 @@ severity: high
 reason: An exact stored batch proves persistence. After status loss its presence does not distinguish published recording from retained PublishFailed.
 status: open
 
-disposition: Blocked on a published EventStore version that repairs authoritative terminal status on exact replay. Hexalith.Builds pins 5.6.0.
+disposition: The original assessment used EventStore 5.6.0. Recheck exact replay on the current catalog. DW-207 covers an explicit reply only. DW-196 and DW-198 still require proof of authoritative terminal status when that signal is absent.
 
 ### DW-197: Share authoritative Time Entry owner replay
 
@@ -2072,7 +2091,7 @@ severity: medium
 reason: An acknowledgement can report a publication failure even when command status is unavailable.
 status: open
 
-disposition: Blocked by the published EventStore 5.6.0 client response contract. EventStore 360ed041d530d22f5c1f0fc8cd6bd9e8f3964a58 added ResultPayloadOmissionReason after that release. The pinned typed client cannot surface this signal.
+disposition: Ready for local verification on 2026-12-19. The [Builds catalog](../../references/Hexalith.Builds/Props/Directory.Packages.props) now selects EventStore 7.0.1. The [response contract](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Contracts/Commands/SubmitCommandResponse.cs) and published package expose `ResultPayloadOmissionReason`, removing the 5.6.0 limitation. The recording path still checks only the returned identifiers at acknowledgement.
 
 ### DW-208: Reject ambiguous paging input on the SDK ledger query
 
@@ -2166,6 +2185,10 @@ The two Python suites passed 52 and 321 tests respectively.
 - source_plan: `_bmad-output/initiative-timesheets/tickets/epic-qualify-project-time-and-finance-evidence/tickets/story-reduce-repeated-ledger-folds-while-preserving-evidence-plan.md`
   summary: Reconcile the historical terminal-only ledger matrix with the current cross-tenant fail-closed behavior.
   evidence: The original fold returned an empty page for terminal-only input even when foreign. Later Story 6.7 hardening at `dfe0b3f876cbccc24477e26ba2fdaa06010f29d0` validates every supplied envelope and payload, and `LedgerRejectsForeignTenantTerminalOnlyHistory` pins the stricter behavior. Preserve that guard while clarifying the historical qualification contract.
+  status: resolved 2026-12-19
+  resolution: The empty-page expectation applies only to empty or valid same-tenant terminal-only history. Foreign envelopes, foreign payloads and contradictory deliveries fail closed before filtering. The [ledger projection tests](../../tests/Hexalith.Timesheets.Projections.Tests/ApprovedTimeLedgerProjectionTests.cs#L590) passed all 59 cases. The original performance comparison and acceptance stand.
+
+## Deferred from: Story 6.2 finance receipt review (2026-12-19)
 
 - source_plan: `_bmad-output/initiative-timesheets/tickets/epic-qualify-project-time-and-finance-evidence/tickets/story-require-a-durable-audit-before-delivering-finance-output-plan.md`
   summary: Reject malformed UTF-16 in redacted finance rows before computing the v1 JSON digest.

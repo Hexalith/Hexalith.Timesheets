@@ -1,9 +1,11 @@
 ---
 ticket: 6
-status: "in-progress"
+status: in-progress
 type: "chore"
 title: "Implement EventStore-Backed Magic-Link State Loading"
 v6_key: "3-6-implement-eventstore-backed-magic-link-state-loading"
+blocked_at: "2026-12-19"
+blocked_reason: "Platform staging is on hold. Release must bind the installed image and approve the magic-link target and scope. Timesheets and EventStore need certified histories, trusted authority, automatic delivery and timing, restart continuity and shared rebuild evidence."
 ---
 
 # Story 3.6 — Implement EventStore-Backed Magic-Link State Loading

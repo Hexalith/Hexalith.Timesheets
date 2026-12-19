@@ -87,4 +87,4 @@ establish when the link became usable. Use the execution report specified in the
 draft to retain per-item outcomes, exact commands with credentials omitted,
 source and target identities, and references to persisted-state evidence.
 Record each disposition and any unmet requirement against its ledger entry.
-[Qualification draft](../_bmad-output/implementation-artifacts/spec-five-deployed-magic-link-deferrals-20261115.md#tasks--acceptance) · [Deferred-work ledger](../_bmad-output/implementation-artifacts/deferred-work.md)
+[Qualification draft](../_bmad-output/implementation-artifacts/spec-five-deployed-magic-link-deferrals-20261115.md#tasks--acceptance) · [Deferred-work ledger](../_bmad-output/initiative-timesheets/deferred-work.md)

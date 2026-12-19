@@ -2,8 +2,24 @@
 type: "initiative"
 title: "Timesheets"
 created: "2026-06-18"
-sources: ["_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md"]
-companions: ["_bmad-output/initiative-timesheets/architecture/architecture.md", "_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md", "_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md"]
+status: "in-progress"
+sources:
+  - "_bmad-output/initiative-timesheets/prd-timesheets-2026-06-18/prd-timesheets-2026-06-18.md"
+  - "_bmad-output/initiative-timesheets/sprint-change-proposal-2026-06-19/sprint-change-proposal-2026-06-19.md"
+  - "_bmad-output/initiative-timesheets/sprint-change-proposal-2026-06-20/sprint-change-proposal-2026-06-20.md"
+  - "_bmad-output/initiative-timesheets/sprint-change-proposal-2026-06-20-readiness-repair/sprint-change-proposal-2026-06-20-readiness-repair.md"
+  - "_bmad-output/initiative-timesheets/sprint-change-proposal-2026-06-26/sprint-change-proposal-2026-06-26.md"
+  - "_bmad-output/initiative-timesheets/sprint-change-proposal-2026-07-20/sprint-change-proposal-2026-07-20.md"
+  - "_bmad-output/initiative-timesheets/sprint-change-proposal-2026-09-12/sprint-change-proposal-2026-09-12.md"
+  - "_bmad-output/initiative-timesheets/sprint-change-proposal-2026-11-20/sprint-change-proposal-2026-11-20.md"
+  - "_bmad-output/initiative-timesheets/sprint-change-proposal-2026-11-21/sprint-change-proposal-2026-11-21.md"
+companions:
+  - "_bmad-output/initiative-timesheets/architecture/architecture.md"
+  - "_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/EXPERIENCE.md"
+  - "_bmad-output/initiative-timesheets/ux-timesheets-2026-06-18/DESIGN.md"
+  - "_bmad-output/initiative-timesheets/implementation-readiness-report-2026-06-18/implementation-readiness-report-2026-06-18.md"
+  - "_bmad-output/initiative-timesheets/implementation-readiness-report-2026-06-20/implementation-readiness-report-2026-06-20.md"
+  - "_bmad-output/initiative-timesheets/architecture-timesheets-2026-11-21/architecture-timesheets-2026-11-21.md"
 ---
 
 # Timesheets
@@ -67,3 +83,20 @@ Contributors and approvers can record and reconcile trusted effort. Authorized f
 - design — [DESIGN](ux-timesheets-2026-06-18/DESIGN.md) and [EXPERIENCE](ux-timesheets-2026-06-18/EXPERIENCE.md)
 - tracking — [v6 epic and story sources](archive-v6/epics.md) and [v6 sprint tracking](archive-v6/sprint-status.yaml)
 - release — [launch readiness register](../../docs/launch-readiness.md)
+
+### Planning decisions and review history
+
+| Record | How it applies |
+| --- | --- |
+| [June 18 readiness](implementation-readiness-report-2026-06-18/implementation-readiness-report-2026-06-18.md) and [June 20 readiness](implementation-readiness-report-2026-06-20/implementation-readiness-report-2026-06-20.md) | Both assess earlier plans. The second review identified missing inputs and forward dependencies. Neither determines release readiness. |
+| [June 19 policy decisions](sprint-change-proposal-2026-06-19/sprint-change-proposal-2026-06-19.md) | Use tenant-local periods and the retention baseline. Tenant and Legal still own the deployment decisions. |
+| [June 20 integration plan](sprint-change-proposal-2026-06-20/sprint-change-proposal-2026-06-20.md) and [June 20 readiness repair](sprint-change-proposal-2026-06-20-readiness-repair/sprint-change-proposal-2026-06-20-readiness-repair.md) | The repair supersedes the earlier allocation. Feature teams implement integrations. Epic 5 verifies release evidence. |
+| [June 26 package review](sprint-change-proposal-2026-06-26/sprint-change-proposal-2026-06-26.md) and [July 20 checkout decision](sprint-change-proposal-2026-07-20/sprint-change-proposal-2026-07-20.md) | Stories 5.2 and 5.3 cover package currency and Works checkout ownership. The October correction preserves explicit overrides, then prefers the root-declared checkout over a sibling. |
+| [September 12 scope correction](sprint-change-proposal-2026-09-12/sprint-change-proposal-2026-09-12.md) | Keep server-side Activity Type governance, CSV v1 and sensitive comments. The consuming FrontComposer host owns rendering and accessibility. |
+| [November 20 audit](sprint-change-proposal-2026-11-20/sprint-change-proposal-2026-11-20.md) and [November 21 acceptance criteria](sprint-change-proposal-2026-11-21/sprint-change-proposal-2026-11-21.md) | Epic 6 separates local finance, recording, Project and period recovery checks from deployed Project qualification. Stories 3.6 and 3.7 keep separate magic-link gates. |
+| [November 21 architecture validation](architecture-timesheets-2026-11-21/architecture-timesheets-2026-11-21.md) | The [architecture decisions](architecture/architecture.md) incorporate all eight findings per the [review log](architecture-timesheets-2026-11-21/.memlog.md). The dated report describes the earlier revision. |
+
+## Notes
+
+- Decision: 2026-12-19. Retain the 23 approved requirements and existing story order. The [ticket tree](tickets/tickets.toml) tracks current work. The unfinished [June brief](brief-timesheets-2026-06-18/brief-timesheets-2026-06-18.md) and [v6 archive](archive-v6/epics.md) remain outside the active specification.
+- Decision: 2026-12-19. Keep [magic-link persistence and privacy](tickets/epic-external-contributor-confirmation/epic-external-contributor-confirmation.md#notes) and [deployed Project qualification](tickets/epic-qualify-project-time-and-finance-evidence/epic-qualify-project-time-and-finance-evidence.md#notes) in progress under the staging hold. [Local follow-ups](deferred-work.md#work-during-the-deployment-hold) can proceed independently.

@@ -4,7 +4,7 @@ type: bugfix
 ticket: 2
 v6_key: "6-2-require-a-durable-audit-before-delivering-finance-output"
 created: '2026-12-18'
-status: built
+status: done
 baseline_revision: '45d3c0c38c859c3d84199fd29762b783f6717a4d'
 route: oneshot
 route_source: auto
@@ -33,6 +33,12 @@ context:
 Finance operators need a receipt that identifies who requested the export and when it was generated. A custom recorder can currently echo invalid evidence or return a partial acknowledgement and still release the file. Withhold all rows and bytes in those cases. Preserve original custom acknowledgements, EventStore recovery of one matching receipt after lost acknowledgement, and side-effect-free preview.
 
 </frozen-after-approval>
+
+## Acceptance decision
+
+The product owner accepted Story 6.2 on 2026-12-19 through `c455dc7`, including the [redacted-row follow-up](../../../plan-6-2-redacted-row-utf16.md). Rejection, uncertainty or a mismatch withholds every row and CSV byte. After a lost acknowledgement, a retry over retained actor state recovers one matching metadata-only receipt with the original timestamps. Malformed text that survives redaction cannot create or recover a receipt. Valid v1 output, supported legacy acknowledgements and side-effect-free preview remain compatible.
+
+The [verification record](#verification) covers the six suites. The acceptance rerun passed the Debug source build, 36 export integration tests, 141 export server tests and the configuration-only AppHost checks. The actor fixture retains in-memory storage. [Installed finance qualification](../../../../../docs/launch-readiness.md#launch-scope-classification) still requires release gateway and requester authority, snapshot continuity and receipt recovery after a live restart. Launch remains **FAIL**.
 
 ## Implementation Notes
 
@@ -184,7 +190,7 @@ The review build passed with warnings as errors on both the refreshed references
 
 ### Migrated story contract
 
-- v7 acceptance status — done
+- v7 acceptance status — done after product-owner acceptance on 2026-12-19
 - Verify — Inject rejection or lost acknowledgement before delivery. Verify no output until a matching durable receipt exists and retries do not duplicate it.
 - Epic requirements — R12, R13
 - Tracking — [unchanged v6 sprint tracker](../../../archive-v6/sprint-status.yaml)

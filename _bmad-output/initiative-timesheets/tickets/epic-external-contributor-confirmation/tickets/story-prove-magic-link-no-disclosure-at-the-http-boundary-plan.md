@@ -1,10 +1,12 @@
 ---
 ticket: 7
-status: "in-progress"
+status: in-progress
 type: "feature"
 title: "Prove Magic-Link No-Disclosure at the HTTP Boundary"
 v6_key: "3-7-prove-magic-link-no-disclosure-at-the-http-boundary"
 baseline_revision: "740cc54eac65235fb6ee71537c534754efc6a7b7"
+blocked_at: "2026-12-19"
+blocked_reason: "Platform staging is on hold. Release must separately authorize the four magic-link routes on the installed target. Compare refusals and sanitized ingress, sidecar and application diagnostics. The Project profile excludes these routes."
 ---
 
 # Story 3.7: Prove Magic-Link No-Disclosure at the HTTP Boundary

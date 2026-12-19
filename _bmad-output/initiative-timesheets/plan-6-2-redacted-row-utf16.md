@@ -3,7 +3,7 @@ title: Reject malformed UTF-16 in redacted finance export rows
 type: bugfix
 ticket: 2
 created: '2026-12-19'
-status: built
+status: done
 baseline_revision: 'baf38730b9a2a81a7302cf83a5cffc8dda3506d0'
 route: oneshot
 route_source: auto
@@ -33,6 +33,8 @@ Under the same request, neither malformed reason may create or recover a receipt
 </frozen-after-approval>
 
 ## Implementation Notes
+
+Accepted on 2026-12-19 as part of the [Story 6.2 finance receipt decision](tickets/epic-qualify-project-time-and-finance-evidence/tickets/story-require-a-durable-audit-before-delivering-finance-output-plan.md#acceptance-decision). Installed-host recovery remains open.
 
 This focused [Story 6.2 follow-up](tickets/epic-qualify-project-time-and-finance-evidence/tickets/story-require-a-durable-audit-before-delivering-finance-output-plan.md) can reuse the receipt text check, the service's redaction boundary and the existing actor fixture. No schema or storage change is needed.
 

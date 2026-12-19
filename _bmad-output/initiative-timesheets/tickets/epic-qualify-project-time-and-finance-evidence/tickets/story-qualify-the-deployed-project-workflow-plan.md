@@ -1,9 +1,11 @@
 ---
 ticket: 8
-status: "in-progress"
+status: in-progress
 type: "feature"
 title: "Qualify the deployed Project workflow"
 v6_key: "6-8-qualify-the-deployed-project-workflow"
+blocked_at: "2026-12-19"
+blocked_reason: "Platform staging is on hold. Release must verify the installed digest and authorize project-staging, catalog, ingress, restart and rebuild. Tenant and Legal must approve the Project scope, policies and second-tenant fixture before ledger and isolation checks."
 ---
 
 # Story 6.8 — Qualify the deployed Project workflow
