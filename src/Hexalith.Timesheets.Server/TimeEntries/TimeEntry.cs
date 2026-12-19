@@ -701,9 +701,9 @@ public static class TimeEntry
             errors.Add(new("tenant", "required", "Tenant reference is required."));
         }
 
-        if (submittedAtUtc.Offset != TimeSpan.Zero)
+        if (submittedAtUtc == default || submittedAtUtc.Offset != TimeSpan.Zero)
         {
-            errors.Add(new("submittedAtUtc", "utc-required", "Submission timestamp must be a UTC instant."));
+            errors.Add(new("submittedAtUtc", "utc-required", "Submission timestamp must be a valid UTC instant."));
         }
 
         if (state?.IsRecorded != true)
