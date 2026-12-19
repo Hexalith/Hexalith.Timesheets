@@ -273,6 +273,54 @@ public sealed partial class ApprovedTimeExportServiceTests
         JsonSerializer.Serialize(recorder.Events.ShouldHaveSingleItem()).ShouldNotContain("-marker");
     }
 
+    /// <summary>Validates only published export text, including nested values and lineage, before custom recording.</summary>
+    [Fact]
+    public async Task GenerationChecksUtf16AfterRedactionAndBeforeCustomRecording()
+    {
+        var row = RowWithCorrections((marker, _) => AllowedExportComment(marker), true, true);
+        var correction = row.Correction!;
+        var recorder = new TrackingAuditRecorder();
+        const string Malformed = "bad\uD800text";
+
+        foreach (var invalid in new[]
+        {
+            row with { Comment = AllowedExportComment(Malformed) },
+            row with { EventLineage = [new(Malformed, 1, default)] },
+            row with { Correction = correction with { RejectionReason = new(Malformed) } },
+            row with { Correction = correction with
+            {
+                PreviousValues = correction.PreviousValues with { Comment = AllowedExportComment(Malformed) }
+            } }
+        })
+        {
+            var result = await GenerateAsync(invalid);
+            AssertNoDelivery(result);
+            result.Export!.ReadinessDetail.ShouldBe("Export audit evidence is invalid.");
+        }
+
+        recorder.Events.ShouldBeEmpty();
+        var excluded = CommentWithExportDecision(Malformed, TimesheetsCommentPolicyDecision.Excluded);
+        var redacted = await GenerateAsync(row with
+        {
+            Comment = excluded,
+            Correction = correction with { PreviousValues = correction.PreviousValues with { Comment = excluded } }
+        });
+        redacted.WasGenerated.ShouldBeTrue();
+        var delivered = redacted.Export!.Rows.Single(item => item.TimeEntryId == row.TimeEntryId);
+        delivered.Comment.ShouldBeNull();
+        delivered.Correction!.PreviousValues.Comment.ShouldBeNull();
+        delivered.Correction.CorrectedValues.Comment!.Text.ShouldBe("rejected-new-marker");
+        recorder.Events.ShouldHaveSingleItem();
+
+        ValueTask<ApprovedTimeExportResult> GenerateAsync(ApprovedTimeLedgerRowReadModel item)
+        {
+            var reader = new SequentialPagedLedgerReader(
+                [Page([Row("earlier", ProjectTarget())]) with { NextCursor = "next" }, Page([item])]);
+            var service = Service(new SequencedAccessGuard([]), reader, new TrackingHydrator(), recorder);
+            return service.GenerateAsync(Context(), Command(), RequestedAtUtc(), TestContext.Current.CancellationToken);
+        }
+    }
+
     [Fact]
     public async Task ExportWithholdsPublishedValuesThatStillRequireRedaction()
     {

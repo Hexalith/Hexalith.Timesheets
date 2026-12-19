@@ -212,6 +212,11 @@ rebuild the CSV, and recover the original correlation and UTC instants from the 
 Recovery uses the receipt's original timestamps even when the retry's clock precedes its request timestamp. A changed requester,
 filter, ledger snapshot, CSV digest or digest of the ordered redacted JSON rows withholds both rows and CSV.
 Receipt compatibility requires preserving the v1 redacted-row JSON digest input across DTO or serializer changes.
+Generation checks every string retained after redaction, including historical correction reasons.
+An unpaired UTF-16 surrogate blocks generation before hashing or contacting the recorder. Valid
+surrogate pairs and literal U+FFFD characters retain their original v1 encoding. An older receipt
+alone cannot distinguish a literal U+FFFD from a replacement made before this check. Use the
+original ledger evidence to investigate a suspected historical substitution.
 The reader checks the EventStore-issued event ID's ULID syntax. It verifies attribution through the
 tenant/request owner, single stream sequence, command causation, requester and receipt metadata. The
 Timesheets authority checks retain the exact authorized tenant. EventStore storage uses its lowercase tenant key.

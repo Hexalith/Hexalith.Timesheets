@@ -25,6 +25,11 @@ public sealed class ApprovedTimeExportService
     private const string InvalidEvidence = "Export audit evidence is invalid.";
     private const string DefaultFormatVersion = "approved-time-export.csv.v1";
 
+    private static readonly JsonSerializerOptions RowJsonOptions = new(JsonSerializerOptions.Web)
+    {
+        Converters = { new ExportRowStringConverter() }
+    };
+
     private readonly TimeProvider? _clock;
     private readonly ITimesheetsAccessGuard _accessGuard;
     private readonly IApprovedTimeExportAuditRecorder _auditRecorder;
@@ -97,6 +102,18 @@ public sealed class ApprovedTimeExportService
             evaluation.Rows.Select(row => ToExportRow(row, evaluation.TenantCommentPolicy)),
             evaluation.Scope.Filters);
 
+        string outputRowsHash;
+        try
+        {
+            byte[] json = JsonSerializer.SerializeToUtf8Bytes(rows, RowJsonOptions);
+            outputRowsHash = Convert.ToHexStringLower(SHA256.HashData(json));
+        }
+        catch (JsonException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Blocked(InvalidEvidence);
+        }
+
         string csv = ApprovedTimeExportCsvWriter.Write(rows);
         ApprovedTimeExportScope scope = evaluation.Scope;
         string outputContentHash = ComputeSha256(csv);
@@ -116,7 +133,7 @@ public sealed class ApprovedTimeExportService
             outputContentHash)
         {
             RequestId = command.RequestId,
-            OutputRowsHashSha256 = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(rows, JsonSerializerOptions.Web)))
+            OutputRowsHashSha256 = outputRowsHash
         };
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -220,7 +237,7 @@ public sealed class ApprovedTimeExportService
 
     /// <summary>
     /// Evaluates approved-time export readiness over the requested ledger scope without producing any output or
-    /// emitting audit evidence. Mirrors generation gating exactly so preview and generation cannot drift.
+    /// emitting audit evidence. Generation additionally validates the final redacted rows, including lineage.
     /// </summary>
     /// <param name="context">The authorization context for the preview request.</param>
     /// <param name="query">The dedicated, side-effect-free export preview query.</param>

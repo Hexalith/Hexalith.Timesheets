@@ -147,7 +147,8 @@ internal static class ApprovedTimeExportReceipt
     private static bool IsSha256(string? hash)
         => hash is { Length: 64 } && hash.All(static c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
 
-    private static bool IsWellFormed(string? value)
+    /// <summary>Checks that optional text contains no unpaired UTF-16 surrogates.</summary>
+    internal static bool IsWellFormed(string? value)
     {
         ReadOnlySpan<char> remaining = value.AsSpan();
         while (!remaining.IsEmpty)

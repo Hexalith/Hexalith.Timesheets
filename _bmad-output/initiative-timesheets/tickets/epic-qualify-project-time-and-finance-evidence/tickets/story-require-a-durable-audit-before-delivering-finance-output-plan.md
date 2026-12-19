@@ -66,15 +66,26 @@ The December 18 decisions require control-free attribution without a new length 
 
 ### Quick review of the committed fixes
 
-- High, [deferred](../../../deferred-work.md). A disposable actor test reproduced two different malformed correction reasons matching one receipt. The existing JSON row digest replaces unpaired surrogates from an in-memory reader and the CSV omits the reason. Both paths predate this change.
+- High, [resolved on December 19](#redacted-row-utf-16). Two malformed correction reasons could match one receipt because JSON replaced both lone surrogates and the CSV omitted the reason.
 - Medium, patched. The shared attribution check allowed an EventStore-ineligible tenant to reach the ledger. Preview and generation now check storage naming before ledger access for the built-in recorder only.
 - Medium, patched. A supplied blank checkpoint could occupy the only event on an owner that generation cannot match. A direct invalid attempt now leaves the stream empty and a valid retry commits once.
 - Medium, patched. Failed filter validation copied malformed text into the blocked scope and both audit filter references. Both responses now omit the malformed fields and preserve valid filters.
 - Low, patched. Added the required XML summaries to the public receipt validation tests.
 
+### Redacted row UTF-16
+
+The [follow-up](../../../plan-6-2-redacted-row-utf16.md) reproduced one actor event for three exports with identical CSV and row digests. The reasons differed only in their final code unit, U+D800, U+DC00 or U+FFFD. Both new tests failed against the original service.
+
+Generation validates the strings that reach the v1 JSON writer after comment redaction. Invalid text blocks both hashes and all recorder calls. Preview still avoids reading export lineage.
+
+- `MalformedCorrectionReasonsCannotCreateOrRecoverTheSameReceipt` checks both malformed suffixes before and after a valid commit. The valid reason includes U+FFFD and a surrogate pair. Its row and CSV hashes match fixed values captured from the original v1 implementation. A valid retry reads the same actor stream without resubmitting and returns the exact reason and CSV.
+- `GenerationChecksUtf16AfterRedactionAndBeforeCustomRecording` blocks the entire export for a malformed comment, lineage name, rejection reason or historical comment on page two. Malformed current and historical comments excluded by policy do not block delivery.
+
 ## Verification
 
-On 2026-12-19 the .NET 11 Debug source build passed with zero warnings and errors. The six suites passed 3,656 tests with eight default skips and no failures. Architecture passed 95, Contracts 110, Integration 1,329, Projections 871, Server 1,175 and Works 76. The AppHost configuration probes passed. All 42 export integration cases passed separately with performance enabled, including the report and dashboard journey, lost acknowledgement and actor recreation. The actor tests retain in-memory state. Installed-host qualification remains open.
+On 2026-12-19 the .NET 11 Debug source build passed with zero warnings and errors. The six suites passed 3,658 tests with eight default skips and no failures. Architecture passed 95, Contracts 110, Integration 1,330, Projections 871, Server 1,176 and Works 76. All 64 AppHost configuration, model and construction probes passed. The separate performance-enabled run passed 36 export cases, six read journeys and one performance case.
+
+The [thorough review](../../../plan-6-2-redacted-row-utf16.md#review-triage-log) strengthened test assertions and clarified the preview and historical receipt limitations. The rebuilt regressions, Server suite and all 43 focused cases passed after review. Python checks passed 52 tooling, 30 index and 273 fixture tests. The actor fixture retains in-memory state. Installed-host qualification remains open.
 
 Run from a disposable repository copy under `run-with-temp` with `DOTNET_CLI_HOME="$TMPDIR/cli"` and the existing NuGet cache.
 
@@ -90,6 +101,9 @@ integration=tests/Hexalith.Timesheets.IntegrationTests/bin/Debug/net11.0/Hexalit
 TIMESHEETS_PERF=1 "$integration" -class 'Hexalith.Timesheets.IntegrationTests.ApprovedTimeExport*'
 TIMESHEETS_PERF=1 "$integration" -class Hexalith.Timesheets.IntegrationTests.ReportExportDashboardQueryPerformanceLaneTests
 TIMESHEETS_PERF=1 "$integration" -class Hexalith.Timesheets.IntegrationTests.ReportExportDashboardReadJourneyE2ETests
+python3 -m unittest discover -s scripts/tests -v
+python3 scripts/test_magic_link_index_selection.py -v
+python3 -m unittest discover -s scripts -p test_isolated_magic_link_dapr.py -v
 ```
 
 ---

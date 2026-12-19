@@ -517,6 +517,75 @@ public sealed partial class ApprovedTimeExportIntegrationTests
         independentlyRequested.Export.Audit.OutputRowsHashSha256.ShouldNotBe(originalFile.Audit.OutputRowsHashSha256);
     }
 
+    /// <summary>Neither lone surrogate can create a receipt or recover one for the literal replacement character.</summary>
+    [Fact]
+    public async Task MalformedCorrectionReasonsCannotCreateOrRecoverTheSameReceipt()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var now = DateTimeOffset.UtcNow;
+        var context = Context();
+        var command = new GenerateApprovedTimeExport { RequestId = "correction-utf16" };
+        var original = (await ReceiptLedger().QueryAsync(context, command.LedgerQuery, token))!;
+        var row = original.Items.Single();
+        var correction = GoldenApprovedCorrection(row.TimeEntryId.Value);
+        var page = original with { ExportSnapshotId = null };
+        var reader = Substitute.For<IApprovedTimeLedgerProjectionReader>();
+        reader.QueryAsync(Arg.Any<TimesheetsRequestContext>(), Arg.Any<QueryApprovedTimeLedger>(), Arg.Any<CancellationToken>())
+            .Returns(_ => ValueTask.FromResult<ApprovedTimeLedgerReadModel?>(page));
+        var storage = new ConcurrentDictionary<(string, string), InMemoryStateManager>();
+        using var gateway = new FinanceReceiptActorGateway(storage, context.Actor!.PartyId);
+        using var provider = ReceiptServices(reader, gateway, now);
+        using var scope = provider.CreateScope();
+        gateway.Connect(scope.ServiceProvider.GetRequiredService<MagicLinkEventStoreDomainProcessor>());
+        var service = scope.ServiceProvider.GetRequiredService<ApprovedTimeExportService>();
+
+        const string ValidReason = "Adjusted \U0001F4C5 \uFFFD";
+        await RejectBothAsync();
+        storage.ShouldBeEmpty();
+        var valid = (await GenerateAsync(ValidReason)).Export.ShouldNotBeNull();
+        valid.HasOutput.ShouldBeTrue();
+        valid.Rows.ShouldHaveSingleItem().ApprovedCorrection!.Reason.Value.ShouldBe(ValidReason);
+        // Captured from the original v1 writer for this exact row before UTF-16 validation.
+        valid.Audit.OutputRowsHashSha256.ShouldBe("4c74c241e82fcb2755e4ec6274b23dae600ee18c77549d254f5daf11c299097e");
+        valid.Audit.OutputContentHashSha256.ShouldBe("51c0eb22473e8399cca225f294ae43588885828ee671fc75cd036605baebceb9");
+        var owner = gateway.Submitted!.AggregateId;
+        var actor = gateway.Actor(owner);
+        var receipt = (await actor.GetEventsAsync(0)).ShouldHaveSingleItem();
+        gateway.Client.ClearReceivedCalls();
+
+        await RejectBothAsync();
+        var retry = await GenerateAsync(ValidReason);
+        retry.WasGenerated.ShouldBeTrue();
+        retry.Export!.Rows.ShouldHaveSingleItem().ApprovedCorrection!.Reason.Value.ShouldBe(ValidReason);
+        retry.Export.CsvContent.ShouldBe(valid.CsvContent);
+        retry.Export.Audit.OutputRowsHashSha256.ShouldBe(valid.Audit.OutputRowsHashSha256);
+        await gateway.Client.Received().ReadWorkloadStreamAsync(
+            Arg.Is<StreamReadRequest>(request => request.AggregateId == owner), Arg.Any<CancellationToken>());
+        await gateway.Client.DidNotReceive().SubmitWorkloadCommandAsync(
+            Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        (await actor.GetEventsAsync(0)).ShouldHaveSingleItem().MessageId.ShouldBe(receipt.MessageId);
+
+        async Task RejectBothAsync()
+        {
+            foreach (string suffix in new[] { "\uD800", "\uDC00" })
+            {
+                var result = await GenerateAsync(ValidReason[..^1] + suffix);
+                AssertWithheld(result);
+                result.Export!.ReadinessDetail.ShouldBe("Export audit evidence is invalid.");
+                result.Export.Audit.OutputRowsHashSha256.ShouldBeNull();
+            }
+
+            gateway.Client.ReceivedCalls().ShouldBeEmpty();
+        }
+
+        ValueTask<ApprovedTimeExportResult> GenerateAsync(string reason)
+        {
+            var adjusted = correction with { Reason = new(reason) };
+            page = page with { Items = [row with { ApprovedCorrection = adjusted }] };
+            return service.GenerateAsync(context, command, now, token);
+        }
+    }
+
     private static FrozenLedgerTestReader ReceiptLedger(string tenant = "tenant-1") => new(new ApprovedTimeLedgerProjection(FinanceExportTestPolicy.Configured),
         [new TimeEntryProjectionEvent("r1", 1, Recorded("finance-entry-123", TimeEntryTargetReference.ForProject(Project()), 30) with
             {
