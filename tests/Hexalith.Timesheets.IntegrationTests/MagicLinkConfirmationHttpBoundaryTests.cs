@@ -3039,6 +3039,9 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         /// <summary>Optionally coordinates a test's submissions before any events are stored.</summary>
         public Func<SubmitCommandRequest, CancellationToken, Task>? BeforeSubmitAsync { get; set; }
 
+        /// <summary>Optionally scripts the workload command submission response or fault.</summary>
+        public Func<SubmitCommandRequest, CancellationToken, Task<SubmitCommandResponse>>? ScriptSubmitAsync { get; set; }
+
         public Func<SubmitCommandRequest, CancellationToken, Task>? AfterStoredBeforeResponseAsync { get; set; }
 
         public int TransientWorkloadStatusFailures { get; set; }
@@ -3065,6 +3068,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
             string messageId,
             CancellationToken cancellationToken = default)
         {
+            _ = Interlocked.Increment(ref _statusProbeCount);
             lock (_stateGate)
             {
                 if (StatusUnavailableUntilSubmission && SubmissionCount == 0)
@@ -3099,8 +3103,11 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         public List<StreamReadRequest> Requests { get; } = [];
 
         private int _submissionCount;
+        private int _statusProbeCount;
 
         public int SubmissionCount => Volatile.Read(ref _submissionCount);
+
+        public int StatusProbeCount => Volatile.Read(ref _statusProbeCount);
 
         public void WithStream(string tenant, string aggregate, params StreamReadEvent[] events)
         {
@@ -3239,6 +3246,12 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
             if (BeforeSubmitAsync is { } beforeSubmit)
             {
                 await beforeSubmit(request, cancellationToken);
+            }
+
+            if (ScriptSubmitAsync is { } scriptSubmit)
+            {
+                _ = Interlocked.Increment(ref _submissionCount);
+                return await scriptSubmit(request, cancellationToken);
             }
 
             SubmitCommandResponse receipt = await SubmitScriptedCommandAsync(request, cancellationToken);
