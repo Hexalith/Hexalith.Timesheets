@@ -37,7 +37,6 @@ public sealed class MagicLinkEventStoreDomainProcessor(
     ProjectTimeEntryEventStoreReceiver? projectWorkflow,
     TimesheetPeriodEventStoreReceiver? periodWorkflow) : IDomainProcessor, IAsyncDomainProcessor, IDomainCommandPayloadInventory
 {
-    private static readonly JsonSerializerOptions _jsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly JsonSerializerOptions _strictJsonOptions = new(JsonSerializerDefaults.Web)
     {
         RespectRequiredConstructorParameters = true,
@@ -185,12 +184,12 @@ public sealed class MagicLinkEventStoreDomainProcessor(
             return Reject();
         }
 
-        CommitMagicLinkUse? intent;
+        CommitMagicLinkUse intent;
         TimeEntryState? timeEntry;
         try
         {
-            intent = JsonSerializer.Deserialize<CommitMagicLinkUse>(command.Payload, _jsonOptions);
-            if (intent is null || intent.UsedAtUtc == default || intent.UsedAtUtc.Offset != TimeSpan.Zero)
+            intent = DeserializeCommand<CommitMagicLinkUse>(command.Payload);
+            if (intent.UsedAtUtc == default || intent.UsedAtUtc.Offset != TimeSpan.Zero)
             {
                 return Reject();
             }
@@ -296,11 +295,11 @@ public sealed class MagicLinkEventStoreDomainProcessor(
     private async Task<DomainResult> ProcessExportAsync(
         CommandEnvelope command, object? currentState, CancellationToken cancellationToken)
     {
-        CommitApprovedTimeExport? intent;
+        CommitApprovedTimeExport intent;
         bool ownerIsEmpty;
         try
         {
-            intent = JsonSerializer.Deserialize<CommitApprovedTimeExport>(command.Payload, _jsonOptions);
+            intent = DeserializeCommand<CommitApprovedTimeExport>(command.Payload);
             object? ownerState = currentState is JsonElement json
                 ? json.Deserialize<DomainServiceCurrentState>(_strictJsonOptions) : currentState;
             ownerIsEmpty = currentState is null || ownerState is DomainServiceCurrentState
@@ -311,7 +310,7 @@ public sealed class MagicLinkEventStoreDomainProcessor(
             return DomainResult.NoOp();
         }
 
-        if (intent?.Receipt is not { Requester: { } requester } receipt
+        if (intent.Receipt is not { Requester: { } requester } receipt
             || exportAccessGuard is null || !HasVerifiedActor(command, requester.PartyId)
             || !ApprovedTimeExportReceipt.IsValid(receipt, out string tenant) || command.TenantId != tenant
             || command.AggregateId != ApprovedTimeExportReceipt.Owner(tenant, receipt)
@@ -338,11 +337,11 @@ public sealed class MagicLinkEventStoreDomainProcessor(
         object? currentState,
         CancellationToken cancellationToken)
     {
-        CommitTimeEntryRecord? intent;
+        CommitTimeEntryRecord intent;
         TimeEntryState? current;
         try
         {
-            intent = JsonSerializer.Deserialize<CommitTimeEntryRecord>(envelope.Payload, _jsonOptions);
+            intent = DeserializeCommand<CommitTimeEntryRecord>(envelope.Payload);
             current = DomainStateReplay.Rehydrate<TimeEntryState>(currentState);
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException or ArgumentException
@@ -351,7 +350,7 @@ public sealed class MagicLinkEventStoreDomainProcessor(
             return Reject();
         }
 
-        SubmitExternalTimeEntry? proposed = intent?.Command;
+        SubmitExternalTimeEntry? proposed = intent.Command;
         if (proposed?.TimeEntryId is null
             || proposed.Target is null
             || proposed.Contributor is null
@@ -361,7 +360,7 @@ public sealed class MagicLinkEventStoreDomainProcessor(
             || proposed.Source is null
             || string.IsNullOrWhiteSpace(proposed.Source.SourceSystem)
             || string.IsNullOrWhiteSpace(proposed.Source.ExternalRequestId)
-            || intent?.Tenant is null
+            || intent.Tenant is null
             || intent.Actor is null
             || intent.SubmittedAtUtc == default
             || intent.SubmittedAtUtc.Offset != TimeSpan.Zero
@@ -494,12 +493,12 @@ public sealed class MagicLinkEventStoreDomainProcessor(
         object? currentState,
         CancellationToken cancellationToken)
     {
-        CommitMagicLinkIssue? intent;
+        CommitMagicLinkIssue intent;
         MagicLinkCapabilityState? capability;
         try
         {
-            intent = JsonSerializer.Deserialize<CommitMagicLinkIssue>(envelope.Payload, _jsonOptions);
-            if (intent is null || intent.IssuedAtUtc == default || intent.IssuedAtUtc.Offset != TimeSpan.Zero)
+            intent = DeserializeCommand<CommitMagicLinkIssue>(envelope.Payload);
+            if (intent.IssuedAtUtc == default || intent.IssuedAtUtc.Offset != TimeSpan.Zero)
             {
                 return Reject();
             }
@@ -563,12 +562,12 @@ public sealed class MagicLinkEventStoreDomainProcessor(
         object? currentState,
         CancellationToken cancellationToken)
     {
-        CommitMagicLinkTransition? intent;
+        CommitMagicLinkTransition intent;
         TimeEntryState? timeEntry;
         try
         {
-            intent = JsonSerializer.Deserialize<CommitMagicLinkTransition>(envelope.Payload, _jsonOptions);
-            if (intent is null || intent.AtUtc == default || intent.AtUtc.Offset != TimeSpan.Zero)
+            intent = DeserializeCommand<CommitMagicLinkTransition>(envelope.Payload);
+            if (intent.AtUtc == default || intent.AtUtc.Offset != TimeSpan.Zero)
             {
                 return Reject();
             }
@@ -660,6 +659,26 @@ public sealed class MagicLinkEventStoreDomainProcessor(
                 _ => Reject()
             }
             : Reject();
+    }
+
+    private static T DeserializeCommand<T>(byte[] payload) where T : class
+    {
+        JsonDocument document;
+        try
+        {
+            // Typed deserialization skips unknown subtrees, including duplicate keys inside them.
+            document = JsonDocument.Parse(payload, new JsonDocumentOptions { AllowDuplicateProperties = false });
+        }
+        catch (InvalidOperationException exception)
+        {
+            // Duplicate checking decodes property names and can encounter an unpaired surrogate.
+            throw new JsonException("Invalid command property name.", exception);
+        }
+
+        using (document)
+        {
+            return document.RootElement.Deserialize<T>(_strictJsonOptions) ?? throw new JsonException();
+        }
     }
 
     private static DomainResult Reject() => DomainResult.Rejection([new MagicLinkCommitRejected()]);

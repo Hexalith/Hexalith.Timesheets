@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 using Hexalith.EventStore.Client.Events;
 using Hexalith.EventStore.Client.Handlers;
@@ -12,15 +13,18 @@ using Hexalith.EventStore.Contracts.Results;
 using Hexalith.EventStore.Contracts.Streams;
 using Hexalith.Timesheets.Contracts.Commands.ExternalContributions;
 using Hexalith.Timesheets.Contracts.Commands.MagicLinks;
+using Hexalith.Timesheets.Contracts.Events.Exports;
 using Hexalith.Timesheets.Contracts.Events.MagicLinks;
 using Hexalith.Timesheets.Contracts.Events.TimeEntries;
 using Hexalith.Timesheets.Contracts.Models;
 using Hexalith.Timesheets.Contracts.Models.MagicLinks;
+using Hexalith.Timesheets.Contracts.Queries.Reporting;
 using Hexalith.Timesheets.Contracts.References;
 using Hexalith.Timesheets.Contracts.ValueObjects;
 using Hexalith.Timesheets.Server.MagicLinks;
 using Hexalith.Timesheets.Server.MagicLinks.Commands;
 using Hexalith.Timesheets.Server.Authorization;
+using Hexalith.Timesheets.Server.Exports;
 using Hexalith.Timesheets.Server.Policies;
 using Hexalith.Timesheets.Server.Runtime;
 using Hexalith.Timesheets.Server.TimeEntries;
@@ -987,20 +991,177 @@ public sealed class MagicLinkEventStoreDomainProcessorTests
         };
     }
 
-    /// <summary>Missing audit instants must be refused before replay, lookup or authorization.</summary>
+    /// <summary>Missing and non-UTC audit instants must be refused before replay, lookup or authorization.</summary>
     [Theory]
-    [InlineData("issue")]
-    [InlineData("confirm")]
-    [InlineData("adjust")]
-    [InlineData("revoke")]
-    [InlineData("expire")]
-    public async Task DefaultMagicLinkTimestampRejectsBeforeReadingStateOrAuthorizing(string action)
+    [InlineData("issue", 0)]
+    [InlineData("issue", -1)]
+    [InlineData("issue", 1)]
+    [InlineData("confirm", 0)]
+    [InlineData("confirm", -1)]
+    [InlineData("confirm", 1)]
+    [InlineData("adjust", 0)]
+    [InlineData("adjust", -1)]
+    [InlineData("adjust", 1)]
+    [InlineData("revoke", 0)]
+    [InlineData("revoke", -1)]
+    [InlineData("revoke", 1)]
+    [InlineData("expire", 0)]
+    [InlineData("expire", -1)]
+    [InlineData("expire", 1)]
+    [InlineData("system-expire", 0)]
+    [InlineData("system-expire", -1)]
+    [InlineData("system-expire", 1)]
+    public async Task InvalidMagicLinkTimestampRejectsBeforeReadingStateOrAuthorizing(string action, int offsetHours)
+    {
+        DateTimeOffset instant = offsetHours == 0 ? default
+            : ProcessingTime(action).ToOffset(TimeSpan.FromHours(offsetHours));
+        await AssertEarlyRejectionAsync(action, MagicLinkEnvelope(action, instant));
+    }
+
+    /// <summary>Malformed commands must fail before even enumerating owner history.</summary>
+    [Theory]
+    [InlineData("issue", "duplicate-tenant")]
+    [InlineData("issue", "duplicate-case")]
+    [InlineData("issue", "invalid-name")]
+    [InlineData("issue", "null-root")]
+    [InlineData("issue", "duplicate-extra")]
+    [InlineData("issue", "issuer")]
+    [InlineData("confirm", "duplicate-tenant")]
+    [InlineData("confirm", "duplicate-case")]
+    [InlineData("confirm", "invalid-name")]
+    [InlineData("confirm", "null-root")]
+    [InlineData("confirm", "duplicate-extra")]
+    [InlineData("confirm", "adjustment")]
+    [InlineData("system-expire", "duplicate-tenant")]
+    [InlineData("system-expire", "duplicate-case")]
+    [InlineData("system-expire", "invalid-name")]
+    [InlineData("system-expire", "null-root")]
+    [InlineData("system-expire", "duplicate-extra")]
+    [InlineData("system-expire", "actor")]
+    [InlineData("record", "duplicate-tenant")]
+    [InlineData("record", "duplicate-case")]
+    [InlineData("record", "invalid-name")]
+    [InlineData("record", "null-root")]
+    [InlineData("record", "duplicate-extra")]
+    [InlineData("record", "actor")]
+    public async Task InvalidDirectCommandJsonRejectsBeforeReplayOrAuthorization(string action, string defect)
+    {
+        CommandEnvelope envelope = action == "record"
+            ? ReplayEnvelope(nameof(CommitTimeEntryRecord))
+            : MagicLinkEnvelope(action, ProcessingTime(action));
+        string json = Encoding.UTF8.GetString(envelope.Payload);
+        string invalid;
+        if (defect == "duplicate-tenant")
+        {
+            json.ShouldContain("\"tenant\":");
+            invalid = "{\"tenant\":null," + json[1..];
+        }
+        else if (defect is "issuer" or "adjustment" or "actor")
+        {
+            JsonObject payload = JsonNode.Parse(json)!.AsObject();
+            payload.Remove(defect).ShouldBeTrue();
+            invalid = payload.ToJsonString();
+        }
+        else
+        {
+            invalid = MalformedCommandJson(json, defect);
+        }
+
+        await AssertEarlyRejectionAsync(action, envelope with { Payload = Encoding.UTF8.GetBytes(invalid) });
+    }
+
+    /// <summary>Malformed receipt commands leave the first-write-only owner untouched.</summary>
+    [Theory]
+    [InlineData("duplicate-flag")]
+    [InlineData("duplicate-case")]
+    [InlineData("invalid-name")]
+    [InlineData("null-root")]
+    [InlineData("duplicate-extra")]
+    [InlineData("missing-flag")]
+    public async Task InvalidReceiptJsonReturnsNoOpBeforeOwnerReadOrAuthorization(string defect)
+    {
+        var filters = new QueryApprovedTimeLedger { BillableState = BillableState.Billable };
+        ApprovedTimeExported receipt = new(new("actor-1"), new("tenant-1"), filters,
+            DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddSeconds(1), "trace-1", new(filters, 1, false, true),
+            ApprovedTimeExportFormat.Csv, "approved-time-export.csv.v1", ProjectionFreshnessState.Fresh, 1, new string('a', 64))
+        {
+            OutputRowsHashSha256 = new string('b', 64)
+        };
+        var intent = new CommitApprovedTimeExport(receipt, "01ARZ3NDEKTSV4RRFFQ69G5FAV");
+        string id = ApprovedTimeExportReceipt.MessageId(receipt, intent.AttemptId);
+        CommandEnvelope envelope = Envelope(typeof(CommitApprovedTimeExport).FullName!) with
+        {
+            AggregateId = ApprovedTimeExportReceipt.Owner("tenant-1", receipt),
+            MessageId = id,
+            CorrelationId = id,
+            CausationId = id,
+            Payload = JsonSerializer.SerializeToUtf8Bytes(intent, JsonSerializerOptions.Web)
+        };
+        int catalogReads = 0;
+        var gateway = Substitute.For<IEventStoreGatewayClient>();
+        var system = Substitute.For<IMagicLinkSystemExpiryAuthorizer>();
+        var (loader, service, external, guard) = ExpiryDependencies(true, readCatalog: () =>
+        {
+            catalogReads++;
+            return FreshCatalog();
+        }, gateway: gateway);
+        var processor = new MagicLinkEventStoreDomainProcessor(loader, service, external, TimeProvider.System, system, guard);
+        var token = TestContext.Current.CancellationToken;
+        string json = Encoding.UTF8.GetString(envelope.Payload);
+        byte[] extended = Encoding.UTF8.GetBytes("{\"extra\":{\"value\":1}," + json[1..]);
+        DomainResult valid = await processor.ProcessAsync(envelope with { Payload = extended }, null, token);
+        valid.Events.ShouldHaveSingleItem().ShouldBeOfType<StoredApprovedTimeExported>();
+        guard.ClearReceivedCalls();
+
+        const string Flag = "\"includesSupersededRows\":false,";
+        json.ShouldContain(Flag);
+        string invalid = defect switch
+        {
+            "duplicate-flag" => json.Replace(Flag, "\"includesSupersededRows\":true," + Flag, StringComparison.Ordinal),
+            "missing-flag" => json.Replace(Flag, "", StringComparison.Ordinal),
+            _ => MalformedCommandJson(json, defect)
+        };
+        CommandEnvelope malformed = envelope with { Payload = Encoding.UTF8.GetBytes(invalid) };
+        // Reading the disposed element would throw, exposing an attempt to load state before refusing the payload.
+        JsonElement unreadable;
+        using (JsonDocument owner = JsonDocument.Parse("{}"))
+        {
+            unreadable = owner.RootElement;
+        }
+
+        foreach (object? state in new object?[] { null, unreadable })
+        {
+            DomainResult result = await processor.ProcessAsync(malformed, state, token);
+            result.IsNoOp.ShouldBeTrue();
+            result.Events.ShouldBeEmpty();
+            gateway.ReceivedCalls().ShouldBeEmpty();
+            catalogReads.ShouldBe(0);
+            guard.ReceivedCalls().ShouldBeEmpty();
+            system.ReceivedCalls().ShouldBeEmpty();
+        }
+    }
+
+    private static string MalformedCommandJson(string json, string defect)
+        => defect switch
+        {
+            "null-root" => "null",
+            "invalid-name" => "{\"extra\":{\"\\uD800\":1}," + json[1..],
+            "duplicate-extra" => "{\"extra\":{\"value\":1,\"value\":2}," + json[1..],
+            // The document sees distinct names. Web binding maps them to the same constructor parameter.
+            "duplicate-case" => json.Replace("\"tenantId\":", "\"TenantId\":\"other\",\"tenantId\":", StringComparison.Ordinal),
+            _ => throw new ArgumentOutOfRangeException(nameof(defect))
+        };
+
+    private static DateTimeOffset ProcessingTime(string action)
+        => action is "expire" or "system-expire" ? Issued().ExpiresAtUtc : DateTimeOffset.UnixEpoch.AddDays(1);
+
+    private static async Task AssertEarlyRejectionAsync(string action, CommandEnvelope envelope)
     {
         int ownerReads = 0;
         IEnumerable<object> OwnerHistory()
         {
             ownerReads++;
-            if (action != "issue")
+            if (action is not ("issue" or "record"))
             {
                 yield return Recorded();
             }
@@ -1018,11 +1179,11 @@ public sealed class MagicLinkEventStoreDomainProcessorTests
             return FreshCatalog();
         }, gateway: gateway);
         TimeProvider clock = Substitute.For<TimeProvider>();
-        clock.GetUtcNow().Returns(action == "expire" ? Issued().ExpiresAtUtc : DateTimeOffset.UnixEpoch.AddDays(1));
-        var processor = new MagicLinkEventStoreDomainProcessor(loader, service, external, clock);
+        clock.GetUtcNow().Returns(ProcessingTime(action));
+        var system = Substitute.For<IMagicLinkSystemExpiryAuthorizer>();
+        var processor = new MagicLinkEventStoreDomainProcessor(loader, service, external, clock, system);
 
-        DomainResult result = await processor.ProcessAsync(MagicLinkEnvelope(action, default), OwnerHistory(),
-            TestContext.Current.CancellationToken);
+        DomainResult result = await processor.ProcessAsync(envelope, OwnerHistory(), TestContext.Current.CancellationToken);
 
         result.IsRejection.ShouldBeTrue();
         result.Events.ShouldHaveSingleItem().ShouldBeOfType<MagicLinkCommitRejected>();
@@ -1030,6 +1191,8 @@ public sealed class MagicLinkEventStoreDomainProcessorTests
         gateway.ReceivedCalls().ShouldBeEmpty();
         catalogReads.ShouldBe(0);
         guard.ReceivedCalls().ShouldBeEmpty();
+        system.ReceivedCalls().ShouldBeEmpty();
+        clock.DidNotReceive().GetUtcNow();
     }
 
     private static ActivityTypeCatalogReadModel FreshCatalog()
@@ -1049,8 +1212,9 @@ public sealed class MagicLinkEventStoreDomainProcessorTests
                 action == "adjust" ? MagicLinkUseAction.Adjust : MagicLinkUseAction.Confirm,
                 action == "adjust" ? new(new(2026, 6, 19), 90, new("activity-1"), BillableState.Billable) : null,
                 atUtc),
-            "revoke" or "expire" => new CommitMagicLinkTransition(new("capability-1"), new("tenant-1"),
-                new("entry-1"), new("actor-1"), action == "revoke" ? MagicLinkTransitionAction.Revoke : MagicLinkTransitionAction.Expire,
+            "revoke" or "expire" or "system-expire" => new CommitMagicLinkTransition(new("capability-1"), new("tenant-1"),
+                new("entry-1"), action == "system-expire" ? null : new("actor-1"),
+                action == "revoke" ? MagicLinkTransitionAction.Revoke : MagicLinkTransitionAction.Expire,
                 new("timesheets", "transition-1"), atUtc),
             _ => throw new ArgumentOutOfRangeException(nameof(action))
         };

@@ -3,7 +3,7 @@ title: 'Reject default timestamps on direct magic-link commands'
 type: bugfix
 ticket: 2
 created: '2026-12-19'
-status: built
+status: done
 baseline_revision: '9d59b37a5dd0ffc974d5e465c37f34dedc30d868'
 route: oneshot
 route_source: auto
@@ -63,3 +63,25 @@ Independent quick review found no issues. All verdict counts are zero. No patche
 - Run `dotnet restore Hexalith.Timesheets.slnx -p:Configuration=Debug -p:UseHexalithProjectReferences=true -m:1 /nr:false` and `dotnet build Hexalith.Timesheets.slnx --configuration Debug --no-restore -p:UseHexalithProjectReferences=true -warnaserror -m:1 /nr:false` in a private `run-with-temp` workspace.
 - Run `tests/Hexalith.Timesheets.Server.Tests/bin/Debug/net11.0/Hexalith.Timesheets.Server.Tests -class Hexalith.Timesheets.Server.Tests.MagicLinkEventStoreDomainProcessorTests -class Hexalith.Timesheets.Server.Tests.MagicLinkConfirmationCapabilityCommandServiceTests -class Hexalith.Timesheets.Server.Tests.ExternalContributionCommandServiceTests` before and after the fix. Expect new failures first and zero failures afterward.
 - Run all six Debug test executables separately, including valid actor batches and capability and evidence projection replay with both malformed-event guards. Run `python3 scripts/check_magic_link_apphost_guards.py --configuration-only`. Expect zero failures and identify any default skips.
+
+## Code Review
+
+### 2026-12-19
+
+**Code review complete.** 0 decision-needed, 2 patch, 0 defer, 4 rejected.
+
+The three processor guards precede owner replay and return only the existing marker (BUG-01–04). The direct handlers and both predicates reject the default instant (BUG-05–06). With the new tests and production sources from `9d59b37`, 12 of 229 focused cases failed. All 229 passed with `dc3ab59` (BUG-09–10). The no-change exception (BUG-11) does not apply.
+
+Valid actor batches, capability publication, evidence replay and both malformed-event guards passed (BUG-07–08). The Debug source build had zero warnings and errors. The six suites passed 3,892 tests with eight declared skips and no failures. All 64 compiled AppHost checks passed. These checks cover local behavior only.
+
+Both review changes were applied after verification in a disposable copy. The expanded theory covered six actions, each with a default instant and offsets of +01:00 and −01:00. All 18 cases failed against the original production sources and passed with the fix. All 242 focused cases passed with the expanded theory.
+
+- [x] [Review][Patch] Test default actorless expiry and assert zero calls to both authorization paths, the clock and state dependencies in `AssertEarlyRejectionAsync` [tests/Hexalith.Timesheets.Server.Tests/MagicLinkEventStoreDomainProcessorTests.cs:1158]
+- [x] [Review][Patch] Verify early refusal for positive and negative offsets on issue, use and transition before enumerating owner history in `InvalidMagicLinkTimestampRejectsBeforeReadingStateOrAuthorizing` [tests/Hexalith.Timesheets.Server.Tests/MagicLinkEventStoreDomainProcessorTests.cs:1014]
+
+#### Rejected
+
+- **Low** (R1, blind-hunter). The minimum instant at a nonzero offset can trigger both issuance and combined offset errors. Splitting the existing combined diagnostic would change its field contract for an already rejected input.
+- **False** (R5, blind-hunter). The predicate fixture permits both actions. The original validator failed the new assertion and direct-use tests also verify the timestamp field.
+- **Low** (R6, blind-hunter). A new five-action integration harness would duplicate actor persistence, workflow and persisted projection tests.
+- **False** (R10, intent-alignment). BUG-08 requires valid replay and retained malformed-event guards. It does not require each projection to consume every action.
