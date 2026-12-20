@@ -934,6 +934,7 @@ public sealed class TimeEntryRecordSubmissionServiceTests
         }
     }
 
+    /// <summary>Checks that recovery retries transient owner reads without submitting the recording again.</summary>
     [Theory]
     [InlineData("stalled", TimeEntryApprovalState.Draft)]
     [InlineData("503", TimeEntryApprovalState.Draft)]
@@ -943,7 +944,7 @@ public sealed class TimeEntryRecordSubmissionServiceTests
     [InlineData("503", TimeEntryApprovalState.Submitted)]
     [InlineData("missing-stream", TimeEntryApprovalState.Submitted)]
     [InlineData("stale", TimeEntryApprovalState.Submitted)]
-    public async Task RecoveryRetriesTransientOwnerReadsWithoutResubmitting(string scenario, TimeEntryApprovalState initialState)
+    public async Task RecoveryRetriesTransientOwnerReadsWithoutResubmittingAsync(string scenario, TimeEntryApprovalState initialState)
     {
         var clock = new PollingTestTimeProvider();
         var logger = new RecordingOutcomeTestLogger();
@@ -1000,6 +1001,7 @@ public sealed class TimeEntryRecordSubmissionServiceTests
         await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
     }
 
+    /// <summary>Checks that missing metadata, a premature stream end or a sequence gap prevents recovery.</summary>
     [Theory]
     [InlineData("missing-metadata", TimeEntryApprovalState.Draft)]
     [InlineData("premature-end-of-stream", TimeEntryApprovalState.Draft)]
@@ -1007,7 +1009,7 @@ public sealed class TimeEntryRecordSubmissionServiceTests
     [InlineData("missing-metadata", TimeEntryApprovalState.Submitted)]
     [InlineData("premature-end-of-stream", TimeEntryApprovalState.Submitted)]
     [InlineData("sequence-gap", TimeEntryApprovalState.Submitted)]
-    public async Task RecoveryRefusesMalformedOwnerPages(string scenario, TimeEntryApprovalState initialState)
+    public async Task RecoveryRefusesMalformedOwnerPagesAsync(string scenario, TimeEntryApprovalState initialState)
     {
         SubmitExternalTimeEntry command = Command();
         IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(restoredStatus: true, out string messageId, initialState);
@@ -1139,6 +1141,7 @@ public sealed class TimeEntryRecordSubmissionServiceTests
             Arg.Is<StreamReadRequest>(request => request.FromSequence == 100 && request.PageSize == 100), Arg.Any<CancellationToken>());
     }
 
+    /// <summary>Checks that recovery stops scanning the owner stream at the page, event or payload limit.</summary>
     [Theory]
     [InlineData(TimeEntryApprovalState.Draft, 1, 0, 64)]
     [InlineData(TimeEntryApprovalState.Submitted, 1, 0, 64)]
@@ -1146,7 +1149,7 @@ public sealed class TimeEntryRecordSubmissionServiceTests
     [InlineData(TimeEntryApprovalState.Submitted, 100, 0, 51)]
     [InlineData(TimeEntryApprovalState.Draft, 1, 8 * 1024 * 1024, 3)]
     [InlineData(TimeEntryApprovalState.Submitted, 1, 8 * 1024 * 1024, 3)]
-    public async Task RecoveryRefusesReadsBeyondPageEventOrPayloadAllowance(
+    public async Task RecoveryRefusesReadsBeyondPageEventOrPayloadAllowanceAsync(
         TimeEntryApprovalState initialState, int eventsPerPage, int bytesPerEvent, int reads)
     {
         SubmitExternalTimeEntry command = Command();

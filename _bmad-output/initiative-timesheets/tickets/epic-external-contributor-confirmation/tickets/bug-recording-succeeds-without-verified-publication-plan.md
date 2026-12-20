@@ -93,6 +93,12 @@ A retained recording can survive failed publication. Two missing status reads ar
 - Both focused classes passed against EventStore source `a2bf800cf2705ec6b6550436cd5db846f732bec3` (206 service and 61 HTTP cases). The restart cases cover missing status and the legacy domainless placeholder. The scoped Received control in `RecoveryRequiresExactOwnerEvidenceAndRespectsObservedStatus` refuses without reading the stream.
 - Across six executables, 3,975 tests passed, eight were skipped and none failed. All 64 configuration-only AppHost checks passed. This run establishes local behavior only. Launch remains **FAIL**.
 
+### Regression check after the test signature review
+
+- At `2c6588e6550584a256536096410899080e6df3e4` with the four test names and summaries updated, both focused classes passed (206 service and 61 HTTP cases). The build used the same Commons override described above.
+- In a separate disposable copy, keep these tests and dependencies and replace only the three Server files in the Code Map with their contents at `baseline_revision`. Run the two executables with `-method` and the fully qualified names of `InFlightAndOmittedReasonCannotProvePublicationEvenWithMatchingOwnerBatchAsync` and `RecordingWithFailedPublicationRefusesAfterRestartWhenStatusIsLostAsync`. Both exited 1. All four service cases returned true and all four HTTP cases returned 202 after failed publication. The current code refused all eight.
+- The final Debug source build passed with zero warnings and errors using `-p:HexalithCommonsVersion=3.0.9` on restore and build. Across six executables, 3,975 tests passed, zero failed and eight opt-in or reserved cases were skipped. All 64 AppHost configuration checks passed. Live Dapr and deployed acceptance remain unverified.
+
 ## Plan Change Log
 
 ## Review Triage Log
@@ -111,6 +117,13 @@ Quick review found two medium issues. Independent verification found one more me
 |---|---|---|
 | Current EventStore fallback | Medium, unverified impact | Defer gateway compatibility. A separate dependency sync after the fix changed the catalog to 7.5.0. The gateway can write a scoped Received after routing. The actor accepts only an absent status or a matching domainless Received for sequence-less repair. The fixture exercises those two cases. Whether a published duplicate encounters a retained scoped fallback needs gateway evidence. |
 | New and renamed async tests | Low | Patch. Added XML summaries and the required Async suffix to eight public tests in the two recording suites. |
+
+### Quick review of the remaining changes
+
+| Finding | Verdict | Action and evidence |
+|---|---|---|
+| Debug restore after the dependency sync | Medium | Defer. The standard restore reproduced NU1109 in Parties.Contracts. The separate sync selected EventStore.Contracts 7.5.0, which requires Commons.UniqueIds 3.0.9 while Parties selects 3.0.8. The recording fix changed no dependency pointers. |
+| Four test signatures changed without renaming the methods | Low | Patch. The restart test and three recovery tests gained parameters or changed their types. Their declarations still lacked XML summaries and the required Async suffix. No active filters reference the old names. |
 
 ## Design Notes
 

@@ -33,12 +33,13 @@ public sealed class ExternalContributionRecordingPersistenceTests
     private static readonly DateTimeOffset _firstUtc = new(2026, 11, 20, 12, 0, 0, TimeSpan.Zero);
     private static readonly JsonSerializerOptions _jsonOptions = new(JsonSerializerDefaults.Web);
 
+    /// <summary>Checks that a timed-out readback stays opaque until a restart repairs completion and verifies the original batch.</summary>
     [Theory]
     [InlineData(TimeEntryApprovalState.Draft, false)]
     [InlineData(TimeEntryApprovalState.Draft, true)]
     [InlineData(TimeEntryApprovalState.Submitted, false)]
     [InlineData(TimeEntryApprovalState.Submitted, true)]
-    public async Task RecordingReadbackTimeoutIsOpaqueAndRestartRecoversOneBatch(
+    public async Task RecordingReadbackTimeoutIsOpaqueAndRestartRecoversOneBatchAsync(
         TimeEntryApprovalState initialState, bool emitPlaceholder)
     {
         var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
