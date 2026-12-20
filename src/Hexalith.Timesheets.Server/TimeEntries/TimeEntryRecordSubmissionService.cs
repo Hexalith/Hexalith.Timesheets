@@ -54,6 +54,9 @@ public sealed class TimeEntryRecordSubmissionService(
     private readonly TimeEntryCommentPublicationIssuer _commentIssuer = commentIssuer
         ?? new TimeEntryCommentPublicationIssuer();
 
+    /// <summary>Gets the server guard for recording and retries. An unconfigured service refuses access.</summary>
+    internal ITimesheetsAccessGuard? AccessGuard { get; init; }
+
     /// <summary>Creates a recording service with the existing submission coordinator's polling limits and clock.</summary>
     public TimeEntryRecordSubmissionService(
         IEventStoreGatewayClient gateway,
@@ -81,6 +84,7 @@ public sealed class TimeEntryRecordSubmissionService(
             || command?.TimeEntryId is null
             || string.IsNullOrWhiteSpace(command.TimeEntryId.Value)
             || command.Target is null
+            || command.Target.TargetKind is not (TimeEntryTargetKind.Project or TimeEntryTargetKind.Work)
             || string.IsNullOrWhiteSpace(command.Target.TargetId)
             || command.Contributor is null
             || string.IsNullOrWhiteSpace(command.Contributor.PartyId)
@@ -104,6 +108,25 @@ public sealed class TimeEntryRecordSubmissionService(
         TimeEntryComment? expectedComment;
         try
         {
+            if (AccessGuard is null)
+            {
+                return RecordAndReturn(false, ExternalRecordingLog.PolicyRefusal);
+            }
+
+            var request = new TimesheetsAuthorizationRequest(context, TimesheetsOperation.Command)
+            {
+                Contributor = command.Contributor,
+                Project = command.Target.TargetKind == TimeEntryTargetKind.Project ? new(command.Target.TargetId) : null,
+                Work = command.Target.TargetKind == TimeEntryTargetKind.Work ? new(command.Target.TargetId) : null
+            };
+            TimesheetsAuthorizationDecision decision = await AccessGuard.AuthorizeAsync(request, deadline.Token)
+                .AsTask().WaitAsync(deadline.Token).ConfigureAwait(false);
+            deadline.Token.ThrowIfCancellationRequested();
+            if (!decision.IsAuthorized)
+            {
+                return RecordAndReturn(false, ExternalRecordingLog.PolicyRefusal);
+            }
+
             expectedComment = _commentIssuer.Issue(context, command.Comment, evaluateFinance: false);
             deadline.Token.ThrowIfCancellationRequested();
         }
@@ -123,13 +146,23 @@ public sealed class TimeEntryRecordSubmissionService(
                 command.Source.SourceSystem, command.Source.ExternalRequestId
             }));
         int expectedCount = policy.InitialApprovalState == TimeEntryApprovalState.Submitted ? 2 : 1;
+        IReadOnlyList<StreamReadEvent>? priorBatch = null;
+
+        async Task<bool> ObservePriorBatchAsync(CancellationToken token)
+        {
+            priorBatch = await ReadOwnerBatchAsync(intent, messageId, expectedCount, expectedComment,
+                allowLegacyComment: true, beforeSubmit: true, token).ConfigureAwait(false);
+            return priorBatch is not null;
+        }
+
         try
         {
             deadline.Token.ThrowIfCancellationRequested();
             DurableSubmissionObservation observation =
                 await durableSubmission.SubmitAndReadStatusWithPreflightAsync(
                     messageId, tenant, aggregateId, intent, typeof(CommitTimeEntryRecord), cancellationToken,
-                    deadline, _polling, _clock, started, enforceRecordingStatus: true)
+                    deadline, _polling, _clock, started, enforceRecordingStatus: true,
+                    beforeRecordingSubmit: command.Comment is null ? null : ObservePriorBatchAsync)
                     .ConfigureAwait(false);
             deadline.Token.ThrowIfCancellationRequested();
             CommandStatusQueryResponse? status = observation.Status;
@@ -145,22 +178,25 @@ public sealed class TimeEntryRecordSubmissionService(
                 return RecordAndReturn(false, ExternalRecordingLog.IndeterminateCommit);
             }
 
-            bool verified;
+            bool allowLegacyComment = observation.WasCompletedAtPreflight || priorBatch is { Count: > 0 };
+            IReadOnlyList<StreamReadEvent>? verified;
             if (status!.CommittedEventSequence is long lastSequence)
             {
                 StreamReadPage page = await ReadCommittedRecordPageAsync(
                     new StreamReadRequest(tenant, TimesheetsEventStoreIntegration.DomainName, aggregateId,
                         FromSequence: lastSequence - expectedCount, PageSize: expectedCount),
                     lastSequence, deadline.Token).ConfigureAwait(false);
-                verified = MatchesCommittedBatch(page.Events, intent, messageId, lastSequence, expectedComment, observation.WasPresentAtPreflight);
+                verified = MatchesCommittedBatch(page.Events, intent, messageId, lastSequence, expectedComment, allowLegacyComment)
+                    ? page.Events : null;
             }
             else
             {
-                verified = await ReadRecoveredBatchAsync(intent, messageId, expectedCount, expectedComment,
-                    observation.WasPresentAtPreflight, deadline.Token).ConfigureAwait(false);
+                verified = await ReadOwnerBatchAsync(intent, messageId, expectedCount, expectedComment,
+                    allowLegacyComment, beforeSubmit: false, deadline.Token).ConfigureAwait(false);
             }
+            bool matches = verified is not null && (priorBatch is not { Count: > 0 } || SameBatch(priorBatch, verified));
             deadline.Token.ThrowIfCancellationRequested();
-            if (!verified)
+            if (!matches)
             {
                 return RecordAndReturn(false, ExternalRecordingLog.IndeterminateCommit);
             }
@@ -174,9 +210,10 @@ public sealed class TimeEntryRecordSubmissionService(
         }
     }
 
-    private async Task<bool> ReadRecoveredBatchAsync(
+    // An empty batch means the command was absent before dispatch. Null means the evidence could not be verified.
+    private async Task<IReadOnlyList<StreamReadEvent>?> ReadOwnerBatchAsync(
         CommitTimeEntryRecord intent, string messageId, int expectedCount, TimeEntryComment? expectedComment,
-        bool wasPresentAtPreflight, CancellationToken deadlineToken)
+        bool allowLegacyComment, bool beforeSubmit, CancellationToken deadlineToken)
     {
         var request = new StreamReadRequest(intent.Tenant.TenantId, TimesheetsEventStoreIntegration.DomainName,
             intent.Command.TimeEntryId.Value, PageSize: RecoveryPageSize);
@@ -189,7 +226,7 @@ public sealed class TimeEntryRecordSubmissionService(
             deadlineToken.ThrowIfCancellationRequested();
             if (totalEvents >= MaxRecoveryEvents || payloadBytes >= MaxRecoveryPayloadBytes)
             {
-                return false;
+                return null;
             }
 
             // Keep the same cursor, head and allowances across transient reads.
@@ -199,6 +236,10 @@ public sealed class TimeEntryRecordSubmissionService(
             {
                 page = await MagicLinkDurableSubmissionService.ReadStoredEventsAsync(
                     gateway, request, _polling.ReadbackTimeout, _clock, deadlineToken).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (beforeSubmit && request.FromSequence == 0 && IsMissingStream(exception))
+            {
+                return [];
             }
             catch (Exception exception) when (IsMissingStream(exception)
                 || MagicLinkDurableSubmissionService.IsRetryableGatewayFailure(exception, deadlineToken, includeAllServerErrors: true))
@@ -226,7 +267,18 @@ public sealed class TimeEntryRecordSubmissionService(
                 bool sharesLineage = stored.CorrelationId == messageId || stored.CausationId == messageId;
                 if (batch.Count == expectedCount)
                 {
-                    return !sharesLineage;
+                    if (sharesLineage)
+                    {
+                        return null;
+                    }
+
+                    if (!beforeSubmit)
+                    {
+                        return batch;
+                    }
+
+                    // A second occurrence elsewhere in the prior history makes the proof ambiguous.
+                    continue;
                 }
 
                 if (batch.Count == 0 && !sharesLineage)
@@ -237,22 +289,28 @@ public sealed class TimeEntryRecordSubmissionService(
                 if (stored.UserId != intent.Actor.PartyId
                     || !MagicLinkDurableSubmissionService.HasStoredEventIdentity(stored, messageId))
                 {
-                    return false;
+                    return null;
                 }
 
-                batch.Add(stored);
+                // A gateway can reuse its buffers across pages or across the submission.
+                batch.Add(stored with { Payload = [.. stored.Payload] });
                 if (batch.Count == expectedCount
-                    && !MatchesCommittedBatch(batch, intent, messageId, stored.SequenceNumber, expectedComment, wasPresentAtPreflight))
+                    && !MatchesCommittedBatch(batch, intent, messageId, stored.SequenceNumber, expectedComment, allowLegacyComment))
                 {
-                    return false;
+                    return null;
                 }
             }
 
             if (!page.Metadata.IsTruncated)
             {
-                if (batch.Count == expectedCount)
+                if (batch.Count == expectedCount || (beforeSubmit && batch.Count == 0))
                 {
-                    return true;
+                    return batch;
+                }
+
+                if (beforeSubmit)
+                {
+                    return null;
                 }
 
                 // A stale head can advance while the completed batch becomes visible.
@@ -262,7 +320,30 @@ public sealed class TimeEntryRecordSubmissionService(
             request = request with { FromSequence = lastRead };
         }
 
-        return false;
+        return null;
+    }
+
+    private static bool SameBatch(IReadOnlyList<StreamReadEvent> prior, IReadOnlyList<StreamReadEvent> current)
+    {
+        if (prior.Count != current.Count)
+        {
+            return false;
+        }
+
+        for (int index = 0; index < prior.Count; index++)
+        {
+            StreamReadEvent original = prior[index];
+            StreamReadEvent stored = current[index];
+            // Record equality compares arrays by reference and timestamps by instant.
+            if (stored with { Payload = original.Payload } != original
+                || !stored.Timestamp.EqualsExact(original.Timestamp)
+                || !stored.Payload.AsSpan().SequenceEqual(original.Payload))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private async Task<StreamReadPage> ReadCommittedRecordPageAsync(
@@ -310,7 +391,7 @@ public sealed class TimeEntryRecordSubmissionService(
 
     private static bool MatchesCommittedBatch(
         IReadOnlyList<StreamReadEvent> events, CommitTimeEntryRecord intent, string messageId, long lastSequence,
-        TimeEntryComment? expectedComment, bool wasPresentAtPreflight)
+        TimeEntryComment? expectedComment, bool allowLegacyComment)
     {
         SubmitExternalTimeEntry command = intent.Command;
         if (!MatchesStoredEvent(events[0], messageId, lastSequence - events.Count + 1)
@@ -326,7 +407,7 @@ public sealed class TimeEntryRecordSubmissionService(
             || recorded.ApprovalState != TimeEntryApprovalState.Draft
             || recorded.ContributorCategory != ContributorCategory.ExternalContributor
             || recorded.AiMetrics is not null
-            || !MatchesRecordedComment(recorded.Comment, expectedComment, command.Comment, wasPresentAtPreflight)
+            || !MatchesRecordedComment(recorded.Comment, expectedComment, command.Comment, allowLegacyComment)
             || recorded.ExternalSource != command.Source)
         {
             return false;
@@ -371,14 +452,14 @@ public sealed class TimeEntryRecordSubmissionService(
     }
 
     private static bool MatchesRecordedComment(
-        TimeEntryComment? stored, TimeEntryComment? expected, TimeEntryComment? requested, bool existingCommand)
+        TimeEntryComment? stored, TimeEntryComment? expected, TimeEntryComment? requested, bool allowLegacyComment)
     {
         if (stored?.Policy is not { } issued || expected?.Policy is not { } publication)
         {
             return stored is null && expected is null;
         }
 
-        if ((!existingCommand && issued.ServerPublicationVersion != TimesheetsDomain.CommentPublicationVersion)
+        if ((!allowLegacyComment && issued.ServerPublicationVersion != TimesheetsDomain.CommentPublicationVersion)
             || (issued.ServerExportInclusion == TimesheetsCommentPolicyDecision.Allowed
                 && requested?.Policy.RedactionRequirement is not (TimesheetsCommentRedactionRequirement.NotRequired
                     or TimesheetsCommentRedactionRequirement.RequiredBeforeExternalDisclosure)))

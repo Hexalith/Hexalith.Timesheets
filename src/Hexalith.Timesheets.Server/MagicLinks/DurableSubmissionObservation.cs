@@ -6,7 +6,9 @@ namespace Hexalith.Timesheets.Server.MagicLinks;
 /// <param name="Status">The command status returned by EventStore, if observed.</param>
 /// <param name="WasPresentAtPreflight">Whether the status was available before attempting submission.</param>
 /// <param name="SubmitRefused">Whether the gateway explicitly refused the submission without retry guidance.</param>
+/// <param name="WasCompletedAtPreflight">Whether the returned completion was already visible on the initial probe.</param>
 internal readonly record struct DurableSubmissionObservation(
     CommandStatusQueryResponse? Status,
     bool WasPresentAtPreflight,
-    bool SubmitRefused = false);
+    bool SubmitRefused = false,
+    bool WasCompletedAtPreflight = false);

@@ -786,7 +786,8 @@ public sealed class MagicLinkDurableSubmissionService(
         TimeProvider clock,
         long started,
         bool enforceRecordingStatus = false,
-        string? scopedCorrelationId = null)
+        string? scopedCorrelationId = null,
+        Func<CancellationToken, Task<bool>>? beforeRecordingSubmit = null)
     {
         CancellationToken deadlineToken = deadline.Token;
         CommandStatusQueryResponse? status = null;
@@ -808,8 +809,14 @@ public sealed class MagicLinkDurableSubmissionService(
         }
 
         bool wasPresentAtPreflight = status is not null;
+        bool wasCompletedAtPreflight = status?.Status == nameof(CommandStatus.Completed);
         if (status is null)
         {
+            if (beforeRecordingSubmit is not null && !await beforeRecordingSubmit(deadlineToken).ConfigureAwait(false))
+            {
+                return default;
+            }
+
             TimeSpan submitRemaining = polling.Timeout - clock.GetElapsedTime(started);
             if (submitRemaining <= TimeSpan.Zero)
             {
@@ -880,7 +887,7 @@ public sealed class MagicLinkDurableSubmissionService(
             if (status?.Status is nameof(CommandStatus.Completed) or nameof(CommandStatus.Rejected) or nameof(CommandStatus.TimedOut)
                 || (status?.Status == nameof(CommandStatus.PublishFailed) && (!enforceRecordingStatus || status.Retryable is not true)))
             {
-                return new(status, wasPresentAtPreflight);
+                return new(status, wasPresentAtPreflight, WasCompletedAtPreflight: wasCompletedAtPreflight);
             }
 
             remaining = polling.Timeout - clock.GetElapsedTime(started);

@@ -95,7 +95,17 @@ public static class ServiceCollectionExtensions
             .Validate(static options => options.IsValid(), "Magic-link submission polling options must be bounded.")
             .ValidateOnStart();
         services.TryAddScoped<MagicLinkDurableSubmissionService>();
-        services.TryAddScoped<TimeEntryRecordSubmissionService>();
+        services.TryAddScoped(static provider => new TimeEntryRecordSubmissionService(
+            provider.GetRequiredService<IEventStoreGatewayClient>(),
+            provider.GetRequiredService<MagicLinkDurableSubmissionService>(),
+            provider.GetRequiredService<ExternalContributionPolicyOptions>(),
+            provider.GetRequiredService<TimeEntryCommentPublicationIssuer>(),
+            provider.GetRequiredService<IOptions<MagicLinkSubmissionPollingOptions>>(),
+            provider.GetService<ILogger<TimeEntryRecordSubmissionService>>(),
+            provider.GetRequiredService<TimeProvider>())
+        {
+            AccessGuard = provider.GetRequiredService<ITimesheetsAccessGuard>()
+        });
         services.TryAddScoped<ProjectTimeEntryWorkflowSubmission>();
         services.TryAddScoped<TimeEntryConfirmationSubmissionService>();
         services.TryAddSingleton<TimeEntryApprovalCommandService>();
