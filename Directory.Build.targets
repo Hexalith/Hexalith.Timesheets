@@ -1,20 +1,13 @@
 <Project>
-  <PropertyGroup Condition="$(MSBuildProjectName.StartsWith('Hexalith.Timesheets')) and '$(UseHexalithProjectReferences)' == 'true'">
-    <_GenerateRestoreGraphProjectEntryInputProperties>$(_GenerateRestoreGraphProjectEntryInputProperties);HexalithEventStoreVersion=$(HexalithEventStoreVersion)</_GenerateRestoreGraphProjectEntryInputProperties>
-  </PropertyGroup>
-  <ItemGroup Condition="$(MSBuildProjectName.StartsWith('Hexalith.Timesheets')) and '$(UseHexalithProjectReferences)' == 'true'">
-    <ProjectReference Update="@(ProjectReference)">
-      <AdditionalProperties>%(ProjectReference.AdditionalProperties);HexalithEventStoreVersion=$(HexalithEventStoreVersion)</AdditionalProperties>
-    </ProjectReference>
-  </ItemGroup>
-  <!-- IncludeTransitiveProjectReferences can add Works edges after project evaluation.
-       Apply the evaluated consumer version before SDK solution configuration assignment. -->
-  <Target Name="ForwardTimesheetsWorksVersion" BeforeTargets="AssignProjectConfiguration"
+  <Import Project="Timesheets.SourceVersions.targets"
+          Condition="$(MSBuildProjectName.StartsWith('Hexalith.Timesheets')) and '$(UseHexalithProjectReferences)' == 'true'" />
+  <!-- Apply the same versions to references the SDK adds after project evaluation. -->
+  <Target Name="ForwardTimesheetsSourceVersions" BeforeTargets="AssignProjectConfiguration"
           DependsOnTargets="IncludeTransitiveProjectReferences"
           Condition="$(MSBuildProjectName.StartsWith('Hexalith.Timesheets')) and '$(UseHexalithProjectReferences)' == 'true'">
     <ItemGroup>
       <ProjectReference Update="@(ProjectReference)">
-        <AdditionalProperties>%(ProjectReference.AdditionalProperties);HexalithEventStoreVersion=$(HexalithEventStoreVersion)</AdditionalProperties>
+        <AdditionalProperties>%(ProjectReference.AdditionalProperties);$(_TimesheetsSourceVersions)</AdditionalProperties>
       </ProjectReference>
     </ItemGroup>
   </Target>

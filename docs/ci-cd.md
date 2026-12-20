@@ -17,13 +17,14 @@ DOTNET_CLI_HOME=/tmp/dotnet-cli-home dotnet build Hexalith.Timesheets.slnx --con
 ```
 
 Use the same dependency graph for restore, build, and the built test executables.
-In Debug/source mode, `Directory.Solution.props`, `Directory.Solution.targets`,
-and `Directory.Build.targets` automatically propagate the evaluated consuming
-`HexalithEventStoreVersion` (including explicit caller overrides) to Works source
-references during both restore and build, while preserving `Configuration` on
-external source references during solution traversal. The documented Debug/source
-commands above require no `-p:HexalithEventStoreVersion` workaround; run the newly
-built Debug executables as documented in [README](../README.md#build-and-test).
+In Debug/source mode, `Directory.Solution.props` selects the consuming catalog.
+Both solution and project builds import [Timesheets.SourceVersions.targets](../Timesheets.SourceVersions.targets)
+to pass `HexalithEventStoreVersion` and `HexalithCommonsVersion` through NuGet
+restore and MSBuild project references, including references added by the SDK.
+This keeps the Commons pin in Parties compatible with the selected EventStore
+contracts and preserves Works configuration. Explicit caller versions take
+precedence. If the catalog omits a version, the sibling can use its own default.
+Run the built Debug executables as documented in [README](../README.md#build-and-test).
 [Build and hosting verification](../_bmad-output/implementation-artifacts/tests/five-build-and-hosting-deferrals.md)
 and [integration handoff results](../_bmad-output/implementation-artifacts/tests/five-integration-handoffs.md)
 record the verified propagation and configuration behavior.

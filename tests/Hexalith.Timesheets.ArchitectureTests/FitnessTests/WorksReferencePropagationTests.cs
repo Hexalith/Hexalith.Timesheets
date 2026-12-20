@@ -8,18 +8,20 @@ namespace Hexalith.Timesheets.ArchitectureTests.FitnessTests;
 /// <summary>Exercises the actual adapter edge through SDK solution-reference assignment.</summary>
 public sealed class WorksReferencePropagationTests
 {
-    /// <summary>Works receives the consumer's configuration and retains an explicit caller override.</summary>
+    /// <summary>Checks direct and SDK-added Works references with complete and partial consumer catalogs.</summary>
     /// <param name="testConsumer">Whether to exercise the SDK's transitive reference in Works.Tests.</param>
     /// <param name="configuration">The consuming configuration.</param>
-    /// <param name="suppliedVersion">An optional caller override.</param>
+    /// <param name="suppliedVersion">An optional EventStore override.</param>
+    /// <param name="catalogCommonsVersion">The Commons version selected by the consumer catalog, if present.</param>
     [Theory]
-    [InlineData(false, "Debug", null)]
-    [InlineData(false, "Debug", "9.8.7")]
-    [InlineData(false, "Release", null)]
-    [InlineData(true, "Debug", null)]
-    [InlineData(true, "Debug", "9.8.7")]
-    [InlineData(true, "Release", null)]
-    public async Task SolutionTraversalPreservesWorksDependencySelection(bool testConsumer, string configuration, string? suppliedVersion)
+    [InlineData(false, "Debug", null, "3.4.5")]
+    [InlineData(false, "Debug", "9.8.7", null)]
+    [InlineData(false, "Release", null, "3.4.5")]
+    [InlineData(true, "Debug", null, "3.4.5")]
+    [InlineData(true, "Debug", "9.8.7", null)]
+    [InlineData(true, "Release", null, "3.4.5")]
+    public async Task SolutionTraversalPreservesWorksDependencySelectionAsync(
+        bool testConsumer, string configuration, string? suppliedVersion, string? catalogCommonsVersion)
     {
         DirectoryInfo temporary = Directory.CreateTempSubdirectory("timesheets-works-edge-");
         try
@@ -36,6 +38,7 @@ public sealed class WorksReferencePropagationTests
                 new XElement("TargetFramework", "net10.0"),
                 new XElement("HexalithWorksRoot", works),
                 new XElement("HexalithEventStoreVersion", new XAttribute("Condition", "'$(HexalithEventStoreVersion)' == ''"), "4.5.6"),
+                catalogCommonsVersion is null ? null : new XElement("HexalithCommonsVersion", catalogCommonsVersion),
                 new XElement("UseHexalithProjectReferences", new XAttribute("Condition", "'$(Configuration)' == 'Debug'"), "true"),
                 new XElement("UseHexalithProjectReferences", new XAttribute("Condition", "'$(UseHexalithProjectReferences)' == ''"), "false")));
             if (testConsumer)
@@ -47,7 +50,10 @@ public sealed class WorksReferencePropagationTests
                         Path.Combine(works, "src", "Hexalith.Works.Contracts", "Hexalith.Works.Contracts.csproj")))));
             }
             new XDocument(properties).Save(Path.Combine(consumer, "Directory.Build.props"));
-            File.Copy(RepositoryRoot.PathTo("Directory.Build.targets"), Path.Combine(consumer, "Directory.Build.targets"));
+            foreach (string file in new[] { "Directory.Build.targets", "Timesheets.SourceVersions.targets" })
+            {
+                File.Copy(RepositoryRoot.PathTo(file), Path.Combine(consumer, file));
+            }
             // Mirror the referenced module's pre-SDK defaults without restoring packages or
             // depending on a populated sibling checkout. Its default intentionally differs from the consumer.
             File.WriteAllText(Path.Combine(works, "Directory.Build.props"), """
@@ -56,6 +62,7 @@ public sealed class WorksReferencePropagationTests
                     <UseHexalithProjectReferences Condition="'$(Configuration)' == 'Debug'">true</UseHexalithProjectReferences>
                     <UseHexalithProjectReferences Condition="'$(UseHexalithProjectReferences)' == ''">false</UseHexalithProjectReferences>
                     <HexalithEventStoreVersion Condition="'$(HexalithEventStoreVersion)' == ''">1.2.3</HexalithEventStoreVersion>
+                    <HexalithCommonsVersion Condition="'$(HexalithCommonsVersion)' == ''">1.0.0</HexalithCommonsVersion>
                   </PropertyGroup>
                 </Project>
                 """);
@@ -76,7 +83,7 @@ public sealed class WorksReferencePropagationTests
                              RemoveProperties="%(_WorksEdge.GlobalPropertiesToRemove)" />
                   </Target>
                   <Target Name="ProbeChild">
-                    <WriteLinesToFile File="$(ProbeOutput)" Lines="$(Configuration);$(UseHexalithProjectReferences);$(HexalithEventStoreVersion)" Overwrite="true" />
+                    <WriteLinesToFile File="$(ProbeOutput)" Lines="$(Configuration);$(UseHexalithProjectReferences);$(HexalithEventStoreVersion);$(HexalithCommonsVersion)" Overwrite="true" />
                   </Target>
                 </Project>
                 """);
@@ -89,7 +96,7 @@ public sealed class WorksReferencePropagationTests
             start.RedirectStandardError = true;
             start.UseShellExecute = false;
             start.Environment["DOTNET_CLI_HOME"] = Path.Combine(Path.GetTempPath(), "dotnet-cli-home");
-            foreach (string name in new[] { "UseHexalithProjectReferences", "HexalithEventStoreVersion", "DirectoryBuildPropsPath", "DirectoryBuildTargetsPath" })
+            foreach (string name in new[] { "UseHexalithProjectReferences", "HexalithEventStoreVersion", "HexalithCommonsVersion", "DirectoryBuildPropsPath", "DirectoryBuildTargetsPath" })
             {
                 start.Environment.Remove(name);
             }
@@ -119,7 +126,7 @@ public sealed class WorksReferencePropagationTests
             process.ExitCode.ShouldBe(0, (await output) + (await error));
             if (configuration == "Debug")
             {
-                File.ReadAllLines(result).ShouldBe(["Debug", "true", suppliedVersion ?? "4.5.6"]);
+                File.ReadAllLines(result).ShouldBe(["Debug", "true", suppliedVersion ?? "4.5.6", catalogCommonsVersion ?? "1.0.0"]);
             }
             else
             {

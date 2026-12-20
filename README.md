@@ -29,7 +29,7 @@ Existing checkouts upgrading from the tracked hook file should run setup again; 
 
 ## Build and Test
 
-Install the .NET SDK selected by `global.json` (currently `11.0.100`, latest patch allowed) and the Aspire CLI matching the AppHost SDK (currently `17.0.0`). The AppHost uses the CLI bundle. From a fresh checkout, run the following in the repository root. The commands use a writable .NET CLI home.
+Install the .NET SDK selected by `global.json` (currently `11.0.100`, latest patch allowed) and the Aspire CLI matching the AppHost SDK (currently `17.0.1`). The AppHost uses the CLI bundle. From a fresh checkout, run the following in the repository root. The commands use a writable .NET CLI home.
 
 ```bash
 git -c submodule.recurse=false submodule update --init
@@ -39,7 +39,7 @@ DOTNET_CLI_HOME=/tmp/dotnet-cli-home dotnet restore Hexalith.Timesheets.slnx -p:
 DOTNET_CLI_HOME=/tmp/dotnet-cli-home dotnet build Hexalith.Timesheets.slnx --configuration Debug --no-restore -p:UseHexalithProjectReferences=true -warnaserror -m:1 /nr:false
 ```
 
-Keep restore and build in the same dependency mode. The local commands above use Debug with source references. CI/CD uses Release with published packages and needs its own restore. The root `Directory.Packages.props` sets the EventStore consumer version and overrides the imported Aspire packages to match the AppHost. Works source references receive the evaluated EventStore version, including explicit caller overrides. [Build and hosting verification](_bmad-output/implementation-artifacts/tests/five-build-and-hosting-deferrals.md)
+Keep restore and build in the same dependency mode. The local commands above use Debug with source references. CI/CD uses Release with published packages and needs its own restore. Source references receive the consuming catalog's EventStore and Commons versions, including explicit caller overrides, during [restore and build](docs/ci-cd.md#dependency-and-test-modes). The standalone catalog aligns the Aspire packages with the AppHost. [Build and hosting verification](_bmad-output/implementation-artifacts/tests/five-build-and-hosting-deferrals.md)
 
 For a checkout smoke test, run ArchitectureTests with the Microsoft.Testing.Platform runner selected by `global.json`.
 

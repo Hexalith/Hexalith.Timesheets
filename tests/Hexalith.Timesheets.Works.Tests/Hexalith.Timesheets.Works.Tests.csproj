@@ -2,7 +2,7 @@
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <!-- The SDK adds a direct Works.Contracts reference from transitive restore assets.
-         ForwardTimesheetsWorksVersion in Directory.Build.targets supplies its consumer version; solution/project restore traversal uses the same version. -->
+         ForwardTimesheetsSourceVersions in Directory.Build.targets preserves the consumer's versions on that reference. -->
     <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
   </PropertyGroup>
 

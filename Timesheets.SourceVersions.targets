@@ -1,0 +1,15 @@
+<Project>
+  <!-- Keep the consumer's EventStore and Commons versions together. Omit unset
+       properties so a partial caller catalog preserves the sibling's defaults. -->
+  <PropertyGroup>
+    <_TimesheetsSourceVersions Condition="'$(HexalithEventStoreVersion)' != ''">HexalithEventStoreVersion=$(HexalithEventStoreVersion)</_TimesheetsSourceVersions>
+    <_TimesheetsSourceVersions Condition="'$(HexalithCommonsVersion)' != ''">$(_TimesheetsSourceVersions);HexalithCommonsVersion=$(HexalithCommonsVersion)</_TimesheetsSourceVersions>
+    <!-- NuGet walks project paths during restore and can discard reference metadata. -->
+    <_GenerateRestoreGraphProjectEntryInputProperties>$(_GenerateRestoreGraphProjectEntryInputProperties);$(_TimesheetsSourceVersions)</_GenerateRestoreGraphProjectEntryInputProperties>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Update="@(ProjectReference)">
+      <AdditionalProperties>%(ProjectReference.AdditionalProperties);$(_TimesheetsSourceVersions)</AdditionalProperties>
+    </ProjectReference>
+  </ItemGroup>
+</Project>
