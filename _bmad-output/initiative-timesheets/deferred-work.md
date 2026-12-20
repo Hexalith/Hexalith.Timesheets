@@ -2,15 +2,49 @@
 
 ## Work during the deployment hold
 
+### Replay contracts on 2026-12-20
+
+Start with **3.11** to prevent false recording success. Work on **3.14** can proceed in parallel. The two remaining tickets have distinct prerequisites.
+
+| Priority | Finding and follow-up | Readiness | Acceptance boundary |
+| --- | --- | --- | --- |
+| 1 | [DW-196 · 3.11 Recording publication](tickets/epic-external-contributor-confirmation/tickets/bug-recording-succeeds-without-verified-publication.md) | Ready locally | A stored batch without verified completion cannot yield 202. Preserve recovery when EventStore repairs completion. |
+| 2 | [DW-195 · 3.12 Retained confirmation](tickets/epic-external-contributor-confirmation/tickets/story-retry-confirmation-after-a-retained-terminal-decision.md) | Blocked on EventStore | Require a supported transition for the prior outcome before admitting a successor. Do not generate a fresh identity locally. |
+| 3 | [DW-198 · 3.13 Retained v2 comment](tickets/epic-external-contributor-confirmation/tickets/bug-restart-rejects-retained-v2-recording-comments.md) | After 3.11 | Require proof of the same pre-existing batch before dispatch and after verified completion. Keep v3 for fresh comments. |
+| 4 | [DW-212 · 3.14 Capability history](tickets/epic-external-contributor-confirmation/tickets/bug-magic-link-replay-accepts-inconsistent-history.md) | Ready independently | Refuse interrupted owner reads and conflicting duplicates. Retain the initial proposed-owner absence exception. |
+
+**Dependency check at Timesheets `8caff1b`.** The [standalone catalog](../../references/Hexalith.Builds/Props/Directory.Packages.props#L27) at `97622f43` selects EventStore **7.0.1** for packages. Debug uses the [source checkout](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Server/Actors/AggregateActor.CommandRecovery.cs#L169) at `dd6675c3`. Compared with tag `v7.0.1` (`d05f325e`), the repair implementation, idempotency checker, submit handler, command contracts and stream event fields agree. A caller-supplied catalog or installed image needs its own verification.
+
+- **Publication.** An exact terminal duplicate with a retained successful, non-withheld result and positive event count can repair missing status or a matching domainless `Received` placeholder. This requires definitive observation and a conditional write. The [repair tests](../../references/Hexalith.EventStore/tests/Hexalith.EventStore.Server.Tests/Actors/CommandRecoveryIntegrityTests.cs#L113) exercise the boundary. Repaired `Completed` can omit the sequence. Verify the exact ordered owner batch. The [submit response](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Server/Pipeline/SubmitCommandHandler.cs#L909) alone cannot prove publication. [Current observation](../../src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkDurableSubmissionService.cs#L869) can still return success on two absent probes. The [failed publication restart test](../../tests/Hexalith.Timesheets.IntegrationTests/ExternalContributionRecordingPersistenceTests.cs#L135) currently expects that result.
+- **Confirmation.** A transient receiver denial can become a [zero-event decision](../../src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkEventStoreDomainProcessor.cs#L472). The [actor](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Server/Actors/IdempotencyChecker.cs#L145) distinguishes recoverable work from retained terminal duplicates. The ordinary workload operation gives Timesheets no safe way to reopen a terminal no-op. Repairing a positive recording cannot resolve that case.
+- **Comments.** The [recording service](../../src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryRecordSubmissionService.cs) uses preflight status presence to admit historical policy. A [v2 policy](../../src/Hexalith.Timesheets.Contracts/Policies/TimeEntryCommentPolicy.cs#L30) carries no server export decision. Proof must survive both reads. If completion stays absent, DW-196 applies.
+- **Capability reads.** The [loader](../../src/Hexalith.Timesheets.Server/MagicLinks/EventStoreMagicLinkConfirmationCapabilityStateLoader.cs#L444) catches missing streams around the entire owner read. [Shared replay](../../src/Hexalith.Timesheets.Server/MagicLinks/AuthoritativeStreamReplay.cs) already knows the cursor and compares both metadata fields in exact mode. The [gateway event contract](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Contracts/Streams/StreamReadEvent.cs) defines omitted payload version as one. Preserve legacy decoding separately from exact replay.
+
+**Local evidence only.** Existing Debug executables passed 1,343 Server cases and 66 focused integration cases (52 recording, 14 confirmation). Disposable service probes reproduced the status, version and paging differences recorded in the tickets. The actor-backed HTTP fixture supplies a gateway adapter. This evidence does not qualify installed transport or runtime behavior.
+
+### Other open findings on 2026-12-20
+
+The register has 214 numbered findings, 195 marked done and 19 open. The four above remain open pending implementation or upstream support. Keep the remaining 15 outside this build order.
+
+- **Deployment evidence.** DW-86, DW-113, DW-119, DW-132, DW-137, DW-143, DW-145 and DW-194 still need the authorized inventory, authority, delivery, timing and migration checks in the [qualification handoff](../../docs/deployed-magic-link-qualification-handoff.md). The host registers the index. Visibility timing remains unqualified. DW-199 needs historical subject evidence. DW-203 and DW-204 need deployed Party and Project provenance and measured authority latency.
+- **Runtime and SDK.** DW-201 needs an isolated run with the current 18 routes. DW-205 still needs caller-safe ledger metadata and cache behavior. The [ledger handler](../../src/Hexalith.Timesheets.Server/ApprovedTimeLedger/ApprovedTimeLedgerQueryHandler.cs) returns payload only. DW-211 stays with EventStore because the [client](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Client/Gateway/EventStoreGatewayClient.cs#L946) can replace the HTTP status with a body value.
+- **History.** DW-19 concerns an old commit message. No history rewrite is proposed.
+
+The unnumbered review notes also contain historical observations. Both [external endpoints](../../src/Hexalith.Timesheets/Endpoints/ExternalContributionEndpoints.cs) now resolve the workload context and use the injected clock. The [Project evidence policy](../../src/Hexalith.Timesheets/Runtime/ProjectWorkflow/ProjectWorkflowEvidencePolicy.cs) scopes its override to the workflow and configured tenant. Keep initial approval policy changes, comment policy changes, the idempotency retention window and installed diagnostics outside the four tickets. The retry checks assume unchanged policy and a retained command identity.
+
+Platform 4.14 staging and deployment remain on hold. Keep 3.6 magic-link continuity, 3.7 refusal privacy and 6.8 deployed Project qualification blocked and in progress. Project approval excludes all four FR14 routes. Preserve all [launch gates](../../docs/launch-readiness.md) and **FAIL**.
+
+### Completed local work on 2026-12-19
+
 On 2026-12-19 the three deployment stories remain blocked. All three local bugs below (DW-213, DW-207, and DW-214) are implemented, reviewed, and marked done. Their [verification limits](tickets/epic-external-contributor-confirmation/epic-external-contributor-confirmation.md#local-verification-during-the-deployment-hold) preserve every deployment gate.
 
 | Order | Local ticket | Local check |
 | --- | --- | --- |
-| 1 | [DW-213 · Direct recording timestamps](tickets/epic-external-contributor-confirmation/tickets/bug-direct-recording-accepts-a-default-submission-timestamp.md) | Send default and non-UTC instants through the direct receiver with automatic submission. Verify zero owner events. A valid UTC control should record and submit once. Start here because a stored default instant can prevent projection. |
+| 1 | [DW-213 · Direct recording timestamps](tickets/epic-external-contributor-confirmation/tickets/bug-direct-recording-accepts-a-default-submission-timestamp.md) | Send default and non-UTC instants through the direct receiver with automatic submission. Verify zero owner events. A valid UTC control should record and submit once. A stored default instant can prevent projection. |
 | 2 | [DW-207 · Explicit publication failure](tickets/epic-external-contributor-confirmation/tickets/bug-recording-reports-success-after-publication-fails.md) | With command status unavailable, verify that an explicit publication failure cannot become a success from stored events alone. Compare an in-flight response under the same deadline and identity. |
 | 3 | [DW-214 · Magic-link refusals](tickets/epic-external-contributor-confirmation/tickets/bug-magic-link-issue-and-use-keep-polling-after-refusal.md) | For issue and use, distinguish definitive refusal from ambiguous transport failure. Check prompt termination on refusal, bounded observation on uncertainty, cancellation and exact readback without duplicate effects. |
 
-In parallel, refresh the managed project guidance against the [route inventory](../../docs/ci-cd.md), [AppHost SDK](../../src/Hexalith.Timesheets.AppHost/Hexalith.Timesheets.AppHost.csproj) and [initiative](initiative-timesheets.md). The guidance still points to the former planning folder, ten commands and SDK 17.0.0. The repository has twelve commands, five named projections, one query and AppHost SDK 17.0.1.
+The [managed project context](../../AGENTS.md#timesheets) was refreshed in `8caff1b` on 2026-12-20. It now points to the initiative and records twelve commands, five projections, one query and [AppHost SDK 17.0.1](../../src/Hexalith.Timesheets.AppHost/Hexalith.Timesheets.AppHost.csproj).
 
 ### Review reconciliation on 2026-12-19
 
@@ -1971,7 +2005,7 @@ severity: high
 reason: EventStore retains terminal outcomes for the deterministic command identity, including zero-event decisions made when required authority was temporarily unavailable.
 status: open
 
-disposition: Blocked on a supported attempt transition or equivalent authoritative replay contract. Minting a new identity without resolving the earlier outcome would bypass the existing replay identity.
+disposition: 2026-12-20. [3.12 confirmation retry](tickets/epic-external-contributor-confirmation/tickets/story-retry-confirmation-after-a-retained-terminal-decision.md) remains blocked on EventStore. Distinguish retained final outcomes from safely recoverable attempts. Neither an empty status store nor a new message ID authorizes another decision.
 
 ### DW-196: Preserve publication failure after external recording status loss
 
@@ -1981,7 +2015,7 @@ severity: high
 reason: An exact stored batch proves persistence. After status loss its presence does not distinguish published recording from retained PublishFailed.
 status: open
 
-disposition: The original assessment used EventStore 5.6.0. Recheck exact replay on the current catalog. DW-207 covers an explicit reply only. DW-196 and DW-198 still require proof of authoritative terminal status when that signal is absent.
+disposition: 2026-12-20. [3.11 recording publication](tickets/epic-external-contributor-confirmation/tickets/bug-recording-succeeds-without-verified-publication.md) is ready. Remove the 5.6.0 statusless success exception. DW-207 already handles explicit failure. Require matching completion even after an omitted or in-flight reply.
 
 ### DW-197: Share authoritative Time Entry owner replay
 
@@ -2001,7 +2035,7 @@ severity: medium
 reason: Missing-status recovery currently treats the command as new, which requires a current publication version.
 status: open
 
-disposition: Blocked on authoritative exact-replay terminal status. A validated pre-submit stream read can identify a retained v2 effect. The published 5.6.0 gateway cannot independently establish publication when status is absent, so admitting old evidence here would relax the fresh v3 and known-failure gates.
+disposition: 2026-12-20. [3.13 retained comments](tickets/epic-external-contributor-confirmation/tickets/bug-restart-rejects-retained-v2-recording-comments.md) follows 3.11. The current catalog permits a local fix when completion is restored. Require pre-submit proof of the same batch. Permanently missing status remains indeterminate.
 
 ### DW-199: Verify historical actor identity on Completed external recording receipts
 
@@ -2147,7 +2181,7 @@ severity: medium
 reason: A proposed entry treats MissingStream as absence even after an earlier page established a stream. Historical duplicate equality also omits global position and payload version.
 status: open
 
-disposition: Establish expected later-page refusal and retained metadata compatibility through the supported gateway. The replay refactor preserves the established capability evidence policy.
+disposition: 2026-12-20. [3.14 capability replay](tickets/epic-external-contributor-confirmation/tickets/bug-magic-link-replay-accepts-inconsistent-history.md) is independently actionable. Limit explicit missing-stream absence to the initial proposed-owner read and compare duplicate metadata under the supported legacy contract.
 
 ### DW-213: Validate direct recording submission timestamps
 
@@ -2157,7 +2191,7 @@ severity: medium
 reason: The recording receiver rejects non-UTC timestamps but accepts the default value, which automatic submission can persist. The HTTP recording service rejects default timestamps and projection validation requires a nondefault timestamp on a submitted event.
 status: done 2026-12-19
 
-resolution: Commit 54a21103ec9e2b0f6782434e4f2e07ac32f31145 rejects `default` `SubmittedAtUtc` (alongside nonzero offsets) in `MagicLinkEventStoreDomainProcessor.ProcessRecordAsync` before catalog access or recording under both Draft and Submitted policies, emitting only `MagicLinkCommitRejected` with zero owner events while preserving exact UTC timestamps and lineage on valid recordings. Review follow-up commit 25e89abd0008097e534f6a67d9d0020e6d75eb07 adds permanent cross-boundary processor-to-projection replay tests (`DirectRecordingProjectionReplayTests`, 12 passed), strengthens pre-catalog/authorization short-circuit, Draft actor/stale, negative/min-offset, null-state, missing-JSON-field, and submission-metadata checks in `MagicLinkEventStoreDomainProcessorTests` (115 passed), and strengthens `ExternalSource`, `TimeEntryId`, `Contributor`, Draft-only replay, and existing-entry rejection invariance checks in `TimeEntryEvidenceProjectionHandlerTests` (90 passed). The three pre-existing code-review deferrals (`TimeEntry.ValidateSubmission`, sibling magic-link direct-command handlers/validators, and `_strictJsonOptions` deserialization) and the deployed acceptance gates remain open separately.
+resolution: Commit 54a21103ec9e2b0f6782434e4f2e07ac32f31145 rejects `default` `SubmittedAtUtc` (alongside nonzero offsets) in `MagicLinkEventStoreDomainProcessor.ProcessRecordAsync` before catalog access or recording under both Draft and Submitted policies, emitting only `MagicLinkCommitRejected` with zero owner events while preserving exact UTC timestamps and lineage on valid recordings. Review follow-up commit 25e89abd0008097e534f6a67d9d0020e6d75eb07 adds permanent cross-boundary processor-to-projection replay tests (`DirectRecordingProjectionReplayTests`, 12 passed), strengthens pre-catalog/authorization short-circuit, Draft actor/stale, negative/min-offset, null-state, missing-JSON-field, and submission-metadata checks in `MagicLinkEventStoreDomainProcessorTests` (115 passed), and strengthens `ExternalSource`, `TimeEntryId`, `Contributor`, Draft-only replay, and existing-entry rejection invariance checks in `TimeEntryEvidenceProjectionHandlerTests` (90 passed). The three [direct-command follow-ups](#deferred-from-code-review-of-bug-direct-recording-accepts-a-default-submission-timestamp-plan-2026-12-19) are now done. Deployed acceptance remains open.
 
 ### DW-214: Classify definitive refusals during magic-link issue and use
 
@@ -2180,7 +2214,7 @@ The two Python suites passed 52 and 321 tests respectively.
 
 ## Deferred from: code review of story-recover-interrupted-period-submissions-and-reviews-plan (2026-12-06)
 
-- `AGENTS.md:115`, `CLAUDE.md:115`, and `.github/copilot-instructions.md:115` still state `(10 commands, 5 named projections, and QueryApprovedTimeLedger)` even though Story 6.10 updated the internal command route inventory to 12 commands / 18 routes (`docs/ci-cd.md`, `scripts/`, `tools/package-consumers/`, and route-catalog tests). Deferred because the fix edits agent-context files (`bmad:context` managed block; refresh via `bmad-project-context`).
+- Resolved 2026-12-20 in `8caff1b`. The synchronized entry points now match the [18-route inventory](../../docs/ci-cd.md).
 
 ## Deferred from: Story 6.9 qualification review (2026-12-08)
 

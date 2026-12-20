@@ -119,3 +119,52 @@ after = []
 hitl = false
 risk = "medium"
 refine = true
+
+[[entry]]
+id = 11
+type = "bug"
+title = "Recording succeeds without verified publication"
+description = "DW-196 requires matching Completed status and exact recording evidence after status loss. This also supplies the completion check for retained v2 comments."
+verify = "Retry published and unpublished batches after restart with empty status. Compare HTTP results, outcomes and retained event identities for repaired and absent completion."
+covers = ["R2", "R4", "R5"]
+after = []
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 12
+type = "story"
+title = "Retry confirmation after a retained terminal decision"
+description = "DW-195 requires EventStore to resolve a prior terminal outcome before authorizing another attempt for the same confirmation."
+verify = "Restore authority after a retained zero-event decision. Race two retries across restart and inspect the single owner effect plus refusal controls."
+covers = ["R2", "R4", "R5"]
+after = []
+hitl = false
+risk = "high"
+unknown = "Which supported EventStore workload contract resolves a retained terminal decision and safely authorizes a successor for the same logical confirmation?"
+refine = true
+
+[[entry]]
+id = 13
+type = "bug"
+title = "Restart rejects retained v2 recording comments"
+description = "DW-198 uses the completion check from DW-196 to recognize an exact pre-existing v2 recording while preserving current publication rules for new comments."
+verify = "Compare an unchanged v2 batch before and after repaired completion with a fresh v2 batch, a changed receipt and a fresh v3 control."
+covers = ["R2", "R4", "R5"]
+after = [11]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 14
+type = "bug"
+title = "Magic-link replay accepts inconsistent history"
+description = "DW-212 distinguishes an absent proposed owner from interrupted history and preserves compatible legacy duplicates."
+verify = "Compare initial and later missing pages, then vary duplicate positions and payload versions on both streams. Check capability and token results."
+covers = ["R3", "R4", "R5"]
+after = []
+hitl = false
+risk = "medium"
+refine = true

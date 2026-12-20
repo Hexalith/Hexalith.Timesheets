@@ -829,7 +829,7 @@ public sealed class TimeEntryRecordSubmissionServiceTests
 
     [Theory]
     [InlineData("restored-status", true, true)]
-    [InlineData("missing-status", true, true)]
+    [InlineData("missing-status", false, false)]
     [InlineData("unrelated-later-event", true, true)]
     [InlineData("lost-acknowledgement", false, false)]
     [InlineData("wrong-acknowledgement-correlation", false, false)]
@@ -842,7 +842,7 @@ public sealed class TimeEntryRecordSubmissionServiceTests
     [InlineData("processing-then-restored", true, true)]
     [InlineData("observed-received", false, false)]
     [InlineData("publish-failed-status", false, false)]
-    [InlineData("publish-failed-status-after-readback", false, true)]
+    [InlineData("delayed-publish-failed-status", false, false)]
     public async Task RecoveryRequiresExactOwnerEvidenceAndRespectsObservedStatus(
         string scenario, bool expected, bool shouldRead)
     {
@@ -881,8 +881,8 @@ public sealed class TimeEntryRecordSubmissionServiceTests
                         Status = nameof(CommandStatus.Processing), StatusCode = (int)CommandStatus.Processing, Domain = "timesheets"
                     }),
                     "missing-status" => Task.FromResult<CommandStatusQueryResponse?>(null),
-                    "publish-failed-status-after-readback" when statusChecks == 2 => Task.FromResult<CommandStatusQueryResponse?>(null),
-                    "publish-failed-status" or "publish-failed-status-after-readback" => Task.FromResult<CommandStatusQueryResponse?>(inProgress with
+                    "delayed-publish-failed-status" when statusChecks == 2 => Task.FromResult<CommandStatusQueryResponse?>(null),
+                    "publish-failed-status" or "delayed-publish-failed-status" => Task.FromResult<CommandStatusQueryResponse?>(inProgress with
                     {
                         Status = nameof(CommandStatus.PublishFailed), StatusCode = (int)CommandStatus.PublishFailed, Domain = "timesheets"
                     }),
@@ -917,7 +917,7 @@ public sealed class TimeEntryRecordSubmissionServiceTests
         accepted.ShouldBe(expected);
         logger.Messages.ShouldHaveSingleItem().ShouldContain(expected ? "outcome=committed" : "outcome=indeterminate-commit");
         await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
-        if (scenario is "missing-status" or "publish-failed-status-after-readback")
+        if (scenario == "delayed-publish-failed-status")
         {
             statusChecks.ShouldBe(3);
         }
@@ -935,21 +935,22 @@ public sealed class TimeEntryRecordSubmissionServiceTests
     }
 
     [Theory]
-    [InlineData("stalled", false)]
-    [InlineData("503", false)]
-    [InlineData("missing-stream", false)]
-    [InlineData("stale", false)]
-    [InlineData("stalled", true)]
-    [InlineData("503", true)]
-    [InlineData("missing-stream", true)]
-    [InlineData("stale", true)]
-    public async Task RecoveryRetriesTransientOwnerReadsWithoutResubmitting(string scenario, bool restoredStatus)
+    [InlineData("stalled", TimeEntryApprovalState.Draft)]
+    [InlineData("503", TimeEntryApprovalState.Draft)]
+    [InlineData("missing-stream", TimeEntryApprovalState.Draft)]
+    [InlineData("stale", TimeEntryApprovalState.Draft)]
+    [InlineData("stalled", TimeEntryApprovalState.Submitted)]
+    [InlineData("503", TimeEntryApprovalState.Submitted)]
+    [InlineData("missing-stream", TimeEntryApprovalState.Submitted)]
+    [InlineData("stale", TimeEntryApprovalState.Submitted)]
+    public async Task RecoveryRetriesTransientOwnerReadsWithoutResubmitting(string scenario, TimeEntryApprovalState initialState)
     {
         var clock = new PollingTestTimeProvider();
         var logger = new RecordingOutcomeTestLogger();
         SubmitExternalTimeEntry command = Command();
-        IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(restoredStatus, out string messageId);
-        StreamReadPage committed = RecoveryPage(command, messageId);
+        IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(restoredStatus: true, out string messageId, initialState);
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
+        StreamReadPage committed = RecoveryPage(command, messageId, initialState);
         var stalled = new TaskCompletionSource<StreamReadPage>(TaskCreationOptions.RunContinuationsAsynchronously);
         CancellationToken firstReadToken = default;
         int readCount = 0;
@@ -976,7 +977,7 @@ public sealed class TimeEntryRecordSubmissionServiceTests
         });
 
         CancellationToken caller = TestContext.Current.CancellationToken;
-        Task<bool> pending = Service(gateway, polling: Polling(100, 25), logger: logger, clock: clock).SubmitAsync(
+        Task<bool> pending = Service(gateway, policy, polling: Polling(100, 25), logger: logger, clock: clock).SubmitAsync(
             Context(), command, DateTimeOffset.UnixEpoch, caller);
 
         readCount.ShouldBe(1);
@@ -1000,31 +1001,36 @@ public sealed class TimeEntryRecordSubmissionServiceTests
     }
 
     [Theory]
-    [InlineData("missing-metadata", false)]
-    [InlineData("premature-end-of-stream", false)]
-    [InlineData("sequence-gap", false)]
-    [InlineData("missing-metadata", true)]
-    [InlineData("premature-end-of-stream", true)]
-    [InlineData("sequence-gap", true)]
-    public async Task RecoveryRefusesMalformedOwnerPages(string scenario, bool restoredStatus)
+    [InlineData("missing-metadata", TimeEntryApprovalState.Draft)]
+    [InlineData("premature-end-of-stream", TimeEntryApprovalState.Draft)]
+    [InlineData("sequence-gap", TimeEntryApprovalState.Draft)]
+    [InlineData("missing-metadata", TimeEntryApprovalState.Submitted)]
+    [InlineData("premature-end-of-stream", TimeEntryApprovalState.Submitted)]
+    [InlineData("sequence-gap", TimeEntryApprovalState.Submitted)]
+    public async Task RecoveryRefusesMalformedOwnerPages(string scenario, TimeEntryApprovalState initialState)
     {
         SubmitExternalTimeEntry command = Command();
-        IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(restoredStatus, out string messageId);
-        StreamReadPage page = RecoveryPage(command, messageId);
+        IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(restoredStatus: true, out string messageId, initialState);
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
+        StreamReadPage page = RecoveryPage(command, messageId, initialState);
         page = scenario switch
         {
             "missing-metadata" => page with { Metadata = null! },
             "sequence-gap" => page with
             {
-                Events = [page.Events[0] with { SequenceNumber = 2 }],
-                Metadata = page.Metadata with { LastSequenceReturned = 2, LatestSequence = 2 }
+                Events = [.. page.Events.Select(item => item with { SequenceNumber = item.SequenceNumber + 1 })],
+                Metadata = page.Metadata with
+                {
+                    LastSequenceReturned = page.Metadata.LastSequenceReturned + 1,
+                    LatestSequence = page.Metadata.LatestSequence + 1
+                }
             },
-            _ => page with { Metadata = page.Metadata with { LatestSequence = 2 } }
+            _ => page with { Metadata = page.Metadata with { LatestSequence = page.Metadata.LatestSequence + 1 } }
         };
         gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>()).Returns(page);
         var logger = new RecordingOutcomeTestLogger();
 
-        (await Service(gateway, logger: logger).SubmitAsync(Context(), command, DateTimeOffset.UnixEpoch,
+        (await Service(gateway, policy, logger: logger).SubmitAsync(Context(), command, DateTimeOffset.UnixEpoch,
             TestContext.Current.CancellationToken)).ShouldBeFalse();
 
         logger.Messages.ShouldHaveSingleItem().ShouldContain("outcome=indeterminate-commit");
@@ -1033,11 +1039,11 @@ public sealed class TimeEntryRecordSubmissionServiceTests
     }
 
     [Fact]
-    public async Task MissingStatusRecoveryStopsImmediatelyOnDefinitiveOwnerMismatch()
+    public async Task RestoredStatusRecoveryStopsImmediatelyOnDefinitiveOwnerMismatch()
     {
         var clock = new PollingTestTimeProvider();
         SubmitExternalTimeEntry command = Command();
-        IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(restoredStatus: false, out string messageId);
+        IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(restoredStatus: true, out string messageId);
         StreamReadPage page = RecoveryPage(command, messageId);
         page = page with { Events = [page.Events[0] with { UserId = "another-actor" }] };
         gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>()).Returns(page);
@@ -1076,44 +1082,74 @@ public sealed class TimeEntryRecordSubmissionServiceTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RestoredStatusRecoveryRequiresConsistentLookaheadWhenRecordingEndsFirstPage(bool regressedHead)
+    [InlineData(TimeEntryApprovalState.Draft, "unrelated")]
+    [InlineData(TimeEntryApprovalState.Submitted, "unrelated")]
+    [InlineData(TimeEntryApprovalState.Draft, "extra")]
+    [InlineData(TimeEntryApprovalState.Submitted, "extra")]
+    [InlineData(TimeEntryApprovalState.Draft, "regressed")]
+    [InlineData(TimeEntryApprovalState.Submitted, "regressed")]
+    [InlineData(TimeEntryApprovalState.Submitted, "wrong-submission-actor")]
+    public async Task RestoredStatusRecoveryVerifiesBatchAndLookaheadAcrossPages(
+        TimeEntryApprovalState initialState, string scenario)
     {
         SubmitExternalTimeEntry command = Command();
-        IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(restoredStatus: true, out string messageId);
-        StreamReadEvent recorded = RecoveryPage(command, messageId).Events[0];
+        IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(restoredStatus: true, out string messageId, initialState);
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
+        var logger = new RecordingOutcomeTestLogger();
+        StreamReadPage batch = RecoveryPage(command, messageId, initialState);
+        StreamReadEvent recorded = batch.Events[0];
         StreamReadEvent LaterOrRejectedEvent(int sequence) => recorded with
         {
             SequenceNumber = sequence, EventTypeName = typeof(MagicLinkCommitRejected).FullName!,
             MessageId = $"event-{sequence}", CorrelationId = $"command-{sequence}", CausationId = $"command-{sequence}"
         };
         StreamReadEvent[] firstPage = [.. Enumerable.Range(1, 99).Select(LaterOrRejectedEvent), recorded with { SequenceNumber = 100 }];
+
+        int lastSequence = 100 + batch.Events.Count;
+        StreamReadEvent lookahead = scenario == "extra"
+            ? recorded with { SequenceNumber = lastSequence, MessageId = "extra-event" }
+            : LaterOrRejectedEvent(lastSequence);
+        StreamReadEvent[] secondPage = initialState == TimeEntryApprovalState.Draft
+            ? [lookahead]
+            : [batch.Events[1] with
+            {
+                SequenceNumber = 101,
+                UserId = scenario == "wrong-submission-actor" ? "another-actor" : recorded.UserId
+            }, lookahead];
+
         gateway.ReadWorkloadStreamAsync(Arg.Is<StreamReadRequest>(request => request.FromSequence == 0), Arg.Any<CancellationToken>())
             .Returns(new StreamReadPage("tenant-1", "timesheets", "entry-1", firstPage,
-                new StreamReadMetadata(0, null, 100, 101, 100, true, null)));
+                new StreamReadMetadata(0, null, 100, lastSequence, 100, true, null)));
         gateway.ReadWorkloadStreamAsync(Arg.Is<StreamReadRequest>(request => request.FromSequence == 100), Arg.Any<CancellationToken>())
-            .Returns(regressedHead
+            .Returns(scenario == "regressed"
                 ? new StreamReadPage("tenant-1", "timesheets", "entry-1", [],
                     new StreamReadMetadata(100, null, null, 100, 0, false, null))
-                : new StreamReadPage("tenant-1", "timesheets", "entry-1", [LaterOrRejectedEvent(101)],
-                    new StreamReadMetadata(100, null, 101, 101, 1, false, null)));
+                : new StreamReadPage("tenant-1", "timesheets", "entry-1", secondPage,
+                    new StreamReadMetadata(100, null, lastSequence, lastSequence, secondPage.Length, false, null)));
 
-        (await Service(gateway).SubmitAsync(Context(), command, DateTimeOffset.UnixEpoch,
-            TestContext.Current.CancellationToken)).ShouldBe(!regressedHead);
+        bool accepted = await Service(gateway, policy, logger: logger).SubmitAsync(Context(), command, DateTimeOffset.UnixEpoch,
+            TestContext.Current.CancellationToken);
 
+        accepted.ShouldBe(scenario == "unrelated");
+        logger.Messages.ShouldHaveSingleItem().ShouldContain(accepted ? "outcome=committed" : "outcome=indeterminate-commit");
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
         await gateway.Received(1).ReadWorkloadStreamAsync(
             Arg.Is<StreamReadRequest>(request => request.FromSequence == 100 && request.PageSize == 100), Arg.Any<CancellationToken>());
     }
 
     [Theory]
-    [InlineData(1, 0, 64)]
-    [InlineData(100, 0, 51)]
-    [InlineData(1, 8 * 1024 * 1024, 3)]
-    public async Task RecoveryRefusesReadsBeyondPageEventOrPayloadAllowance(int eventsPerPage, int bytesPerEvent, int reads)
+    [InlineData(TimeEntryApprovalState.Draft, 1, 0, 64)]
+    [InlineData(TimeEntryApprovalState.Submitted, 1, 0, 64)]
+    [InlineData(TimeEntryApprovalState.Draft, 100, 0, 51)]
+    [InlineData(TimeEntryApprovalState.Submitted, 100, 0, 51)]
+    [InlineData(TimeEntryApprovalState.Draft, 1, 8 * 1024 * 1024, 3)]
+    [InlineData(TimeEntryApprovalState.Submitted, 1, 8 * 1024 * 1024, 3)]
+    public async Task RecoveryRefusesReadsBeyondPageEventOrPayloadAllowance(
+        TimeEntryApprovalState initialState, int eventsPerPage, int bytesPerEvent, int reads)
     {
         SubmitExternalTimeEntry command = Command();
-        IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(restoredStatus: true, out string messageId);
+        IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(restoredStatus: true, out string messageId, initialState);
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
         StreamReadEvent unrelated = RecoveryPage(command, messageId).Events[0] with
         {
             CorrelationId = "previous-command",
@@ -1132,7 +1168,7 @@ public sealed class TimeEntryRecordSubmissionServiceTests
         });
         var logger = new RecordingOutcomeTestLogger();
 
-        (await Service(gateway, logger: logger, clock: new PollingTestTimeProvider()).SubmitAsync(
+        (await Service(gateway, policy, logger: logger, clock: new PollingTestTimeProvider()).SubmitAsync(
             Context(), command, DateTimeOffset.UnixEpoch, TestContext.Current.CancellationToken)).ShouldBeFalse();
 
         logger.Messages.ShouldHaveSingleItem().ShouldContain("outcome=indeterminate-commit");
@@ -1256,6 +1292,26 @@ public sealed class TimeEntryRecordSubmissionServiceTests
     [Theory]
     [InlineData(TimeEntryApprovalState.Draft)]
     [InlineData(TimeEntryApprovalState.Submitted)]
+    public async Task DefinitiveSubmitRefusalIsAPolicyRefusalWithoutPolling(TimeEntryApprovalState initialState)
+    {
+        IEventStoreGatewayClient gateway = GatewayWithCompletedStatus(out string messageId, preflight: false);
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<SubmitCommandResponse>(new EventStoreGatewayException(403, "Forbidden")));
+        var logger = new RecordingOutcomeTestLogger();
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
+
+        (await Service(gateway, policy, logger: logger).SubmitAsync(Context(), Command(), DateTimeOffset.UnixEpoch,
+            TestContext.Current.CancellationToken)).ShouldBeFalse();
+
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        await gateway.Received(1).GetWorkloadCommandStatusAsync("tenant-1", messageId, Arg.Any<CancellationToken>());
+        await gateway.DidNotReceive().ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+        logger.Messages.ShouldHaveSingleItem().ShouldContain("outcome=policy-refusal");
+    }
+
+    [Theory]
+    [InlineData(TimeEntryApprovalState.Draft)]
+    [InlineData(TimeEntryApprovalState.Submitted)]
     public async Task ExplicitPublishFailedOmissionWithholdsSuccessEvenWithMatchingOwnerBatch(TimeEntryApprovalState initialState)
     {
         const string privateNote = "confidential-publication-failure-comment";
@@ -1309,7 +1365,7 @@ public sealed class TimeEntryRecordSubmissionServiceTests
     [InlineData(TimeEntryApprovalState.Draft, ResultPayloadOmissionReason.InFlight)]
     [InlineData(TimeEntryApprovalState.Submitted, null)]
     [InlineData(TimeEntryApprovalState.Submitted, ResultPayloadOmissionReason.InFlight)]
-    public async Task InFlightAndOmittedReasonRecoverMatchingOwnerBatchIdentically(
+    public async Task InFlightAndOmittedReasonCannotProvePublicationEvenWithMatchingOwnerBatch(
         TimeEntryApprovalState initialState, ResultPayloadOmissionReason? omissionReason)
     {
         var clock = new PollingTestTimeProvider();
@@ -1332,14 +1388,15 @@ public sealed class TimeEntryRecordSubmissionServiceTests
             .Returns(RecoveryPage(command, messageId, initialState, DateTimeOffset.UnixEpoch));
         var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
 
-        bool accepted = await Service(gateway, policy: policy, polling: Polling(5_000, 50), logger: logger, clock: clock)
+        Task<bool> pending = Service(gateway, policy: policy, polling: Polling(100, 50), logger: logger, clock: clock)
             .SubmitAsync(Context(), command, DateTimeOffset.UnixEpoch, TestContext.Current.CancellationToken);
 
-        accepted.ShouldBeTrue();
-        statusChecks.ShouldBe(3);
+        clock.Advance(TimeSpan.FromMilliseconds(100));
+        (await pending.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken)).ShouldBeFalse();
+        statusChecks.ShouldBeGreaterThanOrEqualTo(2);
         await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
-        await gateway.Received(1).ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
-        logger.Messages.ShouldHaveSingleItem().ShouldContain("outcome=committed");
+        await gateway.DidNotReceive().ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+        logger.Messages.ShouldHaveSingleItem().ShouldContain("outcome=indeterminate-commit");
     }
 
     [Theory]
@@ -1351,12 +1408,15 @@ public sealed class TimeEntryRecordSubmissionServiceTests
     [InlineData(TimeEntryApprovalState.Submitted, "wrong-payload")]
     [InlineData(TimeEntryApprovalState.Draft, "wrong-sequence")]
     [InlineData(TimeEntryApprovalState.Submitted, "wrong-sequence")]
+    [InlineData(TimeEntryApprovalState.Draft, "wrong-lineage")]
+    [InlineData(TimeEntryApprovalState.Submitted, "wrong-lineage")]
+    [InlineData(TimeEntryApprovalState.Submitted, "reversed")]
     public async Task InFlightWithoutOwnerProofWithholdsSuccess(TimeEntryApprovalState initialState, string scenario)
     {
         var clock = new PollingTestTimeProvider();
         var logger = new RecordingOutcomeTestLogger();
         SubmitExternalTimeEntry command = Command();
-        IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(restoredStatus: false, out string messageId);
+        IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(restoredStatus: true, out string messageId, initialState);
         gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
             .Returns(new SubmitCommandResponse(messageId, MessageId: messageId)
             {
@@ -1373,6 +1433,14 @@ public sealed class TimeEntryRecordSubmissionServiceTests
         {
             page = scenario switch
             {
+                "reversed" => page with
+                {
+                    Events = [page.Events[1] with { SequenceNumber = 1 }, page.Events[0] with { SequenceNumber = 2 }]
+                },
+                "wrong-lineage" => page with
+                {
+                    Events = [.. page.Events.Select(item => item with { CausationId = "other-command" })]
+                },
                 "wrong-actor" => page with { Events = [.. page.Events.Select(item => item with { UserId = "another-actor" })] },
                 "wrong-payload" => RecoveryPage(command with { DurationMinutes = 99 }, messageId, initialState, DateTimeOffset.UnixEpoch),
                 _ => page with
@@ -1402,7 +1470,11 @@ public sealed class TimeEntryRecordSubmissionServiceTests
 
         (await pending.WaitAsync(TimeSpan.FromSeconds(2), caller)).ShouldBeFalse();
         await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
-        if (scenario != "missing-stream")
+        if (scenario == "missing-stream")
+        {
+            await gateway.Received().ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+        }
+        else
         {
             await gateway.Received(1).ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
         }
@@ -1450,6 +1522,11 @@ public sealed class TimeEntryRecordSubmissionServiceTests
             .SubmitAsync(Context(), command, DateTimeOffset.UnixEpoch, caller);
 
         await clock.WaitForPollAsync(caller);
+        reads.ShouldBe(0);
+        clock.Advance(TimeSpan.FromMilliseconds(10));
+        await clock.WaitForPollAsync(caller);
+        statusChecks.ShouldBe(3);
+        reads.ShouldBe(1);
         clock.Advance(TimeSpan.FromMilliseconds(10));
 
         (await pending.WaitAsync(TimeSpan.FromSeconds(2), caller)).ShouldBeTrue();
@@ -1481,25 +1558,28 @@ public sealed class TimeEntryRecordSubmissionServiceTests
     }
 
     [Theory]
-    [InlineData(TimeEntryApprovalState.Draft, "publish-failed-before-read", false)]
-    [InlineData(TimeEntryApprovalState.Submitted, "publish-failed-before-read", false)]
-    [InlineData(TimeEntryApprovalState.Draft, "publish-failed-after-read", true)]
-    [InlineData(TimeEntryApprovalState.Submitted, "publish-failed-after-read", true)]
-    [InlineData(TimeEntryApprovalState.Draft, "foreign-message-id", false)]
-    [InlineData(TimeEntryApprovalState.Submitted, "foreign-message-id", false)]
-    [InlineData(TimeEntryApprovalState.Draft, "foreign-correlation-id", false)]
-    [InlineData(TimeEntryApprovalState.Submitted, "foreign-correlation-id", false)]
-    public async Task InFlightHonorsTerminalPublishFailedStatusAndRejectsForeignAckIds(
-        TimeEntryApprovalState initialState, string scenario, bool shouldRead)
+    [InlineData(TimeEntryApprovalState.Draft, "publish-failed", 2)]
+    [InlineData(TimeEntryApprovalState.Submitted, "publish-failed", 2)]
+    [InlineData(TimeEntryApprovalState.Draft, "late-publish-failed", 3)]
+    [InlineData(TimeEntryApprovalState.Submitted, "late-publish-failed", 3)]
+    [InlineData(TimeEntryApprovalState.Draft, "foreign-message-id", 1)]
+    [InlineData(TimeEntryApprovalState.Submitted, "foreign-message-id", 1)]
+    [InlineData(TimeEntryApprovalState.Draft, "foreign-correlation-id", 1)]
+    [InlineData(TimeEntryApprovalState.Submitted, "foreign-correlation-id", 1)]
+    [InlineData(TimeEntryApprovalState.Draft, "timed-out", 3)]
+    [InlineData(TimeEntryApprovalState.Submitted, "timed-out", 3)]
+    public async Task InFlightHonorsTerminalFailureAndRejectsForeignAckIds(
+        TimeEntryApprovalState initialState, string scenario, int expectedStatusChecks)
     {
         var clock = new PollingTestTimeProvider();
         var logger = new RecordingOutcomeTestLogger();
         SubmitExternalTimeEntry command = Command();
         IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(restoredStatus: false, out string messageId);
-        CommandStatusQueryResponse publishFailed = Status(messageId) with
+        CommandStatus terminal = scenario == "timed-out" ? CommandStatus.TimedOut : CommandStatus.PublishFailed;
+        CommandStatusQueryResponse failure = Status(messageId) with
         {
-            Status = nameof(CommandStatus.PublishFailed),
-            StatusCode = (int)CommandStatus.PublishFailed,
+            Status = terminal.ToString(),
+            StatusCode = (int)terminal,
             EventCount = null,
             CommittedEventSequence = null
         };
@@ -1510,8 +1590,8 @@ public sealed class TimeEntryRecordSubmissionServiceTests
                 statusChecks++;
                 return scenario switch
                 {
-                    "publish-failed-before-read" when statusChecks >= 2 => Task.FromResult<CommandStatusQueryResponse?>(publishFailed),
-                    "publish-failed-after-read" when statusChecks >= 3 => Task.FromResult<CommandStatusQueryResponse?>(publishFailed),
+                    "publish-failed" when statusChecks >= 2 => Task.FromResult<CommandStatusQueryResponse?>(failure),
+                    "late-publish-failed" or "timed-out" when statusChecks >= 3 => Task.FromResult<CommandStatusQueryResponse?>(failure),
                     _ => Task.FromResult<CommandStatusQueryResponse?>(null)
                 };
             });
@@ -1529,18 +1609,16 @@ public sealed class TimeEntryRecordSubmissionServiceTests
         Task<bool> pending = Service(gateway, policy: policy, polling: Polling(5_000, 50), logger: logger, clock: clock)
             .SubmitAsync(Context(), command, DateTimeOffset.UnixEpoch, TestContext.Current.CancellationToken);
 
-        (await pending.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken)).ShouldBeFalse();
-        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
-        if (shouldRead)
+        if (expectedStatusChecks == 3)
         {
-            await gateway.Received(1).ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
-            statusChecks.ShouldBe(3);
-        }
-        else
-        {
-            await gateway.DidNotReceive().ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+            await clock.WaitForPollAsync(TestContext.Current.CancellationToken);
+            clock.Advance(TimeSpan.FromMilliseconds(10));
         }
 
+        (await pending.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken)).ShouldBeFalse();
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        statusChecks.ShouldBe(expectedStatusChecks);
+        await gateway.DidNotReceive().ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
         logger.Messages.ShouldHaveSingleItem().ShouldContain("outcome=indeterminate-commit");
     }
 
@@ -1604,6 +1682,22 @@ public sealed class TimeEntryRecordSubmissionServiceTests
     [InlineData(TimeEntryApprovalState.Submitted, "wrong-event-count")]
     [InlineData(TimeEntryApprovalState.Draft, "wrong-aggregate-id")]
     [InlineData(TimeEntryApprovalState.Submitted, "wrong-aggregate-id")]
+    [InlineData(TimeEntryApprovalState.Draft, "wrong-message")]
+    [InlineData(TimeEntryApprovalState.Submitted, "wrong-message")]
+    [InlineData(TimeEntryApprovalState.Draft, "wrong-tenant")]
+    [InlineData(TimeEntryApprovalState.Submitted, "wrong-tenant")]
+    [InlineData(TimeEntryApprovalState.Draft, "wrong-domain")]
+    [InlineData(TimeEntryApprovalState.Submitted, "wrong-domain")]
+    [InlineData(TimeEntryApprovalState.Draft, "wrong-code")]
+    [InlineData(TimeEntryApprovalState.Submitted, "wrong-code")]
+    [InlineData(TimeEntryApprovalState.Draft, "wrong-sequence")]
+    [InlineData(TimeEntryApprovalState.Submitted, "wrong-sequence")]
+    [InlineData(TimeEntryApprovalState.Draft, "rejection")]
+    [InlineData(TimeEntryApprovalState.Submitted, "rejection")]
+    [InlineData(TimeEntryApprovalState.Draft, "failure")]
+    [InlineData(TimeEntryApprovalState.Submitted, "failure")]
+    [InlineData(TimeEntryApprovalState.Draft, "retryable")]
+    [InlineData(TimeEntryApprovalState.Submitted, "retryable")]
     public async Task InFlightTransitionToMismatchedCompletedReceiptWithholdsSuccess(
         TimeEntryApprovalState initialState, string scenario)
     {
@@ -1615,6 +1709,14 @@ public sealed class TimeEntryRecordSubmissionServiceTests
         CommandStatusQueryResponse baseCompleted = Status(messageId) with { EventCount = count, CommittedEventSequence = count };
         CommandStatusQueryResponse mismatched = scenario switch
         {
+            "wrong-message" => baseCompleted with { MessageId = "other-command" },
+            "wrong-tenant" => baseCompleted with { TenantId = "other-tenant" },
+            "wrong-domain" => baseCompleted with { Domain = "other-domain" },
+            "wrong-code" => baseCompleted with { StatusCode = (int)CommandStatus.Received },
+            "wrong-sequence" => baseCompleted with { CommittedEventSequence = count - 1 },
+            "rejection" => baseCompleted with { RejectionEventType = "rejected" },
+            "failure" => baseCompleted with { FailureReason = "failed" },
+            "retryable" => baseCompleted with { Retryable = true },
             "wrong-correlation" => baseCompleted with { CorrelationId = "other-correlation" },
             "wrong-event-count" => baseCompleted with { EventCount = count + 1, CommittedEventSequence = count + 1 },
             _ => baseCompleted with { AggregateId = "other-entry" }
@@ -1628,8 +1730,7 @@ public sealed class TimeEntryRecordSubmissionServiceTests
                 ResultPayloadOmissionReason = ResultPayloadOmissionReason.InFlight
             });
         gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromException<StreamReadPage>(new EventStoreGatewayException(
-                404, "Not Found", reasonCode: StreamReplayReasonCodes.MissingStream)));
+            .Returns(RecoveryPage(command, messageId, initialState));
         var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
         CancellationToken caller = TestContext.Current.CancellationToken;
 
@@ -1641,7 +1742,7 @@ public sealed class TimeEntryRecordSubmissionServiceTests
 
         (await pending.WaitAsync(TimeSpan.FromSeconds(2), caller)).ShouldBeFalse();
         await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
-        await gateway.Received(1).ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
+        await gateway.DidNotReceive().ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
         logger.Messages.ShouldHaveSingleItem().ShouldContain("outcome=indeterminate-commit");
     }
 
@@ -1656,7 +1757,7 @@ public sealed class TimeEntryRecordSubmissionServiceTests
         var clock = new PollingTestTimeProvider();
         var logger = new RecordingOutcomeTestLogger();
         SubmitExternalTimeEntry command = Command();
-        IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(restoredStatus: false, out string messageId);
+        IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(restoredStatus: true, out string messageId, initialState);
         gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
             .Returns(new SubmitCommandResponse(messageId, MessageId: messageId)
             {
@@ -1743,10 +1844,15 @@ public sealed class TimeEntryRecordSubmissionServiceTests
         return gateway;
     }
 
-    private static IEventStoreGatewayClient GatewayWithRecoveryStatus(bool restoredStatus, out string messageId)
+    private static IEventStoreGatewayClient GatewayWithRecoveryStatus(
+        bool restoredStatus, out string messageId, TimeEntryApprovalState initialState = TimeEntryApprovalState.Draft)
     {
         IEventStoreGatewayClient gateway = GatewayWithCompletedStatus(out messageId, preflight: false);
-        CommandStatusQueryResponse? restored = restoredStatus ? Status(messageId) with { CommittedEventSequence = null } : null;
+        CommandStatusQueryResponse? restored = restoredStatus ? Status(messageId) with
+        {
+            EventCount = initialState == TimeEntryApprovalState.Submitted ? 2 : 1,
+            CommittedEventSequence = null
+        } : null;
         gateway.GetWorkloadCommandStatusAsync("tenant-1", messageId, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<CommandStatusQueryResponse?>(null), Task.FromResult(restored));
         return gateway;

@@ -786,7 +786,6 @@ public sealed class MagicLinkDurableSubmissionService(
         TimeProvider clock,
         long started,
         bool enforceRecordingStatus = false,
-        Func<CancellationToken, Task<bool?>>? tryRecoverCommit = null,
         string? scopedCorrelationId = null)
     {
         CancellationToken deadlineToken = deadline.Token;
@@ -800,7 +799,7 @@ public sealed class MagicLinkDurableSubmissionService(
                     .WaitAsync(deadlineToken).ConfigureAwait(false);
                 break;
             }
-            catch (Exception exception) when ((enforceRecordingStatus || tryRecoverCommit is not null)
+            catch (Exception exception) when (enforceRecordingStatus
                 && IsRetryableGatewayFailure(exception, deadlineToken, includeAllServerErrors: true))
             {
                 // Establish whether the command already exists before dispatching it.
@@ -809,7 +808,6 @@ public sealed class MagicLinkDurableSubmissionService(
         }
 
         bool wasPresentAtPreflight = status is not null;
-        bool canRecover = false;
         if (status is null)
         {
             TimeSpan submitRemaining = polling.Timeout - clock.GetElapsedTime(started);
@@ -835,10 +833,6 @@ public sealed class MagicLinkDurableSubmissionService(
                 {
                     return default;
                 }
-
-                canRecover = tryRecoverCommit is not null
-                    && accepted.CorrelationId == messageId
-                    && accepted.ResultPayloadOmissionReason is null or ResultPayloadOmissionReason.InFlight;
             }
             catch (EventStoreGatewayException exception) when (IsDefinitiveSubmitRefusal(exception))
             {
@@ -868,33 +862,10 @@ public sealed class MagicLinkDurableSubmissionService(
             {
                 status ??= await gateway.GetWorkloadCommandStatusAsync(tenant, messageId, deadlineToken)
                     .WaitAsync(deadlineToken).ConfigureAwait(false);
-                if (canRecover)
-                {
-                    canRecover = status is null;
-                    if (canRecover)
-                    {
-                        bool? recovered = await tryRecoverCommit!(deadlineToken).ConfigureAwait(false);
-                        if (recovered == true)
-                        {
-                            // An observed terminal state takes precedence over the alternate proof.
-                            status = await gateway.GetWorkloadCommandStatusAsync(tenant, messageId, deadlineToken)
-                                .WaitAsync(deadlineToken).ConfigureAwait(false);
-                            canRecover = status is null;
-                            if (canRecover)
-                            {
-                                return new(status, false, Recovered: true);
-                            }
-                        }
-                        else if (recovered == false)
-                        {
-                            return new(null, wasPresentAtPreflight);
-                        }
-                    }
-                }
             }
             catch (Exception exception) when (IsRetryableGatewayFailure(
                 exception, scopedCorrelationId is null ? cancellationToken : deadlineToken,
-                scopedCorrelationId is not null || enforceRecordingStatus || tryRecoverCommit is not null))
+                scopedCorrelationId is not null || enforceRecordingStatus))
             {
                 // A transient observation fault does not justify another submission.
                 status = null;

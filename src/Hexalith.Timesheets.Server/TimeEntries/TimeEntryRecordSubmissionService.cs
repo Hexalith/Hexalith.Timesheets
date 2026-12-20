@@ -64,7 +64,7 @@ public sealed class TimeEntryRecordSubmissionService(
     {
     }
 
-    /// <summary>Returns true only after verifying the exact recording batch on the owner stream.</summary>
+    /// <summary>Returns true only after verifying completion and the exact recording batch on the owner stream.</summary>
     public async Task<bool> SubmitAsync(
         TimesheetsRequestContext context,
         SubmitExternalTimeEntry? command,
@@ -129,16 +129,9 @@ public sealed class TimeEntryRecordSubmissionService(
             DurableSubmissionObservation observation =
                 await durableSubmission.SubmitAndReadStatusWithPreflightAsync(
                     messageId, tenant, aggregateId, intent, typeof(CommitTimeEntryRecord), cancellationToken,
-                    deadline, _polling, _clock, started, enforceRecordingStatus: true,
-                    tryRecoverCommit: token => RecoverCommittedBatchAsync(
-                        intent, messageId, expectedCount, expectedComment, token))
+                    deadline, _polling, _clock, started, enforceRecordingStatus: true)
                     .ConfigureAwait(false);
             deadline.Token.ThrowIfCancellationRequested();
-            if (observation.Recovered)
-            {
-                return RecordAndReturn(true, ExternalRecordingLog.Committed);
-            }
-
             CommandStatusQueryResponse? status = observation.Status;
             if (observation.SubmitRefused || IsRejectedStatus(status, messageId, tenant, aggregateId))
             {
@@ -178,24 +171,6 @@ public sealed class TimeEntryRecordSubmissionService(
         {
             cancellationToken.ThrowIfCancellationRequested();
             return RecordAndReturn(false, ExternalRecordingLog.IndeterminateCommit);
-        }
-    }
-
-    private async Task<bool?> RecoverCommittedBatchAsync(
-        CommitTimeEntryRecord intent, string messageId, int expectedCount, TimeEntryComment? expectedComment,
-        CancellationToken deadlineToken)
-    {
-        try
-        {
-            return await TryRecoverCommittedBatchAsync(
-                    intent, messageId, expectedCount, expectedComment, wasPresentAtPreflight: false, deadlineToken)
-                .ConfigureAwait(false);
-        }
-        catch (Exception exception) when (IsMissingStream(exception)
-            || MagicLinkDurableSubmissionService.IsRetryableGatewayFailure(exception, deadlineToken, includeAllServerErrors: true))
-        {
-            // An acknowledged command can be in flight before its owner stream exists.
-            return null;
         }
     }
 
