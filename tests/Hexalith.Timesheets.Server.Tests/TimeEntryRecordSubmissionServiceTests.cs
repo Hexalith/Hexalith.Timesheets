@@ -1038,8 +1038,9 @@ public sealed class TimeEntryRecordSubmissionServiceTests
         await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
     }
 
+    /// <summary>Checks that an actor mismatch ends recovery after the first owner read.</summary>
     [Fact]
-    public async Task RestoredStatusRecoveryStopsImmediatelyOnDefinitiveOwnerMismatch()
+    public async Task RestoredStatusRecoveryStopsImmediatelyOnDefinitiveOwnerMismatchAsync()
     {
         var clock = new PollingTestTimeProvider();
         SubmitExternalTimeEntry command = Command();
@@ -1081,6 +1082,7 @@ public sealed class TimeEntryRecordSubmissionServiceTests
         await gateway.Received(1).ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
     }
 
+    /// <summary>Checks the recording and its batch boundary when the next event is on another page.</summary>
     [Theory]
     [InlineData(TimeEntryApprovalState.Draft, "unrelated")]
     [InlineData(TimeEntryApprovalState.Submitted, "unrelated")]
@@ -1089,7 +1091,7 @@ public sealed class TimeEntryRecordSubmissionServiceTests
     [InlineData(TimeEntryApprovalState.Draft, "regressed")]
     [InlineData(TimeEntryApprovalState.Submitted, "regressed")]
     [InlineData(TimeEntryApprovalState.Submitted, "wrong-submission-actor")]
-    public async Task RestoredStatusRecoveryVerifiesBatchAndLookaheadAcrossPages(
+    public async Task RestoredStatusRecoveryVerifiesBatchAndLookaheadAcrossPagesAsync(
         TimeEntryApprovalState initialState, string scenario)
     {
         SubmitExternalTimeEntry command = Command();
@@ -1289,10 +1291,11 @@ public sealed class TimeEntryRecordSubmissionServiceTests
         (await service.SubmitAsync(Context(), Command(), default, TestContext.Current.CancellationToken)).ShouldBeFalse();
     }
 
+    /// <summary>Checks that a definitive gateway refusal ends observation with a single policy refusal.</summary>
     [Theory]
     [InlineData(TimeEntryApprovalState.Draft)]
     [InlineData(TimeEntryApprovalState.Submitted)]
-    public async Task DefinitiveSubmitRefusalIsAPolicyRefusalWithoutPolling(TimeEntryApprovalState initialState)
+    public async Task DefinitiveSubmitRefusalIsAPolicyRefusalWithoutPollingAsync(TimeEntryApprovalState initialState)
     {
         IEventStoreGatewayClient gateway = GatewayWithCompletedStatus(out string messageId, preflight: false);
         gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
@@ -1360,12 +1363,13 @@ public sealed class TimeEntryRecordSubmissionServiceTests
         }
     }
 
+    /// <summary>Checks that an acknowledgement and a matching owner batch cannot establish publication without completion.</summary>
     [Theory]
     [InlineData(TimeEntryApprovalState.Draft, null)]
     [InlineData(TimeEntryApprovalState.Draft, ResultPayloadOmissionReason.InFlight)]
     [InlineData(TimeEntryApprovalState.Submitted, null)]
     [InlineData(TimeEntryApprovalState.Submitted, ResultPayloadOmissionReason.InFlight)]
-    public async Task InFlightAndOmittedReasonCannotProvePublicationEvenWithMatchingOwnerBatch(
+    public async Task InFlightAndOmittedReasonCannotProvePublicationEvenWithMatchingOwnerBatchAsync(
         TimeEntryApprovalState initialState, ResultPayloadOmissionReason? omissionReason)
     {
         var clock = new PollingTestTimeProvider();
@@ -1557,6 +1561,7 @@ public sealed class TimeEntryRecordSubmissionServiceTests
         logger.Messages.ShouldHaveSingleItem().ShouldContain("outcome=already-recorded");
     }
 
+    /// <summary>Checks that terminal failures and mismatched acknowledgements stop polling before readback.</summary>
     [Theory]
     [InlineData(TimeEntryApprovalState.Draft, "publish-failed", 2)]
     [InlineData(TimeEntryApprovalState.Submitted, "publish-failed", 2)]
@@ -1568,7 +1573,7 @@ public sealed class TimeEntryRecordSubmissionServiceTests
     [InlineData(TimeEntryApprovalState.Submitted, "foreign-correlation-id", 1)]
     [InlineData(TimeEntryApprovalState.Draft, "timed-out", 3)]
     [InlineData(TimeEntryApprovalState.Submitted, "timed-out", 3)]
-    public async Task InFlightHonorsTerminalFailureAndRejectsForeignAckIds(
+    public async Task InFlightHonorsTerminalFailureAndRejectsForeignAckIdsAsync(
         TimeEntryApprovalState initialState, string scenario, int expectedStatusChecks)
     {
         var clock = new PollingTestTimeProvider();

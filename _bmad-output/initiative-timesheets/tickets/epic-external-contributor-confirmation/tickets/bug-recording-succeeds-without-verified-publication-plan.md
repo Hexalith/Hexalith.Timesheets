@@ -86,6 +86,13 @@ A retained recording can survive failed publication. Two missing status reads ar
 
 - Post-review verification passed on the updated fixtures. Every reason starts from an independent failed publication with the default setup timeout. All 16 first-restart combinations retained the 500 ms retry limit, refused without republishing and preserved the original IDs. Both the cold restart test and all six executables passed again with the same counts, followed by the configuration guards. No production timeout changed.
 
+### Verification after the dependency sync
+
+- Reviewed the recording fix at `b028d3abd14772b3f10e6d9ea63d29cf59224733` with the subsequent sync at `c77bfde55cb01ddf4979c65589ea472234d9face`. Only test documentation and names changed during review. No production code or dependency revisions changed.
+- The standard restore below failed with NU1109. Parties pins Commons.UniqueIds 3.0.8 while EventStore.Contracts 7.5.0 requires at least 3.0.9. Appending `-p:HexalithCommonsVersion=3.0.9` to both restore and build selected the root catalog value in the disposable workspace. The Debug/source build had zero warnings and errors.
+- Both focused classes passed against EventStore source `a2bf800cf2705ec6b6550436cd5db846f732bec3` (206 service and 61 HTTP cases). The restart cases cover missing status and the legacy domainless placeholder. The scoped Received control in `RecoveryRequiresExactOwnerEvidenceAndRespectsObservedStatus` refuses without reading the stream.
+- Across six executables, 3,975 tests passed, eight were skipped and none failed. All 64 configuration-only AppHost checks passed. This run establishes local behavior only. Launch remains **FAIL**.
+
 ## Plan Change Log
 
 ## Review Triage Log
@@ -97,6 +104,13 @@ Quick review found two medium issues. Independent verification found one more me
 | Shared restart state | Medium | Patch. CreateActor reuses the mutable state manager by tenant and entry. Seed each reason separately to compare first retries. |
 | Missing proof of publication attempt | Medium | Patch. Zero published also permits a command interrupted before publication. Verify the publisher received the original IDs in order and the matching correlation. |
 | Setup deadline | Medium | Patch. An extra focused run passed 60 of 61. The initial Draft command was still Processing with zero events after 500 ms. Use the normal host timeout for setup separately from the retry deadline. |
+
+### Resumed Quick review
+
+| Finding | Verdict | Action and evidence |
+|---|---|---|
+| Current EventStore fallback | Medium, unverified impact | Defer gateway compatibility. A separate dependency sync after the fix changed the catalog to 7.5.0. The gateway can write a scoped Received after routing. The actor accepts only an absent status or a matching domainless Received for sequence-less repair. The fixture exercises those two cases. Whether a published duplicate encounters a retained scoped fallback needs gateway evidence. |
+| New and renamed async tests | Low | Patch. Added XML summaries and the required Async suffix to eight public tests in the two recording suites. |
 
 ## Design Notes
 

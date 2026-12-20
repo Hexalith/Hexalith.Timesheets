@@ -131,12 +131,13 @@ public sealed class ExternalContributionRecordingPersistenceTests
         AssertOutcomes(restarted, command, messageId, "committed");
     }
 
+    /// <summary>Checks that a retry after status loss refuses an unpublished batch without republishing it.</summary>
     [Theory]
     [InlineData(TimeEntryApprovalState.Draft, false)]
     [InlineData(TimeEntryApprovalState.Draft, true)]
     [InlineData(TimeEntryApprovalState.Submitted, false)]
     [InlineData(TimeEntryApprovalState.Submitted, true)]
-    public async Task RecordingWithFailedPublicationRefusesAfterRestartWhenStatusIsLost(
+    public async Task RecordingWithFailedPublicationRefusesAfterRestartWhenStatusIsLostAsync(
         TimeEntryApprovalState initialState, bool emitPlaceholder)
     {
         SubmitExternalTimeEntry command = RecordCommand("unpublished-recording");
@@ -356,6 +357,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
         storage.ShouldBeEmpty();
     }
 
+    /// <summary>Checks that delayed and preflight completion both require readback and only the first request submits.</summary>
     [Theory]
     [InlineData(TimeEntryApprovalState.Draft, "in-flight")]
     [InlineData(TimeEntryApprovalState.Submitted, "in-flight")]
@@ -363,7 +365,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
     [InlineData(TimeEntryApprovalState.Submitted, "bare")]
     [InlineData(TimeEntryApprovalState.Draft, "lost")]
     [InlineData(TimeEntryApprovalState.Submitted, "lost")]
-    public async Task DelayedCompletionRequiresReadbackAndPreflightCompletedSkipsSubmit(
+    public async Task DelayedCompletionRequiresReadbackAndPreflightCompletedSkipsSubmitAsync(
         TimeEntryApprovalState initialState, string acknowledgement)
     {
         var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
@@ -431,6 +433,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
         AssertOutcomes(host, command, messageId, "committed", "already-recorded");
     }
 
+    /// <summary>Checks that terminal failure or a foreign acknowledgement yields an opaque refusal without readback.</summary>
     [Theory]
     [InlineData(TimeEntryApprovalState.Draft, "publish-failed", 2)]
     [InlineData(TimeEntryApprovalState.Submitted, "publish-failed", 2)]
@@ -442,7 +445,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
     [InlineData(TimeEntryApprovalState.Submitted, "foreign-ack-message", 1)]
     [InlineData(TimeEntryApprovalState.Draft, "timed-out", 3)]
     [InlineData(TimeEntryApprovalState.Submitted, "timed-out", 3)]
-    public async Task InFlightComposedRecordingHonorsTerminalFailureAndRejectsForeignAckIds(
+    public async Task InFlightComposedRecordingHonorsTerminalFailureAndRejectsForeignAckIdsAsync(
         TimeEntryApprovalState initialState, string scenario, int expectedStatusReads)
     {
         var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
