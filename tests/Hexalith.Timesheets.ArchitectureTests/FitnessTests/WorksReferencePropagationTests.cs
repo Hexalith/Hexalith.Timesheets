@@ -96,7 +96,11 @@ public sealed class WorksReferencePropagationTests
             start.RedirectStandardError = true;
             start.UseShellExecute = false;
             start.Environment["DOTNET_CLI_HOME"] = Path.Combine(Path.GetTempPath(), "dotnet-cli-home");
-            foreach (string name in new[] { "UseHexalithProjectReferences", "HexalithEventStoreVersion", "HexalithCommonsVersion", "DirectoryBuildPropsPath", "DirectoryBuildTargetsPath" })
+            HashSet<string> propertyNames = new(
+                ["UseHexalithProjectReferences", "HexalithEventStoreVersion", "HexalithCommonsVersion",
+                    "DirectoryBuildPropsPath", "DirectoryBuildTargetsPath", "DirectoryPackagesPropsPath"],
+                StringComparer.OrdinalIgnoreCase);
+            foreach (string name in start.Environment.Keys.Where(propertyNames.Contains).ToArray())
             {
                 start.Environment.Remove(name);
             }

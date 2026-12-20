@@ -876,8 +876,9 @@ public sealed class MagicLinkDurableSubmissionService(
                 return default;
             }
 
-            if (status?.Status is nameof(CommandStatus.Completed) or nameof(CommandStatus.Rejected)
-                or nameof(CommandStatus.PublishFailed) or nameof(CommandStatus.TimedOut))
+            // The gateway reports an armed publication retry as InFlight. Only the owner retries it.
+            if (status?.Status is nameof(CommandStatus.Completed) or nameof(CommandStatus.Rejected) or nameof(CommandStatus.TimedOut)
+                || (status?.Status == nameof(CommandStatus.PublishFailed) && (!enforceRecordingStatus || status.Retryable is not true)))
             {
                 return new(status, wasPresentAtPreflight);
             }

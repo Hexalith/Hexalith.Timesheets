@@ -1470,7 +1470,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     internal static AggregateActor CreateMagicLinkActor(
         TimeEntryId entryId,
         InMemoryStateManager stateManager,
-        InMemoryCommandStatusStore statusStore,
+        ICommandStatusStore statusStore,
         IDomainServiceInvoker invoker,
         string? tenant = null,
         FakeEventPublisher? publisher = null)

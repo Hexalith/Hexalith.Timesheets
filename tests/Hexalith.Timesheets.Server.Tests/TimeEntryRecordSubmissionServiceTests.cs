@@ -1141,14 +1141,140 @@ public sealed class TimeEntryRecordSubmissionServiceTests
             Arg.Is<StreamReadRequest>(request => request.FromSequence == 100 && request.PageSize == 100), Arg.Any<CancellationToken>());
     }
 
+    /// <summary>A transient failure cannot erase an advertised continuation or restart the page allowance.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RecoveryPreservesProgressAcrossTransientLookaheadFailureAsync(bool regressed)
+    {
+        IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(true, out string messageId);
+        StreamReadPage batch = RecoveryPage(Command(), messageId);
+        int reads = 0;
+        gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            long start = call.ArgAt<StreamReadRequest>(0).FromSequence;
+            if (++reads == 2)
+            {
+                return Task.FromException<StreamReadPage>(new EventStoreGatewayException(503, "Unavailable"));
+            }
+
+            if (reads == 1)
+            {
+                return Task.FromResult(batch with { Metadata = batch.Metadata with { LatestSequence = 2, IsTruncated = true } });
+            }
+
+            if (start == 0)
+            {
+                return Task.FromResult(batch);
+            }
+
+            StreamReadEvent[] next = regressed ? [] : [batch.Events[0] with
+            {
+                SequenceNumber = 2, MessageId = "next", CorrelationId = "other", CausationId = "other"
+            }];
+            return Task.FromResult(batch with
+            {
+                Events = next,
+                Metadata = new StreamReadMetadata(1, null, regressed ? null : 2, regressed ? 1 : 2, next.Length, false, null)
+            });
+        });
+
+        var logger = new RecordingOutcomeTestLogger();
+        bool accepted = await Service(gateway, polling: Polling(2000, 500), logger: logger)
+            .SubmitAsync(Context(), Command(), DateTimeOffset.UnixEpoch, TestContext.Current.CancellationToken);
+
+        accepted.ShouldBe(!regressed);
+        logger.Messages.ShouldHaveSingleItem().ShouldContain(regressed ? "outcome=indeterminate-commit" : "outcome=committed");
+        await gateway.Received(2).ReadWorkloadStreamAsync(
+            Arg.Is<StreamReadRequest>(request => request.FromSequence == 1), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Checks a matching batch and its boundary at and beyond both owner evidence limits.</summary>
+    [Theory]
+    [InlineData(TimeEntryApprovalState.Draft, false, false)]
+    [InlineData(TimeEntryApprovalState.Submitted, false, false)]
+    [InlineData(TimeEntryApprovalState.Draft, true, false)]
+    [InlineData(TimeEntryApprovalState.Submitted, true, false)]
+    [InlineData(TimeEntryApprovalState.Draft, false, true)]
+    [InlineData(TimeEntryApprovalState.Submitted, false, true)]
+    [InlineData(TimeEntryApprovalState.Draft, true, true)]
+    [InlineData(TimeEntryApprovalState.Submitted, true, true)]
+    public async Task RecoveryChecksAllowanceBeforeAcceptingMatchingBatchAsync(
+        TimeEntryApprovalState initialState, bool byteLimit, bool overLimit)
+    {
+        IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(true, out string messageId, initialState);
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
+        var logger = new RecordingOutcomeTestLogger();
+        StreamReadPage batch = RecoveryPage(Command(), messageId, initialState);
+        int excess = overLimit ? 1 : 0;
+        int total = byteLimit ? batch.Events.Count + 2 : 5000 + excess;
+        int prefix = total - batch.Events.Count - 1;
+        int padding = byteLimit ? (16 * 1024 * 1024) + excess - batch.Events.Sum(e => e.Payload.Length) : 0;
+        StreamReadEvent unrelated = batch.Events[0] with { CausationId = "other", CorrelationId = "other", Payload = [] };
+        gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            StreamReadRequest request = call.ArgAt<StreamReadRequest>(0);
+            int start = (int)request.FromSequence;
+            int end = Math.Min(total, start + request.PageSize);
+            StreamReadEvent[] events = [.. Enumerable.Range(start + 1, end - start).Select(sequence =>
+                sequence > prefix && sequence < total
+                    ? batch.Events[sequence - prefix - 1] with { SequenceNumber = sequence }
+                    : unrelated with { SequenceNumber = sequence, MessageId = $"other-{sequence}",
+                        Payload = sequence == 1 ? new byte[padding] : [] })];
+            return Task.FromResult(batch with
+            {
+                Events = events, Metadata = new StreamReadMetadata(start, null, end, total, events.Length, end < total, null)
+            });
+        });
+
+        bool accepted = await Service(gateway, policy, logger: logger).SubmitAsync(
+            Context(), Command(), DateTimeOffset.UnixEpoch, TestContext.Current.CancellationToken);
+
+        accepted.ShouldBe(!overLimit);
+        logger.Messages.ShouldHaveSingleItem().ShouldContain(overLimit ? "outcome=indeterminate-commit" : "outcome=committed");
+    }
+
+    /// <summary>Automatic publication recovery may complete before the original deadline.</summary>
+    [Theory]
+    [InlineData(TimeEntryApprovalState.Draft)]
+    [InlineData(TimeEntryApprovalState.Submitted)]
+    public async Task RecordingWaitsForAutomaticPublicationRetryAsync(TimeEntryApprovalState initialState)
+    {
+        IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(true, out string messageId, initialState);
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
+        var logger = new RecordingOutcomeTestLogger();
+        StreamReadPage batch = RecoveryPage(Command(), messageId, initialState);
+        CommandStatusQueryResponse completed = Status(messageId) with { EventCount = batch.Events.Count, CommittedEventSequence = null };
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", messageId, Arg.Any<CancellationToken>()).Returns(
+            Task.FromResult<CommandStatusQueryResponse?>(null),
+            Task.FromResult<CommandStatusQueryResponse?>(completed with
+            {
+                Status = nameof(CommandStatus.PublishFailed), StatusCode = (int)CommandStatus.PublishFailed, Retryable = true
+            }),
+            Task.FromResult<CommandStatusQueryResponse?>(completed));
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new SubmitCommandResponse(messageId, MessageId: messageId)
+            {
+                ResultPayloadOmissionReason = ResultPayloadOmissionReason.InFlight
+            });
+        gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>()).Returns(batch);
+
+        (await Service(gateway, policy, polling: Polling(2000, 500), logger: logger).SubmitAsync(
+            Context(), Command(), DateTimeOffset.UnixEpoch, TestContext.Current.CancellationToken)).ShouldBeTrue();
+
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        await gateway.Received(3).GetWorkloadCommandStatusAsync("tenant-1", messageId, Arg.Any<CancellationToken>());
+        logger.Messages.ShouldHaveSingleItem().ShouldContain("outcome=committed");
+    }
+
     /// <summary>Checks that recovery stops scanning the owner stream at the page, event or payload limit.</summary>
     [Theory]
     [InlineData(TimeEntryApprovalState.Draft, 1, 0, 64)]
     [InlineData(TimeEntryApprovalState.Submitted, 1, 0, 64)]
-    [InlineData(TimeEntryApprovalState.Draft, 100, 0, 51)]
-    [InlineData(TimeEntryApprovalState.Submitted, 100, 0, 51)]
-    [InlineData(TimeEntryApprovalState.Draft, 1, 8 * 1024 * 1024, 3)]
-    [InlineData(TimeEntryApprovalState.Submitted, 1, 8 * 1024 * 1024, 3)]
+    [InlineData(TimeEntryApprovalState.Draft, 100, 0, 50)]
+    [InlineData(TimeEntryApprovalState.Submitted, 100, 0, 50)]
+    [InlineData(TimeEntryApprovalState.Draft, 1, 8 * 1024 * 1024, 2)]
+    [InlineData(TimeEntryApprovalState.Submitted, 1, 8 * 1024 * 1024, 2)]
     public async Task RecoveryRefusesReadsBeyondPageEventOrPayloadAllowanceAsync(
         TimeEntryApprovalState initialState, int eventsPerPage, int bytesPerEvent, int reads)
     {
@@ -1509,7 +1635,7 @@ public sealed class TimeEntryRecordSubmissionServiceTests
             CommittedEventSequence = restoredWithoutSequence ? null : count
         };
         gateway.GetWorkloadCommandStatusAsync("tenant-1", messageId, Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromResult<CommandStatusQueryResponse?>(++statusChecks <= 2 ? null : completed));
+            .Returns(_ => Task.FromResult<CommandStatusQueryResponse?>(++statusChecks <= 3 ? null : completed));
         gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
             .Returns(new SubmitCommandResponse(messageId, MessageId: messageId)
             {
@@ -1533,6 +1659,11 @@ public sealed class TimeEntryRecordSubmissionServiceTests
         clock.Advance(TimeSpan.FromMilliseconds(10));
         await clock.WaitForPollAsync(caller);
         statusChecks.ShouldBe(3);
+        pending.IsCompleted.ShouldBeFalse();
+        reads.ShouldBe(0);
+        clock.Advance(TimeSpan.FromMilliseconds(10));
+        await clock.WaitForPollAsync(caller);
+        statusChecks.ShouldBe(4);
         reads.ShouldBe(1);
         clock.Advance(TimeSpan.FromMilliseconds(10));
 
@@ -1706,6 +1837,8 @@ public sealed class TimeEntryRecordSubmissionServiceTests
     [InlineData(TimeEntryApprovalState.Submitted, "failure")]
     [InlineData(TimeEntryApprovalState.Draft, "retryable")]
     [InlineData(TimeEntryApprovalState.Submitted, "retryable")]
+    [InlineData(TimeEntryApprovalState.Draft, "foreign-repair")]
+    [InlineData(TimeEntryApprovalState.Submitted, "foreign-repair")]
     public async Task InFlightTransitionToMismatchedCompletedReceiptWithholdsSuccess(
         TimeEntryApprovalState initialState, string scenario)
     {
@@ -1718,6 +1851,7 @@ public sealed class TimeEntryRecordSubmissionServiceTests
         CommandStatusQueryResponse mismatched = scenario switch
         {
             "wrong-message" => baseCompleted with { MessageId = "other-command" },
+            "foreign-repair" => baseCompleted with { TenantId = "other-tenant", CommittedEventSequence = null },
             "wrong-tenant" => baseCompleted with { TenantId = "other-tenant" },
             "wrong-domain" => baseCompleted with { Domain = "other-domain" },
             "wrong-code" => baseCompleted with { StatusCode = (int)CommandStatus.Received },

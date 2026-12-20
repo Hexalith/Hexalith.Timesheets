@@ -3,14 +3,14 @@ title: Verify publication before acknowledging external recording
 type: bugfix
 ticket: 11
 created: '2026-12-20'
-status: built
+status: done
 baseline_revision: '8caff1b9c5940438cf5c0e78f0a25e63cf923883'
 route: full
 route_source: auto
 risk: high
-review: quick
+review: thorough
 review_source: pinned
-lenses_ran: [quick]
+lenses_ran: [blind-hunter, edge-case-hunter, verification-gap, intent-alignment]
 review_loop_iteration: 0
 context:
   - "_bmad-output/initiative-timesheets/deferred-work.md"
@@ -99,6 +99,34 @@ A retained recording can survive failed publication. Two missing status reads ar
 - In a separate disposable copy, keep these tests and dependencies and replace only the three Server files in the Code Map with their contents at `baseline_revision`. Run the two executables with `-method` and the fully qualified names of `InFlightAndOmittedReasonCannotProvePublicationEvenWithMatchingOwnerBatchAsync` and `RecordingWithFailedPublicationRefusesAfterRestartWhenStatusIsLostAsync`. Both exited 1. All four service cases returned true and all four HTTP cases returned 202 after failed publication. The current code refused all eight.
 - The final Debug source build passed with zero warnings and errors using `-p:HexalithCommonsVersion=3.0.9` on restore and build. Across six executables, 3,975 tests passed, zero failed and eight opt-in or reserved cases were skipped. All 64 AppHost configuration checks passed. Live Dapr and deployed acceptance remain unverified.
 
+### Thorough review evidence on 2026-12-20
+
+Local and remote main were `5ad5a43caa211d1ff791188c726d2603c7b262c2`. Standard Debug/source restore and warnings-as-errors build passed without version overrides. The actual Parties graph resolved EventStore.Contracts 7.5.0 and Commons.UniqueIds 3.0.9.
+
+| Acceptance | Verification |
+|---|---|
+| BUG-01 and BUG-02 | Both states require scoped Completed. Foreign sequence-less completion never opens the stream. Contiguous actor-bound reads verify both sides of the batch boundary, even after a transient fault. Test exact and excess 5,000-event and 16 MiB boundaries, and stop after 64 page attempts. The transport cannot cap the byte size of a page before receipt. A page crossing the byte limit cannot establish proof. |
+| BUG-03 and BUG-04 | All 16 failed-publication restarts exercise an absent or legacy placeholder status. The endpoint returns opaque 403, logs one indeterminate outcome and retains the original IDs, payloads, actor, order and lineage with no further publication. Verified rejection and definitive submission refusal remain policy refusals. |
+| BUG-05 and BUG-06 | Explicit PublishFailed stops after preflight and one dispatch. A retryable status following InFlight can still complete on the original identity. Delayed, missing, lost-reply and stalled paths retain one deadline. No repeated submission. |
+| BUG-07 and BUG-08 | Cancellation propagates through submit, status and readback with no uncertainty log. Matching completion plus exact evidence returns empty 202, with committed after dispatch or already-recorded on preflight and zero dispatches. |
+| Regression | Before changing main production code, the updated service class failed eight of 220 cases. Two missed automatic completion, two failed to preserve the cursor or head after a fault and four fetched another page after exhausting the allowance. All 220 passed with the correction. |
+
+#### Gateway evidence
+
+The local EventStore.Server 7.5.0 package metadata identifies tag `v7.5.0` at `007f17c657d84b5c26ec7b499cdcfe94d4704635`. The workspace instead references `a2bf800cf2705ec6b6550436cd5db846f732bec3`. Both versions use the same actor repair criteria. Their gateway fallbacks differ.
+
+Run the IntegrationTests executable with `-method Hexalith.Timesheets.IntegrationTests.ExternalContributionRecordingPersistenceTests.GatewayFallbackCannotProvePublicationAfterFailedRepairAsync` and `-method Hexalith.Timesheets.IntegrationTests.ExternalContributionRecordingPersistenceTests.RecordingReadbackTimeoutIsOpaqueAndRestartRecoversOneBatchAsync`. Repeat in a second disposable source copy using the tagged EventStore source in place of its pinned checkout. Both exercise the EventStore submit handler, catalog authority and aggregate actor with in-memory stores and the fixture's workload status visibility rules. Neither starts a deployed gateway.
+
+- A successful repair from absent or legacy Received yields scoped Completed without a sequence and one verified batch in both states.
+- When the conditional repair write fails, 7.5.0 writes domainless Received. The first request returns 403. The next request repairs the retained row and returns empty 202.
+- The newer source writes scoped Received. The next request polls that visible status without another submission and returns 403 if it persists. Recovery of this row belongs to EventStore. No fallback can replace verified completion. No republish or extra batch occurred.
+
+### Local acceptance decision
+
+Accepted on 2026-12-20 for BUG-01 through BUG-08. Replacing just the three Server files from the original baseline in a disposable copy reproduced four false service successes and eight false HTTP receipts across the independent restart rows. The final focused run passed 220 service and 75 HTTP cases, 12 diagnostics privacy checks, 266 shared submission cases and 111 period recovery cases. All six gateway and restart cases passed separately on each source revision with a version-specific fallback assertion.
+
+The six local executables passed 4,003 cases with zero failures and eight opt-in or reserved skips. The configuration-only guard command passed all 64 checks. The final fixture ordering and environment cleanup were rechecked with both gateway revisions, the complete recording class, the 95 architecture tests and all six Works probes with `hexalithcommonsversion=0.0.1` inherited. AppHost validation used Debug and started no resources. No runtime, installed gateway, staging or deployment acceptance. Launch remains **FAIL**.
+
 ## Plan Change Log
 
 ## Review Triage Log
@@ -124,6 +152,36 @@ Quick review found two medium issues. Independent verification found one more me
 |---|---|---|
 | Debug restore after the dependency sync | Medium | Defer. The standard restore reproduced NU1109 in Parties.Contracts. The separate sync selected EventStore.Contracts 7.5.0, which requires Commons.UniqueIds 3.0.9 while Parties selects 3.0.8. The recording fix changed no dependency pointers. |
 | Four test signatures changed without renaming the methods | Low | Patch. The restart test and three recovery tests gained parameters or changed their types. Their declarations still lacked XML summaries and the required Async suffix. No active filters reference the old names. |
+
+### Thorough review on current main
+
+| Lens and finding | Verdict | Evidence and action |
+|---|---|---|
+| Blind 1 · scoped gateway fallback | Medium | Carried from the resumed review. The requested handler probe now confirms that a visible scoped Received suppresses redispatch. The released 7.5.0 fallback differs. See gateway evidence below. |
+| Blind 2 · armed publication retry | Medium | Patched. EventStore maps retryable PublishFailed to InFlight. Both states missed subsequent completion. Only recording now keeps observing that status. An explicit failed acknowledgement still stops immediately. |
+| Blind 3 · scan reset | High | Patched. After a transient failure the reader restarted from zero and reset all counters. Resume the failed cursor with the existing evidence and remaining limits. |
+| Blind 4 · extra page at an exhausted limit | Medium | Patched. Both states fetched 51 pages of 100 or three pages of 8 MiB. Stop at 50 or two respectively and cap the next request by the remaining event count. |
+| Blind 5 · immediate deadline advance | Medium | Patched the delayed-completion control to wait for multiple missing observations before allowing success. |
+| Blind 6 · combined acknowledgement cases | Low | Patched. Each state, placeholder and omission reason now has its own theory row and independent actor storage. |
+| Blind 7 · initial delivery proof | Medium | Patched. Check publication of the ordered IDs with matching correlation and the successful count before restart. |
+| Blind 8 · payload comparison | Medium | Patched. Compare retained bytes alongside event IDs, order, attribution and lineage. |
+| Blind 9 · graph environment injection | False | The lowercase injection deliberately exercises cleanup before spawning the graph probe. Explicit MSBuild overrides remain in the argument list. |
+| Blind 10 · Works probe environment | Medium | Patched. An inherited lowercase Commons version changed the partial catalog result to 0.0.1 in two cases. Remove test-only overrides case-insensitively as the graph fixture does. |
+| Blind 11 · synthetic graph | False | The graph fixture tests propagation. The standard solution restore exercises the actual Parties transitive floor, resolving EventStore.Contracts 7.5.0 and Commons.UniqueIds 3.0.9 without overrides. |
+| Blind 12 · repeated reference metadata | False | Both passes forward identical evaluated properties. The second includes SDK-added references. No divergent assignment occurs in restore, build or the override fixture. |
+| Blind 13 · stale reproduction | Low | Updated deferred-work guidance with the current filter and baseline. Keep the original bug report as historical reproduction. |
+| Edge 1 · lowercase property | Medium | Confirmed with the isolated Works probe. Covered by the case-insensitive cleanup above. |
+| Edge 2 · removed method | Low | The old method exists only at the pre-fix revision. The reproduction notes and current filter distinguish them. |
+| Edge 3 · disappearing continuation | High | Patched. A transient lookahead fault followed by a shorter head returned success in the new test on main. The scan now preserves the head and refuses regression. |
+| Verification 1 · premature polling stop | Medium | The controlled clock checks two absent post-submit probes, no early read and completion on the fourth status call. |
+| Verification 2 · foreign repair | Medium | Added a foreign tenant with no sequence and exact local batch in both states. Neither may read the owner. |
+| Verification 3 · boundary evidence | Medium | Added an exact batch with lookahead at and beyond both the event and byte limits, for both states. |
+| Alignment 1 · dependency freeze | False | The separate sync and version forwarding predate this review on main. No dependency or catalog changed in the recording work. |
+| Alignment 2 · gateway surface | Medium | Carried. Exercised the actual submit handler with conditional repair failure, an in-process actor and bound status translation. Installed transport remains outside local acceptance. |
+| Alignment 3 · actor on sequence-bearing receipts | False | BUG-02 requires actor-bound recovery without a sequence. Sequenced receipts retain identity and payload verification. DW-199 still owns historical subject qualification. |
+| Alignment 4 · cumulative allowances | High | The recovery loop now charges every attempt and preserves progress across a transient fault. |
+| Alignment 5 · adjacent stories and holds | False | The wider diff includes planning history only for the other tickets. This review changes no deployment gate or launch classification. |
+| Local run · cold HTTP setup | Medium | Initial focused runs timed out before the owner read in the 200 ms missing-stream and 250 ms stall cases. Give the composed host two seconds, keep the short read timeout, and retain the independent fake-clock deadline tests. |
 
 ## Design Notes
 

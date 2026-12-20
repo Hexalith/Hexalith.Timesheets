@@ -20,9 +20,14 @@ using Hexalith.EventStore.Contracts.Security;
 using Hexalith.EventStore.Contracts.Streams;
 using Hexalith.EventStore.DomainService;
 using Hexalith.EventStore.Server.Actors;
+using Hexalith.EventStore.Server.Commands;
 using Hexalith.EventStore.Server.DomainServices;
 using Hexalith.EventStore.Server.Events;
+using Hexalith.EventStore.Server.Pipeline;
+using Hexalith.EventStore.Server.Pipeline.Commands;
+using Hexalith.EventStore.Server.Projections;
 using Hexalith.EventStore.ServiceDefaults.Authentication;
+using Hexalith.EventStore.ServiceDefaults.Routing;
 using Hexalith.EventStore.Testing.Fakes;
 using Hexalith.Timesheets.Contracts.Commands.ExternalContributions;
 using Hexalith.Timesheets.Contracts.Events.ActivityTypes;
@@ -740,6 +745,12 @@ public sealed class ExternalContributionConfirmationPersistenceTests
 
         public Action<Exception?>? RecordingRequestCompleted { get; init; }
 
+        /// <summary>Routes recording retries through the installed EventStore submit handler.</summary>
+        public bool UseSubmitHandler { get; init; }
+
+        /// <summary>Allows a restart test to fail the actor's conditional status repair.</summary>
+        public ICommandStatusStore? ActorStatusOverride { get; set; }
+
         public bool EmitMissingStatusPlaceholder { get; set; }
 
         public FakeEventPublisher Publisher { get; } = new();
@@ -925,13 +936,14 @@ public sealed class ExternalContributionConfirmationPersistenceTests
             => _statuses.ReadStatusAsync(tenantId, messageId, TestContext.Current.CancellationToken);
 
         public async Task<CommandProcessingResult> ProcessThroughActorAsync(
-            CommandEnvelope envelope, IDomainServiceInvoker? invoker = null)
+            CommandEnvelope envelope, IDomainServiceInvoker? invoker = null, CancellationToken? cancellationToken = null)
         {
-            await _actorTurn.WaitAsync(TestContext.Current.CancellationToken);
+            CancellationToken caller = cancellationToken ?? TestContext.Current.CancellationToken;
+            await _actorTurn.WaitAsync(caller);
             try
             {
                 return await CreateActor(envelope.TenantId, envelope.AggregateId, invoker)
-                    .ProcessCommandAsync(envelope, TestContext.Current.CancellationToken);
+                    .ProcessCommandAsync(envelope, caller);
             }
             finally
             {
@@ -1065,7 +1077,7 @@ public sealed class ExternalContributionConfirmationPersistenceTests
 
             InMemoryStateManager stateManager = _storage.GetOrAdd((tenantId, aggregateId), static _ => new());
             return MagicLinkConfirmationHttpBoundaryTests.CreateMagicLinkActor(
-                new TimeEntryId(aggregateId), stateManager, _statuses, invoker, tenantId, Publisher);
+                new TimeEntryId(aggregateId), stateManager, ActorStatusOverride ?? _statuses, invoker, tenantId, Publisher);
         }
 
         private async Task<DomainResult> InvokeProcessEndpointAsync(
@@ -1126,6 +1138,8 @@ public sealed class ExternalContributionConfirmationPersistenceTests
 
         private sealed class ActorBackedGatewayClient(ComposedConfirmationHost host) : IEventStoreGatewayClient
         {
+            private readonly InMemoryCommandArchiveStore _archive = new();
+
             public Task<SubmitCommandResponse> SubmitCommandAsync(SubmitCommandRequest request, CancellationToken cancellationToken = default)
                 => throw new InvalidOperationException("Must use workload command route.");
 
@@ -1177,11 +1191,29 @@ public sealed class ExternalContributionConfirmationPersistenceTests
                 if (host.EmitMissingStatusPlaceholder
                     && await host._statuses.ReadStatusAsync(request.Tenant, request.MessageId, cancellationToken) is null)
                 {
-                    // Mirror the gateway's advisory Received row before dispatching to the owner.
+                    // Simulate a retained domainless Received from a previous gateway attempt.
                     await host._statuses.WriteStatusAsync(request.Tenant, request.MessageId, new CommandStatusRecord(
                         CommandStatus.Received, DateTimeOffset.UtcNow, request.AggregateId,
                         EventCount: null, RejectionEventType: null, FailureReason: null, TimeoutDuration: null,
                         MessageId: request.MessageId, CorrelationId: request.CorrelationId), cancellationToken);
+                }
+
+                if (host.UseSubmitHandler)
+                {
+                    var router = Substitute.For<ICommandRouter>();
+                    router.RouteCommandAsync(Arg.Any<SubmitCommand>(), Arg.Any<CancellationToken>())
+                        .Returns(call => host.ProcessThroughActorAsync(
+                            call.ArgAt<SubmitCommand>(0).ToCommandEnvelope(), cancellationToken: call.ArgAt<CancellationToken>(1)));
+                    var handler = new SubmitCommandHandler(
+                        host.Services.GetRequiredService<IRouteCatalogAuthority>(), host._statuses, _archive, router,
+                        null, null, Substitute.For<IProjectionUpdateOrchestrator>(), Substitute.For<ILogger<SubmitCommandHandler>>());
+                    SubmitCommandResult submitted = await handler.Handle(new SubmitCommand(
+                        envelope.MessageId, envelope.TenantId, envelope.Domain, envelope.AggregateId, envelope.CommandType,
+                        envelope.Payload, envelope.CorrelationId, envelope.UserId, envelope.Extensions), cancellationToken);
+                    return new SubmitCommandResponse(submitted.CorrelationId, MessageId: submitted.MessageId)
+                    {
+                        ResultPayloadOmissionReason = submitted.ResultPayloadOmissionReason
+                    };
                 }
 
                 CommandProcessingResult result;

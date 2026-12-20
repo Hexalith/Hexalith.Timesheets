@@ -178,32 +178,6 @@ public sealed class TimeEntryRecordSubmissionService(
         CommitTimeEntryRecord intent, string messageId, int expectedCount, TimeEntryComment? expectedComment,
         bool wasPresentAtPreflight, CancellationToken deadlineToken)
     {
-        while (true)
-        {
-            deadlineToken.ThrowIfCancellationRequested();
-            try
-            {
-                bool? verified = await TryRecoverCommittedBatchAsync(intent, messageId, expectedCount, expectedComment,
-                    wasPresentAtPreflight, deadlineToken).ConfigureAwait(false);
-                if (verified.HasValue)
-                {
-                    return verified.Value;
-                }
-            }
-            catch (Exception exception) when (IsMissingStream(exception)
-                || MagicLinkDurableSubmissionService.IsRetryableGatewayFailure(exception, deadlineToken, includeAllServerErrors: true))
-            {
-                // Retry the owner read within the same submission deadline.
-            }
-
-            await Task.Delay(_polling.PollInterval, _clock, deadlineToken).ConfigureAwait(false);
-        }
-    }
-
-    private async Task<bool?> TryRecoverCommittedBatchAsync(
-        CommitTimeEntryRecord intent, string messageId, int expectedCount, TimeEntryComment? expectedComment,
-        bool wasPresentAtPreflight, CancellationToken deadlineToken)
-    {
         var request = new StreamReadRequest(intent.Tenant.TenantId, TimesheetsEventStoreIntegration.DomainName,
             intent.Command.TimeEntryId.Value, PageSize: RecoveryPageSize);
         var batch = new List<StreamReadEvent>(expectedCount);
@@ -213,8 +187,26 @@ public sealed class TimeEntryRecordSubmissionService(
         for (int pageNumber = 0; pageNumber < MaxRecoveryPages; pageNumber++)
         {
             deadlineToken.ThrowIfCancellationRequested();
-            StreamReadPage page = await MagicLinkDurableSubmissionService.ReadStoredEventsAsync(
-                gateway, request, _polling.ReadbackTimeout, _clock, deadlineToken).ConfigureAwait(false);
+            if (totalEvents >= MaxRecoveryEvents || payloadBytes >= MaxRecoveryPayloadBytes)
+            {
+                return false;
+            }
+
+            // Keep the same cursor, head and allowances across transient reads.
+            request = request with { PageSize = Math.Min(RecoveryPageSize, MaxRecoveryEvents - totalEvents) };
+            StreamReadPage page;
+            try
+            {
+                page = await MagicLinkDurableSubmissionService.ReadStoredEventsAsync(
+                    gateway, request, _polling.ReadbackTimeout, _clock, deadlineToken).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (IsMissingStream(exception)
+                || MagicLinkDurableSubmissionService.IsRetryableGatewayFailure(exception, deadlineToken, includeAllServerErrors: true))
+            {
+                await Task.Delay(_polling.PollInterval, _clock, deadlineToken).ConfigureAwait(false);
+                continue;
+            }
+
             long lastRead = ValidatePage(request, page);
             if (page.Metadata.LatestSequence < latestSequence)
             {
@@ -258,13 +250,19 @@ public sealed class TimeEntryRecordSubmissionService(
 
             if (!page.Metadata.IsTruncated)
             {
-                return batch.Count == expectedCount ? true : null;
+                if (batch.Count == expectedCount)
+                {
+                    return true;
+                }
+
+                // A stale head can advance while the completed batch becomes visible.
+                await Task.Delay(_polling.PollInterval, _clock, deadlineToken).ConfigureAwait(false);
             }
 
             request = request with { FromSequence = lastRead };
         }
 
-        throw new InvalidOperationException("The owner stream recovery page allowance was exhausted.");
+        return false;
     }
 
     private async Task<StreamReadPage> ReadCommittedRecordPageAsync(

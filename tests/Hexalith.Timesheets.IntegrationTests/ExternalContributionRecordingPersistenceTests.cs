@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 using Hexalith.EventStore.Client.Gateway;
 using Hexalith.EventStore.Contracts.Commands;
 using Hexalith.EventStore.Contracts.Streams;
+using Hexalith.EventStore.Server.Commands;
 using Hexalith.EventStore.Testing.Fakes;
 using Hexalith.Timesheets.Contracts.Commands.ExternalContributions;
 using Hexalith.Timesheets.Contracts.Models;
@@ -16,6 +17,8 @@ using Hexalith.Timesheets.Contracts.References;
 using Hexalith.Timesheets.Contracts.ValueObjects;
 using Hexalith.Timesheets.Server.MagicLinks;
 using Hexalith.Timesheets.Server.TimeEntries;
+
+using NSubstitute;
 
 using Shouldly;
 
@@ -50,7 +53,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
         var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
         var polling = new MagicLinkSubmissionPollingOptions
         {
-            Timeout = TimeSpan.FromMilliseconds(700),
+            Timeout = TimeSpan.FromSeconds(2),
             ReadbackTimeout = TimeSpan.FromMilliseconds(100),
             PollInterval = TimeSpan.FromMilliseconds(20)
         };
@@ -98,6 +101,9 @@ public sealed class ExternalContributionRecordingPersistenceTests
                 (await host.ReadStatusAsync(Tenant, messageId)).ShouldNotBeNull().Status.ShouldBe(CommandStatus.Completed);
                 original = await host.ActorEventsAsync(Tenant, command.TimeEntryId.Value);
                 AssertRecordingBatch(original[1..], initialState, command, messageId, firstSequence: 2);
+                host.Publisher.PublishCalls.ShouldContain(call => call.CorrelationId == messageId
+                    && call.Events.Select(item => item.MessageId).SequenceEqual(original.Skip(1).Select(item => item.MessageId)));
+                host.Publisher.TotalEventsPublished.ShouldBe(original.Length);
                 AssertOutcomes(host, command, messageId, "policy-refusal", "policy-refusal", "indeterminate-commit");
             }
             finally
@@ -106,7 +112,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
             }
         }
 
-        using var restarted = new ComposedConfirmationHost(storage, policy);
+        using var restarted = new ComposedConfirmationHost(storage, policy) { UseSubmitHandler = true };
         using HttpClient restartedClient = restarted.CreateClient();
         restarted.Clock.UtcNow = _firstUtc.AddHours(3);
         restarted.EmitMissingStatusPlaceholder = emitPlaceholder;
@@ -128,18 +134,92 @@ public sealed class ExternalContributionRecordingPersistenceTests
         restarted.Publisher.PublishCalls.ShouldBeEmpty();
         EventEnvelope[] afterRestart = await restarted.ActorEventsAsync(Tenant, command.TimeEntryId.Value);
         AssertRecordingBatch(afterRestart[1..], initialState, command, messageId, firstSequence: 2);
-        afterRestart.Select(item => item.MessageId).ShouldBe(original.Select(item => item.MessageId));
+        AssertUnchanged(original, afterRestart);
         AssertOutcomes(restarted, command, messageId, "committed");
+    }
+
+    /// <summary>Checks the gateway fallback after an exact published duplicate cannot restore status.</summary>
+    [Theory]
+    [InlineData(TimeEntryApprovalState.Draft)]
+    [InlineData(TimeEntryApprovalState.Submitted)]
+    public async Task GatewayFallbackCannotProvePublicationAfterFailedRepairAsync(TimeEntryApprovalState initialState)
+    {
+        var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
+        SubmitExternalTimeEntry command = RecordCommand("gateway-repair");
+        string messageId = CreateMessageId(command);
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
+        EventEnvelope[] original;
+        using (var seed = new ComposedConfirmationHost(storage, policy))
+        using (HttpClient client = seed.CreateClient())
+        {
+            seed.Clock.UtcNow = _firstUtc;
+            await seed.SeedFreshCatalogAsync(client, Tenant);
+            using HttpResponseMessage response = await seed.PostWorkloadAsync(client, Route, command);
+            response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+            original = await seed.ActorEventsAsync(Tenant, command.TimeEntryId.Value);
+            AssertRecordingBatch(original, initialState, command, messageId);
+            seed.Publisher.TotalEventsPublished.ShouldBe(original.Length);
+        }
+
+        var unavailable = Substitute.For<IConditionalCommandStatusStore>();
+        unavailable.ObserveStatusAsync(Tenant, messageId, Arg.Any<CancellationToken>())
+            .Returns(CommandStatusObservation.NotFound());
+        unavailable.TryWriteStatusAsync(Tenant, messageId, Arg.Any<CommandStatusRecord>(), null, Arg.Any<CancellationToken>())
+            .Returns(false);
+        var polling = new MagicLinkSubmissionPollingOptions { Timeout = TimeSpan.FromSeconds(1) };
+        using var restarted = new ComposedConfirmationHost(storage, policy, polling)
+        {
+            UseSubmitHandler = true, ActorStatusOverride = unavailable
+        };
+        restarted.Clock.UtcNow = _firstUtc.AddHours(3);
+        using HttpClient retryClient = restarted.CreateClient();
+        using HttpResponseMessage first = await restarted.PostWorkloadAsync(retryClient, Route, command);
+
+        await AssertOpaqueRefusalAsync(first, command, messageId);
+        await unavailable.Received(1).TryWriteStatusAsync(Tenant, messageId,
+            Arg.Is<CommandStatusRecord>(record => record.Status == CommandStatus.Completed && record.CommittedEventSequence == null),
+            null, Arg.Any<CancellationToken>());
+        CommandStatusRecord fallback = (await restarted.ReadStatusAsync(Tenant, messageId)).ShouldNotBeNull();
+        fallback.Status.ShouldBe(CommandStatus.Received);
+        fallback.MessageId.ShouldBe(messageId);
+        fallback.CorrelationId.ShouldBe(messageId);
+        fallback.AggregateId.ShouldBe(command.TimeEntryId.Value);
+        restarted.BoundaryCalls.ShouldBe((0, 0, 1));
+        AssertOutcomes(restarted, command, messageId, "indeterminate-commit");
+
+        restarted.ActorStatusOverride = null;
+        using HttpResponseMessage second = await restarted.PostWorkloadAsync(retryClient, Route, command);
+        CommandStatusRecord observed = (await restarted.ReadStatusAsync(Tenant, messageId)).ShouldNotBeNull();
+        if (fallback.Domain is null)
+        {
+            // EventStore 7.5.0 hides the advisory row and can conditionally repair it on the next dispatch.
+            second.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+            (await second.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBeEmpty();
+            observed.Status.ShouldBe(CommandStatus.Completed);
+            observed.Domain.ShouldBe("timesheets");
+            observed.CommittedEventSequence.ShouldBeNull();
+            restarted.BoundaryCalls.ShouldBe((0, 1, 2));
+            AssertOutcomes(restarted, command, messageId, "indeterminate-commit", "committed");
+        }
+        else
+        {
+            // A scoped Received is visible to preflight and cannot authorize a receipt.
+            fallback.Domain.ShouldBe("timesheets");
+            await AssertOpaqueRefusalAsync(second, command, messageId);
+            observed.ShouldBe(fallback);
+            restarted.BoundaryCalls.ShouldBe((0, 0, 1));
+            AssertOutcomes(restarted, command, messageId, "indeterminate-commit", "indeterminate-commit");
+        }
+
+        restarted.Publisher.PublishCalls.ShouldBeEmpty();
+        AssertUnchanged(original, await restarted.ActorEventsAsync(Tenant, command.TimeEntryId.Value));
     }
 
     /// <summary>Checks that a retry after status loss refuses an unpublished batch without republishing it.</summary>
     [Theory]
-    [InlineData(TimeEntryApprovalState.Draft, false)]
-    [InlineData(TimeEntryApprovalState.Draft, true)]
-    [InlineData(TimeEntryApprovalState.Submitted, false)]
-    [InlineData(TimeEntryApprovalState.Submitted, true)]
+    [MemberData(nameof(FailedPublicationCases))]
     public async Task RecordingWithFailedPublicationRefusesAfterRestartWhenStatusIsLostAsync(
-        TimeEntryApprovalState initialState, bool emitPlaceholder)
+        TimeEntryApprovalState initialState, bool emitPlaceholder, ResultPayloadOmissionReason? reason)
     {
         SubmitExternalTimeEntry command = RecordCommand("unpublished-recording");
         string messageId = CreateMessageId(command);
@@ -150,53 +230,72 @@ public sealed class ExternalContributionRecordingPersistenceTests
             ReadbackTimeout = TimeSpan.FromMilliseconds(150),
             PollInterval = TimeSpan.FromMilliseconds(20)
         };
-        ResultPayloadOmissionReason?[] reasons =
-        [
-            null, ResultPayloadOmissionReason.InFlight, (ResultPayloadOmissionReason)99, ResultPayloadOmissionReason.PublishFailed
-        ];
-        foreach (ResultPayloadOmissionReason? reason in reasons)
+        var (storage, original) = await SeedUnpublishedBatchAsync(initialState, command, messageId, policy);
+        int statusReads = 0;
+        using var restarted = new ComposedConfirmationHost(storage, policy, polling)
         {
-            var (storage, original) = await SeedUnpublishedBatchAsync(initialState, command, messageId, policy);
-            int statusReads = 0;
-            using var restarted = new ComposedConfirmationHost(storage, policy, polling)
+            EmitMissingStatusPlaceholder = emitPlaceholder,
+            ScriptCommandStatusAsync = (_, _, status, _) =>
             {
-                EmitMissingStatusPlaceholder = emitPlaceholder,
-                ScriptCommandStatusAsync = (_, _, status, _) =>
+                Interlocked.Increment(ref statusReads);
+                return Task.FromResult(status);
+            }
+        };
+        if (reason is not null)
+        {
+            restarted.ScriptSubmitResponse = (_, response) => response with { ResultPayloadOmissionReason = reason };
+        }
+
+        using HttpClient client = restarted.CreateClient();
+        restarted.Clock.UtcNow = _firstUtc.AddHours(3);
+        (await restarted.ReadStatusAsync(Tenant, messageId)).ShouldBeNull();
+
+        using HttpResponseMessage retry = await restarted.PostWorkloadAsync(client, Route, command);
+
+        await AssertOpaqueRefusalAsync(retry, command, messageId);
+        restarted.BoundaryCalls.ShouldBe((0, 0, 1));
+        if (reason == ResultPayloadOmissionReason.PublishFailed)
+        {
+            statusReads.ShouldBe(1);
+        }
+        else
+        {
+            statusReads.ShouldBeGreaterThan(2);
+        }
+
+        CommandStatusRecord? advisory = await restarted.ReadStatusAsync(Tenant, messageId);
+        (advisory?.Status).ShouldBe(emitPlaceholder ? CommandStatus.Received : null);
+        (advisory?.Domain).ShouldBeNull();
+        EventEnvelope[] afterRestart = await restarted.ActorEventsAsync(Tenant, command.TimeEntryId.Value);
+        AssertRecordingBatch(afterRestart, initialState, command, messageId);
+        AssertUnchanged(original, afterRestart);
+        restarted.Publisher.PublishCalls.ShouldBeEmpty();
+        AssertOutcomes(restarted, command, messageId, "indeterminate-commit");
+    }
+
+    /// <summary>Lists each independently seeded restart, placeholder and acknowledgement combination.</summary>
+    public static IEnumerable<TheoryDataRow<TimeEntryApprovalState, bool, ResultPayloadOmissionReason?>> FailedPublicationCases()
+    {
+        ResultPayloadOmissionReason?[] reasons =
+            [null, ResultPayloadOmissionReason.InFlight, (ResultPayloadOmissionReason)99, ResultPayloadOmissionReason.PublishFailed];
+        foreach (TimeEntryApprovalState state in new[] { TimeEntryApprovalState.Draft, TimeEntryApprovalState.Submitted })
+        {
+            foreach (bool placeholder in new[] { false, true })
+            {
+                foreach (ResultPayloadOmissionReason? reason in reasons)
                 {
-                    Interlocked.Increment(ref statusReads);
-                    return Task.FromResult(status);
+                    yield return new(state, placeholder, reason);
                 }
-            };
-            if (reason is not null)
-            {
-                restarted.ScriptSubmitResponse = (_, response) => response with { ResultPayloadOmissionReason = reason };
             }
+        }
+    }
 
-            using HttpClient client = restarted.CreateClient();
-            restarted.Clock.UtcNow = _firstUtc.AddHours(3);
-            (await restarted.ReadStatusAsync(Tenant, messageId)).ShouldBeNull();
-
-            using HttpResponseMessage retry = await restarted.PostWorkloadAsync(client, Route, command);
-
-            await AssertOpaqueRefusalAsync(retry, command, messageId);
-            restarted.BoundaryCalls.ShouldBe((0, 0, 1));
-            if (reason == ResultPayloadOmissionReason.PublishFailed)
-            {
-                statusReads.ShouldBe(1);
-            }
-            else
-            {
-                statusReads.ShouldBeGreaterThan(2);
-            }
-
-            CommandStatusRecord? advisory = await restarted.ReadStatusAsync(Tenant, messageId);
-            (advisory?.Status).ShouldBe(emitPlaceholder ? CommandStatus.Received : null);
-            (advisory?.Domain).ShouldBeNull();
-            EventEnvelope[] afterRestart = await restarted.ActorEventsAsync(Tenant, command.TimeEntryId.Value);
-            AssertRecordingBatch(afterRestart, initialState, command, messageId);
-            afterRestart.Select(item => item.MessageId).ShouldBe(original.Select(item => item.MessageId));
-            restarted.Publisher.PublishCalls.ShouldBeEmpty();
-            AssertOutcomes(restarted, command, messageId, "indeterminate-commit");
+    private static void AssertUnchanged(EventEnvelope[] original, EventEnvelope[] retained)
+    {
+        retained.Select(item => item.MessageId).ShouldBe(original.Select(item => item.MessageId));
+        for (int index = 0; index < original.Length; index++)
+        {
+            retained[index].Payload.ShouldBe(original[index].Payload);
         }
     }
 
@@ -524,7 +623,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
         var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
         var polling = new MagicLinkSubmissionPollingOptions
         {
-            Timeout = TimeSpan.FromMilliseconds(200),
+            Timeout = TimeSpan.FromSeconds(2),
             ReadbackTimeout = TimeSpan.FromMilliseconds(80),
             PollInterval = TimeSpan.FromMilliseconds(20)
         };
@@ -627,7 +726,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
         var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
         var polling = new MagicLinkSubmissionPollingOptions
         {
-            Timeout = cancelCaller ? TimeSpan.FromSeconds(5) : TimeSpan.FromMilliseconds(250),
+            Timeout = cancelCaller ? TimeSpan.FromSeconds(5) : TimeSpan.FromSeconds(2),
             ReadbackTimeout = cancelCaller ? TimeSpan.FromSeconds(2) : TimeSpan.FromMilliseconds(80),
             PollInterval = TimeSpan.FromMilliseconds(20)
         };
