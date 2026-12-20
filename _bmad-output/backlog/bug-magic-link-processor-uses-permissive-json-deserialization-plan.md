@@ -3,7 +3,7 @@ title: 'Reject duplicate and incomplete direct-command JSON'
 type: bugfix
 ticket: 3
 created: '2026-12-19'
-status: built
+status: done
 baseline_revision: 'dc3ab59a38560ee27b13246d552cda0a717ea043'
 route: oneshot
 route_source: auto
