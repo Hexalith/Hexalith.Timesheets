@@ -2,6 +2,8 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <_TimesheetsUsesStandaloneBuildCatalog Condition="'$(HexalithVersionsLoaded)' != 'true' and '$(Hexalith1BuildPackageProps)' == '' and '$(Hexalith2BuildPackageProps)' == '' and '$(Hexalith3BuildPackageProps)' == '' and Exists('$(MSBuildThisFileDirectory)references/Hexalith.Builds/Props/Directory.Packages.props')">true</_TimesheetsUsesStandaloneBuildCatalog>
+    <!-- Remove this standalone default when Builds carries EventStore 7.5.1 or later. -->
+    <HexalithEventStoreVersion Condition="'$(_TimesheetsUsesStandaloneBuildCatalog)' == 'true' and '$(HexalithEventStoreVersion)' == ''">7.5.1</HexalithEventStoreVersion>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
     <Hexalith1BuildPackageProps>$(MSBuildThisFileDirectory)references/Hexalith.Builds/Props/Directory.Packages.props</Hexalith1BuildPackageProps>
     <Hexalith2BuildPackageProps>$(MSBuildThisFileDirectory)../Hexalith.Builds/Props/Directory.Packages.props</Hexalith2BuildPackageProps>
