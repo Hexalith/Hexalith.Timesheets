@@ -442,21 +442,9 @@ public sealed class EventStoreMagicLinkConfirmationCapabilityStateLoader(
 
             // New terminal events belong to the Time Entry owner. Legacy terminal events in the
             // capability stream remain authoritative, and two terminal transitions fail closed.
-            StreamReadEvent[] ownerEvents;
-            try
-            {
-                ownerEvents = await ReadAllEventsAsync(
-                    tenant, state.TimeEntryId.Value, budget, cancellationToken).ConfigureAwait(false);
-            }
-            catch (EventStoreGatewayException ex) when (
-                state.TargetKind == MagicLinkTargetKind.ProposedTimeEntry
-                && ex.StatusCode == 404
-                && string.Equals(ex.ReasonCode, StreamReplayReasonCodes.MissingStream, StringComparison.Ordinal))
-            {
-                // A proposed entry may not have an owner stream yet. A missing event,
-                // malformed 404, or any other read failure still denies resolution.
-                ownerEvents = [];
-            }
+            StreamReadEvent[] ownerEvents = await ReadAllEventsAsync(
+                tenant, state.TimeEntryId.Value, budget, cancellationToken,
+                allowMissingInitialStream: state.TargetKind == MagicLinkTargetKind.ProposedTimeEntry).ConfigureAwait(false);
             foreach (StreamReadEvent streamEvent in ownerEvents)
             {
                 object? payload = TimeEntryOwnerReplay.ReadOwnerEvent(streamEvent, tenant, state.TimeEntryId);
@@ -487,6 +475,7 @@ public sealed class EventStoreMagicLinkConfirmationCapabilityStateLoader(
         }
         catch (Exception ex) when (IsFailClosedReadException(ex, cancellationToken))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             MagicLinkStateReadLog.Failure(_logger, "capability-read", ex);
             return null;
         }
@@ -512,6 +501,7 @@ public sealed class EventStoreMagicLinkConfirmationCapabilityStateLoader(
         }
         catch (Exception ex) when (IsFailClosedReadException(ex, cancellationToken))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             MagicLinkStateReadLog.Failure(_logger, "entry-read", ex);
             return null;
         }
@@ -595,13 +585,15 @@ public sealed class EventStoreMagicLinkConfirmationCapabilityStateLoader(
         TenantReference tenant,
         string aggregateId,
         MagicLinkStateLoadingBudget budget,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool allowMissingInitialStream = false)
         => AuthoritativeStreamReplay.ReadAsync(
             tenant,
             aggregateId,
             (request, token) => budget.ReadAsync(
                 readToken => _eventStore.ReadWorkloadStreamAsync(request, readToken), token),
-            cancellationToken);
+            cancellationToken,
+            allowMissingInitialStream: allowMissingInitialStream);
 
     private static bool MatchesCapabilityIdentity(
         object payload,

@@ -963,12 +963,14 @@ public sealed class TimeEntryConfirmationSubmissionServiceTests
         logger.Entries.ShouldHaveSingleItem().Message.ShouldContain(valid ? "outcome=committed" : "outcome=indeterminate-commit");
     }
 
+    /// <summary>Exact workload confirmation rejects unsupported or conflicting evidence before submission.</summary>
     [Theory]
     [InlineData("metadata-version")]
     [InlineData("payload-version")]
     [InlineData("protection-state")]
     [InlineData("protection-version")]
     [InlineData("conflicting-duplicate-payload-version")]
+    [InlineData("duplicate-implicit-explicit-v1")]
     [InlineData("conflicting-duplicate-global-position")]
     [InlineData("oversized-page")]
     public async Task UnsupportedOwnerEventMetadataIsIndeterminate(string scenario)
@@ -983,6 +985,7 @@ public sealed class TimeEntryConfirmationSubmissionServiceTests
             "protection-version" =>
                 [recorded with { ProtectionMetadata = EventStorePayloadProtectionMetadata.Unprotected() with { MetadataVersion = 2 } }],
             "conflicting-duplicate-global-position" => [recorded, recorded with { GlobalPosition = 2 }],
+            "duplicate-implicit-explicit-v1" => [recorded with { PayloadVersion = null }, recorded with { PayloadVersion = 1 }],
             "oversized-page" => Enumerable.Repeat(recorded, 501).ToArray(),
             _ => [recorded, recorded with { PayloadVersion = 2 }]
         };

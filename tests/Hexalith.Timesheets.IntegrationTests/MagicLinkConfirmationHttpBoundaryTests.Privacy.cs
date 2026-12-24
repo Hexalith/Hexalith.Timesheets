@@ -97,6 +97,9 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData("scope", "RequestId=request-60", false)]
     [InlineData("state", "TimestampUtc=2026-06-19T13:30:00.60+00:00", false)]
     [InlineData("message", "External link denial emitted with category Unknown at 2026-06-19T13:30:00.60+00:00 for correlation request-60.", false)]
+    [InlineData("message", "State read failed: operation=capability-read outcome=integrity-failure trace=a60b0000000000000000000000000000", false)]
+    [InlineData("message", "State read failed: operation=capability-read outcome=integrity-failure trace=a60b", true)]
+    [InlineData("message", "State read failed: operation=capability-read outcome=integrity-failure trace=a60b0000000000000000000000000000 minutes=60", true)]
     [InlineData("response", "{\"traceId\":\"request-60\",\"status\":403}", false)]
     [InlineData("response", "{\"timestampUtc\":\"2026-06-19T13:30:00.60+00:00\"}", false)]
     [InlineData("message", "60", true)]
@@ -481,14 +484,11 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         {
             AssertDurationEvidenceAbsent(denial.Groups["category"].Value);
         }
-        else
+        else if (!Regex.IsMatch(record.Message,
+            @"\A(?:External link request failed: operation=[a-z-]+|State read failed: operation=[a-z-]+ outcome=[a-z-]+) trace=(?:[a-f0-9]{32})?\z",
+            RegexOptions.CultureInvariant))
         {
-            Match fault = Regex.Match(record.Message,
-                @"\AExternal link request failed: operation=(?<operation>[a-z-]+) trace=(?<trace>(?:[a-f0-9]{32})?)\z");
-            if (fault.Success)
-                AssertDurationEvidenceAbsent(fault.Groups["operation"].Value);
-            else
-                AssertDurationEvidenceAbsent(record.Message);
+            AssertDurationEvidenceAbsent(record.Message);
         }
 
         AssertDurationEvidenceAbsent(record.Exception ?? string.Empty);

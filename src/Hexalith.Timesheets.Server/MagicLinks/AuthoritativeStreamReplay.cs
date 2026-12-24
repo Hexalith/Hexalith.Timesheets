@@ -16,7 +16,8 @@ internal static class AuthoritativeStreamReplay
         string aggregateId,
         Func<StreamReadRequest, CancellationToken, Task<StreamReadPage>> readPage,
         CancellationToken cancellationToken,
-        bool requireExactEvidence = false)
+        bool requireExactEvidence = false,
+        bool allowMissingInitialStream = false)
     {
         List<StreamReadEvent> events = [];
         long fromSequence = 0;
@@ -39,7 +40,7 @@ internal static class AuthoritativeStreamReplay
                     cancellationToken).ConfigureAwait(false);
             }
             catch (EventStoreGatewayException exception) when (
-                requireExactEvidence
+                (requireExactEvidence || allowMissingInitialStream)
                 && fromSequence == 0
                 && exception.StatusCode == 404
                 && string.Equals(exception.ReasonCode, StreamReplayReasonCodes.MissingStream, StringComparison.Ordinal))
@@ -116,8 +117,10 @@ internal static class AuthoritativeStreamReplay
             && PayloadsEqual(left.Payload, right.Payload)
             && string.Equals(left.SerializationFormat, right.SerializationFormat, StringComparison.OrdinalIgnoreCase)
             && left.MetadataVersion == right.MetadataVersion
-            && (!requireExactEvidence
-                || (left.PayloadVersion == right.PayloadVersion && left.GlobalPosition == right.GlobalPosition))
+            && left.GlobalPosition == right.GlobalPosition
+            && (requireExactEvidence
+                ? left.PayloadVersion == right.PayloadVersion
+                : (left.PayloadVersion ?? 1) == (right.PayloadVersion ?? 1))
             && string.Equals(left.MessageId, right.MessageId, StringComparison.Ordinal)
             && string.Equals(left.CorrelationId, right.CorrelationId, StringComparison.Ordinal)
             && string.Equals(left.CausationId, right.CausationId, StringComparison.Ordinal)

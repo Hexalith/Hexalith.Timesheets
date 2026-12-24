@@ -424,6 +424,7 @@ public sealed class EventStoreMagicLinkConfirmationCapabilityStateLoaderTests
     [InlineData("index", "transport", "dependency-unavailable")]
     [InlineData("catalog", "transport", "dependency-unavailable")]
     [InlineData("capability", "transport", "dependency-unavailable")]
+    [InlineData("capability", "missing-continuation", "dependency-unavailable")]
     [InlineData("entry", "transport", "dependency-unavailable")]
     [InlineData("index", "json", "invalid-content")]
     [InlineData("catalog", "json", "invalid-content")]
@@ -438,6 +439,7 @@ public sealed class EventStoreMagicLinkConfirmationCapabilityStateLoaderTests
         Exception failure = fault switch
         {
             "transport" => new HttpRequestException(sensitive),
+            "missing-continuation" => new EventStoreGatewayException(404, sensitive, reasonCode: StreamReplayReasonCodes.MissingStream),
             "json" => new JsonException(sensitive),
             "timeout" => new TaskCanceledException(sensitive),
             _ => new InvalidOperationException(sensitive)
@@ -445,9 +447,18 @@ public sealed class EventStoreMagicLinkConfirmationCapabilityStateLoaderTests
         var gateway = new ScriptedGatewayClient()
             .WithStream(Tenant().TenantId, CapabilityId().Value, Event(1, "issuance", Issued()))
             .WithStream(Tenant().TenantId, TimeEntryId().Value, Event(1, "recorded", Recorded()));
-        if (operation == "capability")
+        if (fault == "missing-continuation")
+        {
+            gateway.WithPagedStream(Tenant().TenantId, TimeEntryId().Value,
+                [Event(1, "use", Used())], [Event(2, "record", Recorded())])
+                .WithPageTransform(Tenant().TenantId, TimeEntryId().Value,
+                    page => page.Metadata.FromSequence == 1 ? throw failure : page);
+        }
+        else if (operation == "capability")
+        {
             gateway.WithException(Tenant().TenantId, CapabilityId().Value, failure);
-        if (operation == "entry")
+        }
+        else if (operation == "entry")
         {
             // The capability fold first reads its owner's terminal history. Fail the subsequent
             // effective-entry replay to verify that distinct operation's diagnostics.
@@ -858,23 +869,146 @@ public sealed class EventStoreMagicLinkConfirmationCapabilityStateLoaderTests
         gateway.Requests[1].AggregateId.ShouldBe(TimeEntryId().Value);
     }
 
+    /// <summary>Only a proposed owner may be absent and indexed lookup still requires a recorded entry.</summary>
     [Theory]
     [InlineData(StreamReplayReasonCodes.MissingStream, true)]
     [InlineData(StreamReplayReasonCodes.MissingEvent, false)]
     [InlineData(null, false)]
-    public async Task ProposedEntryOwnerAcceptsOnlyExplicitMissingStreamReason(
-        string? reasonCode, bool expectedCapability)
+    [InlineData(StreamReplayReasonCodes.MissingStream, false, MagicLinkTargetKind.ExistingTimeEntry)]
+    [InlineData(StreamReplayReasonCodes.MissingStream, false, MagicLinkTargetKind.ProposedTimeEntry, true)]
+    public async Task OnlyProposedOwnerAcceptsInitialExplicitMissingStreamAsync(
+        string? reasonCode, bool expectedCapability,
+        MagicLinkTargetKind target = MagicLinkTargetKind.ProposedTimeEntry, bool missingIssuance = false)
     {
         var gateway = new ScriptedGatewayClient()
-            .WithStream(Tenant().TenantId, CapabilityId().Value, Event(1, "capability-1", Issued()))
-            .WithException(Tenant().TenantId, TimeEntryId().Value,
+            .WithStream(Tenant().TenantId, CapabilityId().Value, Event(1, "capability-1", Issued() with { TargetKind = target }))
+            .WithException(Tenant().TenantId, missingIssuance ? CapabilityId().Value : TimeEntryId().Value,
                 new EventStoreGatewayException(404, "Not Found", reasonCode: reasonCode));
+        var readModels = new InMemoryReadModelStore(IndexWith(Hash()));
+        var loader = CreateLoader(gateway, readModels);
 
-        Hexalith.Timesheets.Server.MagicLinks.MagicLinkCapabilityState? state = await
-            CreateLoader(gateway, new InMemoryReadModelStore(IndexWith(Hash())))
-                .LoadCapabilityAsync(CapabilityId(), TestContext.Current.CancellationToken);
+        var state = await loader.LoadCapabilityAsync(CapabilityId(), TestContext.Current.CancellationToken);
+        (state?.State).ShouldBe(expectedCapability ? CapabilityState.Issued : null);
+        ShouldBeOpaqueFailClosed(await loader.LoadTokenStateAsync("opaque-once", TestContext.Current.CancellationToken));
+        readModels.CatalogReadCount.ShouldBe(0);
+    }
 
-        (state is not null).ShouldBe(expectedCapability);
+    /// <summary>A missing continuation must not erase use even if a subsequent read succeeds.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    [InlineData(true, true, true)]
+    [InlineData(true, true, true, true)]
+    [InlineData(true, false, false, true)]
+    public async Task MissingProposedOwnerContinuationInvalidatesEntireReadAsync(
+        bool indexed, bool truncated, bool cancel = false, bool failEntryRead = false)
+    {
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        int continuations = 0;
+        var gateway = new ScriptedGatewayClient()
+            .WithStream(Tenant().TenantId, CapabilityId().Value, Event(1, "issue", Issued()))
+            .WithPagedStream(Tenant().TenantId, TimeEntryId().Value,
+                [Event(1, "use", Used())], [Event(2, "record", Recorded())])
+            .WithPageTransform(Tenant().TenantId, TimeEntryId().Value, page =>
+            {
+                if (page.Metadata.FromSequence == 0 && !truncated)
+                {
+                    return page with
+                    {
+                        Metadata = page.Metadata with { LatestSequence = 2, IsTruncated = false, NextContinuationToken = null }
+                    };
+                }
+
+                if (page.Metadata.FromSequence == 1 && ++continuations == (failEntryRead ? 2 : 1))
+                {
+                    if (cancel)
+                    {
+                        caller.Cancel();
+                    }
+
+                    throw new EventStoreGatewayException(404, "Not Found", reasonCode: StreamReplayReasonCodes.MissingStream);
+                }
+
+                return page;
+            });
+        var readModels = new InMemoryReadModelStore(IndexWith(Hash()));
+        var loader = CreateLoader(gateway, readModels);
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        if (cancel)
+        {
+            await Should.ThrowAsync<OperationCanceledException>(() => loader.LoadTokenStateAsync("opaque-once", caller.Token).AsTask());
+        }
+        else if (indexed)
+        {
+            ShouldBeOpaqueFailClosed(await loader.LoadTokenStateAsync("opaque-once", token));
+        }
+        else
+        {
+            (await loader.LoadCapabilityAsync(CapabilityId(), token)).ShouldBeNull();
+        }
+
+        gateway.Requests.Where(request => request.AggregateId == TimeEntryId().Value)
+            .Select(static request => request.FromSequence).ShouldBe(failEntryRead ? [0, 1, 0, 1] : [0, 1]);
+        readModels.CatalogReadCount.ShouldBe(0);
+
+        (await loader.LoadCapabilityAsync(CapabilityId(), token)).ShouldNotBeNull().State.ShouldBe(CapabilityState.Used);
+        (await loader.LoadTokenStateAsync("opaque-once", token)).CapabilityState.ShouldNotBeNull().State.ShouldBe(CapabilityState.Used);
+    }
+
+    /// <summary>Pairs each metadata case with both stream roles and delivery orders.</summary>
+    public static TheoryData<bool, bool, long, long, int?, int?, bool> DuplicateReplayCases()
+    {
+        var cases = new TheoryData<bool, bool, long, long, int?, int?, bool>();
+        foreach (bool owner in new[] { false, true })
+        {
+            foreach (bool reverse in new[] { false, true })
+            {
+                cases.Add(owner, reverse, 0, 12, null, null, false);
+                cases.Add(owner, reverse, 12, 13, null, null, false);
+                cases.Add(owner, reverse, 12, 12, null, 2, false);
+                cases.Add(owner, reverse, 12, 12, 1, 2, false);
+                cases.Add(owner, reverse, 12, 12, null, 1, true);
+                cases.Add(owner, reverse, 12, 12, 1, 1, true);
+            }
+        }
+
+        return cases;
+    }
+
+    /// <summary>Equivalent duplicates fold once and conflicts make both lookups unavailable.</summary>
+    [Theory]
+    [MemberData(nameof(DuplicateReplayCases))]
+    public async Task DuplicateReplayRequiresEqualPositionsAndEffectiveVersionsAsync(
+        bool owner, bool reverse, long position, long otherPosition, int? version, int? otherVersion, bool equivalent)
+    {
+        StreamReadEvent issued = Event(1, "issue", Issued());
+        StreamReadEvent first = (owner ? Event(1, "use", Used()) : issued) with
+        {
+            GlobalPosition = position,
+            PayloadVersion = version
+        };
+        StreamReadEvent second = first with { GlobalPosition = otherPosition, PayloadVersion = otherVersion };
+        StreamReadEvent[] duplicates = reverse ? [second, first] : [first, second];
+        var gateway = new ScriptedGatewayClient()
+            .WithStream(Tenant().TenantId, CapabilityId().Value, owner ? [issued] : duplicates)
+            .WithStream(Tenant().TenantId, TimeEntryId().Value,
+                owner ? [.. duplicates, Event(2, "record", Recorded())] : [Event(1, "record", Recorded())]);
+        var readModels = new InMemoryReadModelStore(IndexWith(Hash()));
+        var loader = CreateLoader(gateway, readModels);
+
+        var direct = await loader.LoadCapabilityAsync(CapabilityId(), TestContext.Current.CancellationToken);
+        MagicLinkEndpointTokenState indexed = await loader.LoadTokenStateAsync("opaque-once", TestContext.Current.CancellationToken);
+        CapabilityState? expected = equivalent ? (owner ? CapabilityState.Used : CapabilityState.Issued) : null;
+        (direct?.State).ShouldBe(expected);
+        (indexed.CapabilityState?.State).ShouldBe(expected);
+        if (!equivalent)
+        {
+            ShouldBeOpaqueFailClosed(indexed);
+            readModels.CatalogReadCount.ShouldBe(0);
+        }
     }
 
     [Fact]
@@ -1957,18 +2091,22 @@ public sealed class EventStoreMagicLinkConfirmationCapabilityStateLoaderTests
         ShouldBeOpaqueFailClosed(state);
     }
 
+    /// <summary>Refuses pages outside the requested scope on both issuance and owner reads.</summary>
     [Theory]
     [InlineData("tenant")]
     [InlineData("domain")]
     [InlineData("aggregate")]
-    public async Task LoadTokenStateAsyncFailsClosedWhenStreamPageScopeDiffersFromRequest(string scopePart)
+    [InlineData("tenant", true)]
+    [InlineData("domain", true)]
+    [InlineData("aggregate", true)]
+    public async Task LoadTokenStateAsyncFailsClosedWhenStreamPageScopeDiffersFromRequest(string scopePart, bool owner = false)
     {
         var gateway = new ScriptedGatewayClient()
             .WithStream(Tenant().TenantId, CapabilityId().Value, Event(1, "capability-1", Issued()))
             .WithStream(Tenant().TenantId, TimeEntryId().Value, Event(1, "time-1", Recorded()))
             .WithPageTransform(
                 Tenant().TenantId,
-                CapabilityId().Value,
+                owner ? TimeEntryId().Value : CapabilityId().Value,
                 page => scopePart switch
                 {
                     "tenant" => page with { Tenant = "tenant-2" },
@@ -1977,10 +2115,9 @@ public sealed class EventStoreMagicLinkConfirmationCapabilityStateLoaderTests
                     _ => throw new InvalidOperationException($"Unknown page-scope part '{scopePart}'.")
                 });
 
-        MagicLinkEndpointTokenState state = await CreateLoader(gateway, new InMemoryReadModelStore(IndexWith(Hash())))
-            .LoadTokenStateAsync("opaque-once", TestContext.Current.CancellationToken);
-
-        ShouldBeOpaqueFailClosed(state);
+        var loader = CreateLoader(gateway, new InMemoryReadModelStore(IndexWith(Hash())));
+        (await loader.LoadCapabilityAsync(CapabilityId(), TestContext.Current.CancellationToken)).ShouldBeNull();
+        ShouldBeOpaqueFailClosed(await loader.LoadTokenStateAsync("opaque-once", TestContext.Current.CancellationToken));
     }
 
     [Fact]

@@ -1336,8 +1336,11 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         JsonSerializer.Serialize(factory.Store.GetSelectedCatalog(Tenant()), JsonOptions).ShouldBe(catalogBefore);
     }
 
-    [Fact]
-    public async Task ConcreteLoaderCrossTenantCandidateIsIndistinguishableFromAnUnknownTokenOnEveryRoute()
+    /// <summary>Compares refusals and diagnostics for invalid authoritative history across all four public routes.</summary>
+    [Theory]
+    [InlineData("cross-tenant")]
+    [InlineData("conflicting-duplicate")]
+    public async Task ConcreteLoaderInvalidHistoryIsIndistinguishableFromAnUnknownTokenOnEveryRouteAsync(string scenario)
     {
         using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
@@ -1352,18 +1355,28 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
 
         foreach (ExternalRoute route in ExternalRoutes())
         {
-            string token = $"{route.Name}-concrete-cross-tenant";
-            await factory.ProjectCrossTenantCandidateAsync(
-                client,
-                token,
-                route.Action,
-                new MagicLinkCapabilityId($"capability-{route.Name}-cross-tenant"),
-                new TimeEntryId($"time-entry-{route.Name}-cross-tenant"));
+            string token = $"{route.Name}-concrete-{scenario}";
+            var capabilityId = new MagicLinkCapabilityId($"capability-{route.Name}-{scenario}");
+            var timeEntryId = new TimeEntryId($"time-entry-{route.Name}-{scenario}");
+            if (scenario == "cross-tenant")
+            {
+                await factory.ProjectCrossTenantCandidateAsync(client, token, route.Action, capabilityId, timeEntryId);
+            }
+            else
+            {
+                await factory.ProjectValidStateAsync(client, token, route.Action, capabilityId, timeEntryId);
+                StreamReadEvent issued = factory.Gateway.StoredEvents(Tenant().TenantId, capabilityId.Value).Single();
+                factory.Gateway.WithStream(Tenant().TenantId, capabilityId.Value, issued, issued with { GlobalPosition = 12 });
+            }
+
             MagicLinkTokenHashCapabilityIndexEntry candidate = factory.Store
                 .GetSelectedIndex()
                 .Entries[Hash(token)];
             candidate.Tenant.ShouldBe(Tenant());
             int gatewayRequestCount = factory.Gateway.Requests.Count;
+            int logCount = factory.Logs.Records.Count;
+            StreamReadEvent[] issuance = factory.Gateway.StoredEvents(Tenant().TenantId, capabilityId.Value);
+            StreamReadEvent[] owner = factory.Gateway.StoredEvents(Tenant().TenantId, timeEntryId.Value);
 
             using HttpResponseMessage response = await SendAsync(client, route, token);
             CapturedFailure failure = await CaptureFailureAsync(response, route.Name, token);
@@ -1378,6 +1391,14 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
             RawByteLength(failure.RawBody).ShouldBe(RawByteLength(baseline.RawBody), failure.Name);
             request.Tenant.ShouldBe(Tenant().TenantId);
             request.AggregateId.ShouldBe(candidate.CapabilityId.Value);
+            factory.Gateway.StoredEvents(Tenant().TenantId, capabilityId.Value).ShouldBe(issuance);
+            factory.Gateway.StoredEvents(Tenant().TenantId, timeEntryId.Value).ShouldBe(owner);
+            LogRecord[] diagnostics = factory.Logs.Records.Skip(logCount).ToArray();
+            diagnostics.ShouldNotBeEmpty();
+            foreach (LogRecord record in diagnostics)
+            {
+                AssertSensitiveDiagnosticsAbsent(record, token, capabilityId.Value, timeEntryId.Value);
+            }
         }
 
         factory.AccessGuard.TrustedWorkExecutionCount.ShouldBe(trustedWorkExecutionCount);
@@ -1759,10 +1780,15 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         response.Headers.GetValues("Referrer-Policy").ShouldBe(["no-referrer"]);
     }
 
-    private static void AssertSensitiveDiagnosticsAbsent(LogRecord record, string token)
+    private static void AssertSensitiveDiagnosticsAbsent(LogRecord record, string token, params string[] identifiers)
     {
         string rendered = $"{record.Category} {record.Message} {string.Join(' ', record.State)} {string.Join(' ', record.Scopes)} {record.Exception}";
         AssertProtectedMaterialAbsent(rendered, token);
+        foreach (string identifier in identifiers)
+        {
+            rendered.ShouldNotContain(identifier, Case.Insensitive);
+        }
+
         if (record.Category.StartsWith("Hexalith.Timesheets", StringComparison.Ordinal))
         {
             AssertSensitiveMaterialAbsent(rendered, token);
