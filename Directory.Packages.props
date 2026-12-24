@@ -2,6 +2,8 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <_TimesheetsUsesStandaloneBuildCatalog Condition="'$(HexalithVersionsLoaded)' != 'true' and '$(Hexalith1BuildPackageProps)' == '' and '$(Hexalith2BuildPackageProps)' == '' and '$(Hexalith3BuildPackageProps)' == '' and Exists('$(MSBuildThisFileDirectory)references/Hexalith.Builds/Props/Directory.Packages.props')">true</_TimesheetsUsesStandaloneBuildCatalog>
+    <!-- Remove this standalone default when Builds carries McpCli 6.0.3 or later. -->
+    <HexalithMcpCliVersion Condition="'$(_TimesheetsUsesStandaloneBuildCatalog)' == 'true' and '$(HexalithMcpCliVersion)' == ''">6.0.3</HexalithMcpCliVersion>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
     <Hexalith1BuildPackageProps>$(MSBuildThisFileDirectory)references/Hexalith.Builds/Props/Directory.Packages.props</Hexalith1BuildPackageProps>
     <Hexalith2BuildPackageProps>$(MSBuildThisFileDirectory)../Hexalith.Builds/Props/Directory.Packages.props</Hexalith2BuildPackageProps>
