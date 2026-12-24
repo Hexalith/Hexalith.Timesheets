@@ -96,10 +96,12 @@ public sealed class ExternalContributionRecordingPersistenceTests
         var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
         EventEnvelope[] original = await SeedHistoricalBatchAsync(storage, policy, command, messageId);
         var bothPreflights = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var dispatches = new ConcurrentQueue<ActivitySpanId>();
         int queries = 0;
         using var restarted = new ComposedConfirmationHost(storage, policy)
         {
             UseSubmitHandler = true,
+            OnDispatch = dispatches.Enqueue,
             ScriptCommandStatusAsync = async (_, _, status, token) =>
             {
                 int query = Interlocked.Increment(ref queries);
@@ -115,7 +117,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
                 }
 
                 // EventStore repairs without a sequence. Also exercise a gateway that supplies it.
-                return hasSequence && status is not null ? status with { CommittedEventSequence = original.Length } : status;
+                return hasSequence && status is not null ? status with { CommittedEventSequence = original[^1].SequenceNumber } : status;
             }
         };
         restarted.Clock.UtcNow = _firstUtc.AddDays(1);
@@ -135,6 +137,8 @@ public sealed class ExternalContributionRecordingPersistenceTests
         }
 
         restarted.BoundaryCalls.ShouldBe((2, 4, 2));
+        dispatches.ShouldNotContain(default(ActivitySpanId));
+        dispatches.Distinct().Count().ShouldBe(2);
         CommandStatusRecord repaired = (await restarted.ReadStatusAsync(Tenant, messageId)).ShouldNotBeNull();
         repaired.Status.ShouldBe(CommandStatus.Completed);
         repaired.EventCount.ShouldBe(original.Length);
@@ -154,10 +158,23 @@ public sealed class ExternalContributionRecordingPersistenceTests
     [Theory]
     [InlineData(TimeEntryApprovalState.Draft)]
     [InlineData(TimeEntryApprovalState.Submitted)]
-    public async Task HistoricalRecordingWithoutPriorProofIsOpaqueAsync(TimeEntryApprovalState initialState)
+    [InlineData(TimeEntryApprovalState.Draft, true)]
+    [InlineData(TimeEntryApprovalState.Submitted, true)]
+    public async Task HistoricalRecordingWithoutPriorProofIsOpaqueAsync(TimeEntryApprovalState initialState, bool callerClaimsV2 = false)
     {
         var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
         SubmitExternalTimeEntry command = RecordCommand("unproven-recording");
+        if (callerClaimsV2)
+        {
+            command = command with
+            {
+                Comment = new TimeEntryComment(PrivateNote, TimeEntryCommentPolicy.SensitiveDefault with
+                {
+                    ServerPublicationVersion = 2,
+                    ServerExternalConfirmationDisplay = TimesheetsCommentPolicyDecision.Excluded
+                })
+            };
+        }
         string messageId = CreateMessageId(command);
         var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
         EventEnvelope[] original = await SeedHistoricalBatchAsync(storage, policy, command, messageId);
@@ -221,7 +238,11 @@ public sealed class ExternalContributionRecordingPersistenceTests
         AssertRecordingBatch(original, policy.InitialApprovalState, command, messageId);
         JsonSerializer.Deserialize<StoredTimeEntryRecorded>(original[0].Payload, _jsonOptions).ShouldNotBeNull()
             .Event.Comment.ShouldBe(historical);
-        return [.. original.Select(item => item with { Payload = [.. item.Payload] })];
+        return [.. original.Select(item => item with
+        {
+            Payload = [.. item.Payload],
+            Extensions = item.Extensions?.ToDictionary()
+        })];
 
         static SerializedDomainEventPayload Serialize<T>(T payload) => new(
             typeof(T).FullName!, JsonSerializer.SerializeToUtf8Bytes(payload, _jsonOptions), "json", 1, null, null);
@@ -496,6 +517,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
         for (int index = 0; index < original.Length; index++)
         {
             retained[index].Payload.ShouldBe(original[index].Payload);
+            retained[index].Timestamp.EqualsExact(original[index].Timestamp).ShouldBeTrue();
             retained[index].Extensions.ShouldBeEquivalentTo(original[index].Extensions);
             (retained[index] with { Payload = original[index].Payload, Extensions = original[index].Extensions })
                 .ShouldBe(original[index]);

@@ -262,6 +262,8 @@ public sealed class TimeEntryRecordSubmissionServiceTests
     [InlineData("modified-buffer", false)]
     [InlineData("upgrade", true)]
     [InlineData("upgrade", false)]
+    [InlineData("v3-finance", true)]
+    [InlineData("v3-finance", false)]
     public async Task RepairedCompletionRefusesChangedHistoricalBatchAsync(string change, bool hasSequence)
     {
         const TimeEntryApprovalState State = TimeEntryApprovalState.Submitted;
@@ -269,7 +271,9 @@ public sealed class TimeEntryRecordSubmissionServiceTests
         IEventStoreGatewayClient gateway = hasSequence
             ? GatewayWithCompletedStatus(out string messageId, preflight: false, count: 2)
             : GatewayWithRecoveryStatus(true, out messageId, State);
-        StreamReadPage page = RecoveryPage(command, messageId, State, storedComment: LegacyComment(command));
+        TimeEntryComment current = new TimeEntryCommentPublicationIssuer().Issue(Context(), command.Comment).ShouldNotBeNull();
+        StreamReadPage page = RecoveryPage(command, messageId, State,
+            storedComment: change == "v3-finance" ? current : LegacyComment(command));
         StreamReadEvent first = page.Events[0];
         StreamReadEvent second = page.Events[1];
         byte[] buffer = [.. first.Payload, (byte)' '];
@@ -279,7 +283,10 @@ public sealed class TimeEntryRecordSubmissionServiceTests
             page = page with { Events = [first, second] };
         }
 
-        TimeEntryComment current = new TimeEntryCommentPublicationIssuer().Issue(Context(), command.Comment).ShouldNotBeNull();
+        var exportable = new TimeEntryComment(current.Text, current.Policy with
+        {
+            ServerExportInclusion = TimesheetsCommentPolicyDecision.Allowed
+        });
         StreamReadEvent[] changed = change switch
         {
             "record-id" => [first with { MessageId = "another-record" }, second],
@@ -296,6 +303,7 @@ public sealed class TimeEntryRecordSubmissionServiceTests
             "offset" => [first with { Timestamp = first.Timestamp.ToOffset(TimeSpan.FromHours(1)) }, second],
             "global-position" => [first, second with { GlobalPosition = 100 }],
             "upgrade" => [first with { Payload = RecoveryPage(command, messageId, storedComment: current).Events[0].Payload }, second],
+            "v3-finance" => [first with { Payload = RecoveryPage(command, messageId, storedComment: exportable).Events[0].Payload }, second],
             _ => [first, second]
         };
         gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>())
@@ -316,6 +324,108 @@ public sealed class TimeEntryRecordSubmissionServiceTests
         logger.Messages.ShouldHaveSingleItem().ShouldContain("outcome=indeterminate-commit");
     }
 
+    /// <summary>Checks both forms of repaired completion against the entire retained history, including a prefix.</summary>
+    [Theory]
+    [InlineData("unchanged", true)]
+    [InlineData("unchanged", false)]
+    [InlineData("wrong-sequence", true)]
+    [InlineData("regression", true)]
+    [InlineData("regression", false)]
+    [InlineData("later-lineage", true)]
+    [InlineData("later-lineage", false)]
+    [InlineData("later-id", true)]
+    [InlineData("later-id", false)]
+    [InlineData("prior-id", false)]
+    [InlineData("prefix-id", true)]
+    public async Task RetainedHistoryMustRemainUnambiguousAsync(string scenario, bool hasSequence)
+    {
+        SubmitExternalTimeEntry command = CommentedCommand();
+        IEventStoreGatewayClient gateway = GatewayWithCompletedStatus(out string messageId, preflight: false);
+        CommandStatusQueryResponse completed = Status(messageId) with
+        {
+            CommittedEventSequence = hasSequence ? scenario == "wrong-sequence" ? 3 : 2 : null
+        };
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", messageId, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<CommandStatusQueryResponse?>(null), Task.FromResult<CommandStatusQueryResponse?>(completed));
+        StreamReadPage page = RecoveryPage(command, messageId, storedComment: LegacyComment(command));
+        StreamReadEvent recording = page.Events[0] with { SequenceNumber = 2 };
+        StreamReadEvent prefix = recording with
+        {
+            SequenceNumber = 1, MessageId = scenario == "prefix-id" ? recording.MessageId : "prefix",
+            CorrelationId = "unrelated", CausationId = "unrelated"
+        };
+        StreamReadEvent suffix = prefix with { SequenceNumber = 3, MessageId = "suffix" };
+        StreamReadEvent reused = suffix with { SequenceNumber = 4, MessageId = recording.MessageId };
+        StreamReadEvent[] before = scenario == "prior-id" ? [prefix, recording, suffix, reused] : [prefix, recording, suffix];
+        StreamReadEvent[] after = scenario switch
+        {
+            "regression" => [prefix, recording],
+            "later-lineage" => [prefix, recording, suffix, recording with { SequenceNumber = 4, MessageId = "extra" }],
+            "later-id" => [prefix, recording, suffix, reused],
+            _ => before
+        };
+        bool submitted = false;
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            submitted = true;
+            return new SubmitCommandResponse(messageId, MessageId: messageId);
+        });
+        gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            StreamReadRequest request = call.ArgAt<StreamReadRequest>(0);
+            StreamReadEvent[] history = submitted ? after : before;
+            int limit = submitted && scenario == "later-lineage" ? 3 : request.PageSize;
+            StreamReadEvent[] events = [.. history.Skip((int)request.FromSequence).Take(Math.Min(limit, request.PageSize))];
+            long last = events[^1].SequenceNumber;
+            return page with
+            {
+                Events = events,
+                Metadata = new(request.FromSequence, null, last, history.Length, events.Length, last < history.Length, null)
+            };
+        });
+        var logger = new RecordingOutcomeTestLogger();
+
+        bool accepted = await Service(gateway, logger: logger).SubmitAsync(Context(), command, DateTimeOffset.UnixEpoch,
+            TestContext.Current.CancellationToken);
+
+        accepted.ShouldBe(scenario == "unchanged");
+        await gateway.Received(scenario is "prior-id" or "prefix-id" ? 0 : 1)
+            .SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        logger.Messages.ShouldHaveSingleItem().ShouldContain(accepted ? "outcome=committed" : "outcome=indeterminate-commit");
+    }
+
+    /// <summary>A missing continuation must retry at the saved cursor before dispatching a duplicate.</summary>
+    [Fact]
+    public async Task RetainedSubmissionRetriesMissingContinuationBeforeDispatchAsync()
+    {
+        const TimeEntryApprovalState State = TimeEntryApprovalState.Submitted;
+        SubmitExternalTimeEntry command = CommentedCommand();
+        IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(true, out string messageId, State);
+        StreamReadPage page = RecoveryPage(command, messageId, State, storedComment: LegacyComment(command));
+        var calls = new List<string>();
+        gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            calls.Add($"read-{call.ArgAt<StreamReadRequest>(0).FromSequence}");
+            return calls.Count switch
+            {
+                1 => page with { Events = [page.Events[0]], Metadata = new(0, null, 1, 2, 1, true, null) },
+                2 => throw new EventStoreGatewayException(404, "Not Found", reasonCode: StreamReplayReasonCodes.MissingStream),
+                3 => page with { Events = [page.Events[1]], Metadata = new(1, null, 2, 2, 1, false, null) },
+                _ => page
+            };
+        });
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            calls.Add("submit");
+            return new SubmitCommandResponse(messageId, MessageId: messageId);
+        });
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = State };
+
+        (await Service(gateway, policy, polling: Polling(2_000, 250)).SubmitAsync(
+            Context(), command, DateTimeOffset.UnixEpoch, TestContext.Current.CancellationToken)).ShouldBeTrue();
+        calls.ShouldBe(["read-0", "read-1", "read-1", "submit", "read-0"]);
+    }
+
     /// <summary>Unproven v2 cannot authorize recovery, while an absent stream allows a valid fresh v3.</summary>
     [Theory]
     [InlineData("empty", false)]
@@ -330,11 +440,19 @@ public sealed class TimeEntryRecordSubmissionServiceTests
     [InlineData("missing", true)]
     [InlineData("empty", true)]
     [InlineData("unrelated", true)]
-    public async Task RecoveryRequiresPriorEvidenceForLegacyOnlyAsync(string scenario, bool freshV3)
+    [InlineData("missing", false, true)]
+    [InlineData("empty", false, true)]
+    [InlineData("unrelated", false, true)]
+    [InlineData("missing", true, true)]
+    [InlineData("empty", true, true)]
+    [InlineData("unrelated", true, true)]
+    public async Task RecoveryRequiresPriorEvidenceForLegacyOnlyAsync(string scenario, bool freshV3, bool hasSequence = false)
     {
         const TimeEntryApprovalState State = TimeEntryApprovalState.Submitted;
         SubmitExternalTimeEntry command = CommentedCommand();
-        IEventStoreGatewayClient gateway = GatewayWithRecoveryStatus(true, out string messageId, State);
+        IEventStoreGatewayClient gateway = hasSequence
+            ? GatewayWithCompletedStatus(out string messageId, preflight: false, count: 2)
+            : GatewayWithRecoveryStatus(true, out messageId, State);
         TimeEntryComment? stored = freshV3
             ? new TimeEntryCommentPublicationIssuer().Issue(Context(), command.Comment)
             : LegacyComment(command);

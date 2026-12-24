@@ -739,6 +739,9 @@ public sealed class ExternalContributionConfirmationPersistenceTests
 
         public Func<CancellationToken, Task>? BeforeStreamReadAsync { get; set; }
 
+        /// <summary>Observes the calling HTTP request before each workload dispatch.</summary>
+        public Action<ActivitySpanId>? OnDispatch { get; init; }
+
         public Func<SubmitCommandRequest, SubmitCommandResponse, SubmitCommandResponse>? ScriptSubmitResponse { get; set; }
 
         public Func<string, string, CommandStatusQueryResponse?, CancellationToken, Task<CommandStatusQueryResponse?>>? ScriptCommandStatusAsync { get; set; }
@@ -1166,6 +1169,7 @@ public sealed class ExternalContributionConfirmationPersistenceTests
                 CancellationToken cancellationToken = default)
             {
                 Interlocked.Increment(ref host._submissions);
+                host.OnDispatch?.Invoke(Activity.Current?.SpanId ?? default);
                 string assertion = (await host.Services.GetRequiredService<IEventStoreGatewayWorkloadAssertionSource>()
                     .IssueAsync(EventStoreWorkloadOperations.GatewayCommandSubmit, request.Tenant, cancellationToken)).ShouldNotBeNull();
                 var signed = new JsonWebToken(assertion);

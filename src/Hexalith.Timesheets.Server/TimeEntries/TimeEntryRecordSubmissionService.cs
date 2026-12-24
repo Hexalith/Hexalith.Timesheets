@@ -146,13 +146,13 @@ public sealed class TimeEntryRecordSubmissionService(
                 command.Source.SourceSystem, command.Source.ExternalRequestId
             }));
         int expectedCount = policy.InitialApprovalState == TimeEntryApprovalState.Submitted ? 2 : 1;
-        IReadOnlyList<StreamReadEvent>? priorBatch = null;
+        (IReadOnlyList<StreamReadEvent>? Batch, long LatestSequence) prior = default;
 
         async Task<bool> ObservePriorBatchAsync(CancellationToken token)
         {
-            priorBatch = await ReadOwnerBatchAsync(intent, messageId, expectedCount, expectedComment,
-                allowLegacyComment: true, beforeSubmit: true, token).ConfigureAwait(false);
-            return priorBatch is not null;
+            prior = await ReadOwnerBatchAsync(intent, messageId, expectedCount, expectedComment,
+                allowLegacyComment: true, beforeSubmit: true, priorHead: 0, token).ConfigureAwait(false);
+            return prior.Batch is not null;
         }
 
         try
@@ -178,9 +178,10 @@ public sealed class TimeEntryRecordSubmissionService(
                 return RecordAndReturn(false, ExternalRecordingLog.IndeterminateCommit);
             }
 
-            bool allowLegacyComment = observation.WasCompletedAtPreflight || priorBatch is { Count: > 0 };
+            bool retained = prior.Batch is { Count: > 0 };
+            bool allowLegacyComment = observation.WasCompletedAtPreflight || retained;
             IReadOnlyList<StreamReadEvent>? verified;
-            if (status!.CommittedEventSequence is long lastSequence)
+            if (status!.CommittedEventSequence is long lastSequence && !retained)
             {
                 StreamReadPage page = await ReadCommittedRecordPageAsync(
                     new StreamReadRequest(tenant, TimesheetsEventStoreIntegration.DomainName, aggregateId,
@@ -191,10 +192,14 @@ public sealed class TimeEntryRecordSubmissionService(
             }
             else
             {
-                verified = await ReadOwnerBatchAsync(intent, messageId, expectedCount, expectedComment,
-                    allowLegacyComment, beforeSubmit: false, deadline.Token).ConfigureAwait(false);
+                // A sequence identifies the batch but cannot rule out conflicting evidence elsewhere in the history.
+                (verified, _) = await ReadOwnerBatchAsync(intent, messageId, expectedCount, expectedComment,
+                    allowLegacyComment, beforeSubmit: false, retained ? prior.LatestSequence : 0, deadline.Token)
+                    .ConfigureAwait(false);
             }
-            bool matches = verified is not null && (priorBatch is not { Count: > 0 } || SameBatch(priorBatch, verified));
+            bool matches = verified is not null
+                && (status.CommittedEventSequence is null || verified[^1].SequenceNumber == status.CommittedEventSequence)
+                && (prior.Batch is not { Count: > 0 } || SameBatch(prior.Batch, verified));
             deadline.Token.ThrowIfCancellationRequested();
             if (!matches)
             {
@@ -211,14 +216,16 @@ public sealed class TimeEntryRecordSubmissionService(
     }
 
     // An empty batch means the command was absent before dispatch. Null means the evidence could not be verified.
-    private async Task<IReadOnlyList<StreamReadEvent>?> ReadOwnerBatchAsync(
+    private async Task<(IReadOnlyList<StreamReadEvent>? Batch, long LatestSequence)> ReadOwnerBatchAsync(
         CommitTimeEntryRecord intent, string messageId, int expectedCount, TimeEntryComment? expectedComment,
-        bool allowLegacyComment, bool beforeSubmit, CancellationToken deadlineToken)
+        bool allowLegacyComment, bool beforeSubmit, long priorHead, CancellationToken deadlineToken)
     {
         var request = new StreamReadRequest(intent.Tenant.TenantId, TimesheetsEventStoreIntegration.DomainName,
             intent.Command.TimeEntryId.Value, PageSize: RecoveryPageSize);
         var batch = new List<StreamReadEvent>(expectedCount);
-        long latestSequence = 0;
+        long latestSequence = priorHead;
+        bool verifyHistory = beforeSubmit || priorHead > 0;
+        HashSet<string>? prefixIds = verifyHistory ? new(StringComparer.Ordinal) : null;
         int totalEvents = 0;
         long payloadBytes = 0;
         for (int pageNumber = 0; pageNumber < MaxRecoveryPages; pageNumber++)
@@ -226,7 +233,7 @@ public sealed class TimeEntryRecordSubmissionService(
             deadlineToken.ThrowIfCancellationRequested();
             if (totalEvents >= MaxRecoveryEvents || payloadBytes >= MaxRecoveryPayloadBytes)
             {
-                return null;
+                return default;
             }
 
             // Keep the same cursor, head and allowances across transient reads.
@@ -239,7 +246,7 @@ public sealed class TimeEntryRecordSubmissionService(
             }
             catch (Exception exception) when (beforeSubmit && request.FromSequence == 0 && IsMissingStream(exception))
             {
-                return [];
+                return ([], 0);
             }
             catch (Exception exception) when (IsMissingStream(exception)
                 || MagicLinkDurableSubmissionService.IsRetryableGatewayFailure(exception, deadlineToken, includeAllServerErrors: true))
@@ -267,29 +274,31 @@ public sealed class TimeEntryRecordSubmissionService(
                 bool sharesLineage = stored.CorrelationId == messageId || stored.CausationId == messageId;
                 if (batch.Count == expectedCount)
                 {
-                    if (sharesLineage)
+                    if (sharesLineage || batch.Any(item => item.MessageId == stored.MessageId))
                     {
-                        return null;
+                        return default;
                     }
 
-                    if (!beforeSubmit)
+                    if (!verifyHistory)
                     {
-                        return batch;
+                        return (batch, latestSequence);
                     }
 
-                    // A second occurrence elsewhere in the prior history makes the proof ambiguous.
+                    // Both scans of retained evidence must reach the end of the stream.
                     continue;
                 }
 
                 if (batch.Count == 0 && !sharesLineage)
                 {
+                    prefixIds?.Add(stored.MessageId);
                     continue;
                 }
 
                 if (stored.UserId != intent.Actor.PartyId
+                    || prefixIds?.Contains(stored.MessageId) == true
                     || !MagicLinkDurableSubmissionService.HasStoredEventIdentity(stored, messageId))
                 {
-                    return null;
+                    return default;
                 }
 
                 // A gateway can reuse its buffers across pages or across the submission.
@@ -297,7 +306,7 @@ public sealed class TimeEntryRecordSubmissionService(
                 if (batch.Count == expectedCount
                     && !MatchesCommittedBatch(batch, intent, messageId, stored.SequenceNumber, expectedComment, allowLegacyComment))
                 {
-                    return null;
+                    return default;
                 }
             }
 
@@ -305,12 +314,12 @@ public sealed class TimeEntryRecordSubmissionService(
             {
                 if (batch.Count == expectedCount || (beforeSubmit && batch.Count == 0))
                 {
-                    return batch;
+                    return (batch, latestSequence);
                 }
 
                 if (beforeSubmit)
                 {
-                    return null;
+                    return default;
                 }
 
                 // A stale head can advance while the completed batch becomes visible.
@@ -320,7 +329,7 @@ public sealed class TimeEntryRecordSubmissionService(
             request = request with { FromSequence = lastRead };
         }
 
-        return null;
+        return default;
     }
 
     private static bool SameBatch(IReadOnlyList<StreamReadEvent> prior, IReadOnlyList<StreamReadEvent> current)
