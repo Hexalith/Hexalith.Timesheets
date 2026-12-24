@@ -3,14 +3,14 @@ title: Recover retained v2 recording comments after status loss
 type: bugfix
 ticket: 13
 created: '2026-12-20'
-status: built
+status: done
 baseline_revision: 'fdd0641284c8d55f3f857ae6bdb3997c3132156b'
 route: full
 route_source: auto
 risk: medium
-review: quick
+review: thorough
 review_source: pinned
-lenses_ran: [quick]
+lenses_ran: [blind-hunter, edge-case-hunter, verification-gap, intent-alignment]
 review_loop_iteration: 0
 context:
   - "_bmad-output/initiative-timesheets/deferred-work.md"
@@ -73,7 +73,9 @@ After a restart, a published recording can lose its status. A later repaired com
 
 The scoped recording service obtains the current access guard through `AddTimesheetsServerKernel`. The guard verifies tenant, contributor and the requested Project or Work before gateway access, including on cached retries. Direct construction without the server guard fails closed. The owner still verifies new commands independently. The final cancellation check follows the byte comparison.
 
-The recording observer checks history only after an absent preflight and only for a comment. A missing initial stream or a complete scan with no matching lineage permits dispatch without historical proof. Conflicting, partial or unreadable history stops the request. The scan verifies actor, scope, order, lineage, text and issued decisions, then copies the payloads before dispatch. Both completion paths compare the complete event envelopes and bytes. A pending status cannot stand in for preflight completion.
+The recording observer checks prior history only after an absent preflight and only for a comment. A missing initial stream or a complete scan with no matching lineage permits dispatch without historical proof. Conflicting, partial or unreadable history stops the request. The scan verifies actor, scope, order, lineage, text and issued decisions, then copies the payloads before dispatch. A pending status cannot stand in for preflight completion.
+
+After repair, both forms of completion require another bounded scan when the first scan found the batch. The stream may advance. It must still reach the previously observed head and contain the same envelopes and bytes exactly once. Reuse of either retained event ID or command lineage outside the batch invalidates the receipt. Any reported completion sequence must match the final event. A fresh sequenced receipt still uses the targeted read.
 
 The prior scan and recovery scan each retain the 64-attempt, 5,000-event and 16 MiB limits from 3.11. All reads, polling and the single possible dispatch share the original deadline. Commented requests with absent status incur an extra owner read even on a fresh stream. No snapshot survives the request.
 
@@ -89,6 +91,8 @@ The composed HTTP tests use the in-process EventStore submit handler and actor w
 
 ### Matrix verification
 
+The initial build and Quick review results below precede the thorough review.
+
 The final Debug source build passed with zero warnings and errors. The six local executables passed 4,074 tests with zero failures and eight opt-in or reserved skips. The 757 focused passes included 283 recording service, 83 recording HTTP, 268 shared submission, 111 period recovery and 12 diagnostics privacy cases. All 64 AppHost configuration checks and `git diff --check` passed.
 
 | Criteria | Executed controls and results |
@@ -102,10 +106,33 @@ The final Debug source build passed with zero warnings and errors. The six local
 
 Release builds with published packages passed all 283 recording service tests on both 7.5.0 and 7.5.1. The 7.5.1 HTTP suite passed all 83 cases. With `-p:HexalithEventStoreVersion=7.5.0` on restore and build, the two 3.11 gateway methods, both new restart methods and the denied-retry method passed all 14 cases. All seven EventStore package references resolved to the requested version in each build.
 
+### Thorough review evidence
+
+The local checkout and remote main matched at `68d1c446f2a0d754ae7eddf7ada4fd6d9b6520ca`. Before the review patch, 283 service and 83 HTTP cases passed separately on the pinned source and the published packages. With the patch, all 303 service and 85 HTTP cases passed on each graph. The Release assets resolved all seven EventStore packages to 7.5.1. Both solution builds passed with zero warnings and errors.
+
+The six Debug executables passed 4,096 tests, with zero failures and eight opt-in or reserved skips. Focused runs also passed 266 shared submission, 111 period recovery and 12 diagnostics privacy cases. All 64 AppHost configuration checks and `git diff --check` passed. The configuration checks did not start resources.
+
+| Criteria | Checks |
+|---|---|
+| BUG-01 | Initial absence, missing continuation, partial history, pending preflight, conflicting lineage and reused event IDs. An interrupted prior read retries the same cursor before dispatch. |
+| BUG-02 | Both repaired completion forms require the same actor and ordered batch. Tests change either event, a valid v3 finance decision, the completion sequence or the stream head. Current tenant, contributor and target authorization precedes gateway access, including on cached retries. |
+| BUG-03 | Fresh v3 and uncommented controls succeed with verified completion. V2 first observed after submission fails, including a caller claiming v2 on both HTTP approval paths. |
+| BUG-04 | Both Allowed and Excluded on v2 fail. Redaction, text, projection, display and version mismatches also fail. |
+| BUG-05 | Missing proof, failed publication and invalid completion yield opaque 403 and one indeterminate outcome. Revoked access yields policy refusal without a gateway call. Caller cancellation during authorization, proof, submission, polling and readback propagates without uncertainty logging. |
+| BUG-06 | Concurrent retries use distinct request spans with one dispatch each. Actor events retain their IDs, order, bytes, extension values and exact timestamps. There is no republication. |
+| BUG-07 | Verified repairs return empty 202 and committed. Already completed retries return empty 202 and already-recorded without dispatch. |
+
+Historical actor certification on primary sequenced receipts stays with DW-199. The newer source's scoped Received fallback remains a separate EventStore issue. The local checks grant no runtime or deployment acceptance.
+
+### Local acceptance decision
+
+The user accepted BUG-01 through BUG-07 on 2026-12-24 after the thorough review and regression checks above. This closes DW-198 locally. Story 3.12 remains blocked on EventStore. All deployment holds and launch classifications remain unchanged.
+
 ## Plan Change Log
 
 - After approval, the user separately requested the latest EventStore. Local dependency commit `0aec1550303dced391ac727eb61ab53c3713b17a` supplies stable 7.5.1 packages and source `cb6cbff5d500877441a0c81dfa14101547162496`. Keep that baseline intact. Six gateway controls passed in each build mode. The recording change itself stays dependency-neutral.
 - Review required the existing access guard at the recording boundary. The Server registration in `Runtime/ServiceCollectionExtensions.cs` supplies it without a public signature change. [Standalone guidance](../../../../../README.md#build-and-test) documents scoped resolution. Both denied-retry controls returned 202 before correction. The rejection-prefix fixture uses an unavailable activity type to keep the owner rejection distinct from denial at the access guard.
+- Thorough review of main `68d1c446f2a0d754ae7eddf7ada4fd6d9b6520ca` reproduced eight incorrect successes on EventStore 7.5.1. Run the Server executable with `-class Hexalith.Timesheets.Server.Tests.TimeEntryRecordSubmissionServiceTests` and the expanded tests against that revision. All eight failures in `RetainedHistoryMustRemainUnambiguousAsync` passed after preserving the head and checking both sides of the batch on readback. The control accepts an unchanged batch after an unrelated event. The change keeps the same deadline and allowances and adds no writes.
 
 ## Review Triage Log
 
@@ -115,6 +142,34 @@ Both Quick review findings were corrected and reverified. No new deferrals. The 
 |---|---|---|
 | Current access before prior proof | High | Patch. The HTTP workload policy and context establish identity. The EventStore actor returns a cached result on an exact duplicate without invoking the domain recording guard. The new pre-submit scan therefore needs the existing command guard for contributor and target before gateway work. Test revoked access with no stream read or dispatch. |
 | Cancellation during comparison | Medium | Patch. The last linked token check preceded the envelope and payload comparison. Check it after computing the result and before selecting the outcome so an expired deadline or cancelled caller wins. |
+
+### Thorough review on main
+
+| Finding | Verdict | Evidence and action |
+|---|---|---|
+| Blind 1 · later lineage | High | Patch. The recovery scan returns at the first unrelated event. A later event can contradict the retained proof. |
+| Blind 2 · reused event identity | High | Patch. An event with a retained ID and different lineage escapes the lineage check before and after the batch. |
+| Blind 3 · regressing head | Medium | Patch. Readback forgets the earlier high-water mark and can accept a shorter history containing the same batch. |
+| Blind 4 · pending preflight | False | A pending status cannot prove a historical recording. This call does not dispatch, and all four nonterminal controls explicitly require refusal of v2. |
+| Blind 5 · direct construction | False | The guard is mandatory. The supported public construction path is scoped resolution after AddTimesheetsServerKernel, documented in the README and exercised by the HTTP host. |
+| Blind 6 · catalog floor | Low | Excluded. The explicit standalone pin belongs to the separate dependency update, which the change log requires preserving. |
+| Blind 7 · extension and offset comparison | Low | Patch. Only payload bytes were copied and record equality accepts equivalent instants with different offsets. |
+| Blind 8 · per-call dispatch | Medium | Patch. Two total submits alone cannot identify the originating requests. Check distinct HTTP request traces. |
+| Blind 9 · later sequence | Low | Patch. The v2 fixture starts at sequence one. Exercise a preceding unrelated event and a sequenced completion at the actual position. |
+| Blind 10 · fresh comments with a sequence | Medium | Patch. Repeat the initial absence controls against sequenced completion. |
+| Edge 1 · conflict after unrelated event | High | Patch. The premature return also skips conflicts on the same page. |
+| Edge 2 · extension snapshot | Low | Patch. The snapshot retains a mutable dictionary reference. Copy it independently. |
+| Edge 3 · timestamp offset | Low | Patch. Compare the exact offset in the actor assertion. |
+| Edge 4 · preflight subject | Medium | Separate DW-199. Primary sequenced preflight binds the actor through the command identity and lineage. It does not certify historical UserId values. Repaired v2 requires the stored actor on both reads. |
+| Verification 1 · caller v2 | Medium | Patch. Exercise missing proof with an otherwise valid caller-supplied v2 decision through HTTP. |
+| Verification 2 · continuation failure | Medium | Patch. Assert the same cursor is retried before dispatch after a missing second page. |
+| Verification 3 · v3 finance change | Medium | Patch. Compare two independently valid v3 decisions that differ only in finance authorization. |
+| Alignment 1 · history scope | High | Patch. A retained batch needs the same bounded conflict check with either form of repaired completion. |
+| Alignment 2 · combined limits | False | The original plan specifies the allowances per scan and one deadline per operation. Exact-limit cases exercise both scans. |
+| Alignment 3 · service and HTTP evidence | Low | Patch. Verify a caller policy conflict at the HTTP boundary. Installed and downstream certification remain excluded. |
+| Alignment 4 · constructor behavior | False | Direct construction without the server guard fails closed by design. The composed scoped path handles both first calls and retries. |
+| Alignment 5 · dependency diff | False | The earlier baseline includes a separately authorized dependency update. The story commit and this review leave it intact. |
+| Alignment 6 · regression order | False | The earlier red logs and the new before-fix run establish execution order independently of the diff. |
 
 ## Design Notes
 
@@ -127,4 +182,5 @@ Run in a disposable copy under `run-with-temp`.
 - `dotnet restore Hexalith.Timesheets.slnx -p:Configuration=Debug -p:UseHexalithProjectReferences=true -m:1 /nr:false`
 - `dotnet build Hexalith.Timesheets.slnx --configuration Debug --no-restore -p:UseHexalithProjectReferences=true -warnaserror -m:1 /nr:false`
 - Run `tests/<Project>/bin/Debug/net11.0/<Project>` with `-class` for the two recording suites above, diagnostics privacy and shared submission consumers. Run all six executables individually. Require zero failures.
+- Repeat solution restore and build with `Configuration=Release` and `UseHexalithProjectReferences=false` in a separate disposable copy. Verify the resolved EventStore versions in the assets files. Run both recording classes with the Release executables.
 - `python3 scripts/check_magic_link_apphost_guards.py --configuration-only` and `git diff --check` must pass.

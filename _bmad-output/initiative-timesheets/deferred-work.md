@@ -4,27 +4,27 @@
 
 ### Replay contracts on 2026-12-20
 
-**3.11** passed local review. **3.13** is built and awaits acceptance. **3.12** still needs EventStore support and **3.14** is independently ready.
+**3.11**, **3.13** and **3.14** passed local acceptance. **3.12** remains blocked on EventStore.
 
 | Priority | Finding and follow-up | Readiness | Acceptance boundary |
 | --- | --- | --- | --- |
 | 1 | [DW-196 · 3.11 Recording publication](tickets/epic-external-contributor-confirmation/tickets/bug-recording-succeeds-without-verified-publication.md) | Done locally | A stored batch without verified completion cannot yield 202. Preserve recovery when EventStore repairs completion. |
 | 2 | [DW-195 · 3.12 Retained confirmation](tickets/epic-external-contributor-confirmation/tickets/story-retry-confirmation-after-a-retained-terminal-decision.md) | Blocked on EventStore | Require a supported transition for the prior outcome before admitting a successor. Do not generate a fresh identity locally. |
-| 3 | [DW-198 · 3.13 Retained v2 comment](tickets/epic-external-contributor-confirmation/tickets/bug-restart-rejects-retained-v2-recording-comments-plan.md#matrix-verification) | Built locally | Require proof of the same pre-existing batch before dispatch and after verified completion. Keep v3 for fresh comments. |
-| 4 | [DW-212 · 3.14 Capability history](tickets/epic-external-contributor-confirmation/tickets/bug-magic-link-replay-accepts-inconsistent-history.md) | Ready independently | Refuse interrupted owner reads and conflicting duplicates. Retain the initial proposed-owner absence exception. |
+| 3 | [DW-198 · 3.13 Retained v2 comment](tickets/epic-external-contributor-confirmation/tickets/bug-restart-rejects-retained-v2-recording-comments-plan.md#local-acceptance-decision) | Done locally | Require proof of the same pre-existing batch before dispatch and after verified completion. Keep v3 for fresh comments. |
+| 4 | [DW-212 · 3.14 Capability history](tickets/epic-external-contributor-confirmation/tickets/bug-magic-link-replay-accepts-inconsistent-history-plan.md#local-acceptance-decision) | Done locally | Refuse interrupted owner reads and conflicting duplicates. Retain the initial proposed-owner absence exception. |
 
 **Historical dependency check at Timesheets `8caff1b9c5940438cf5c0e78f0a25e63cf923883`.** The [standalone catalog](../../references/Hexalith.Builds/Props/Directory.Packages.props#L27) at `97622f43` selects EventStore **7.0.1** for packages. Debug uses the [source checkout](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Server/Actors/AggregateActor.CommandRecovery.cs#L169) at `dd6675c3`. Compared with tag `v7.0.1` (`d05f325e`), the repair implementation, idempotency checker, submit handler, command contracts and stream event fields agree. A caller-supplied catalog or installed image needs its own verification.
 
 - **Publication.** An exact terminal duplicate with a retained successful, non-withheld result and positive event count can repair missing status or a matching domainless `Received` placeholder. This requires definitive observation and a conditional write. The [repair tests](../../references/Hexalith.EventStore/tests/Hexalith.EventStore.Server.Tests/Actors/CommandRecoveryIntegrityTests.cs#L113) exercise the boundary. Repaired `Completed` can omit the sequence. Verify the exact ordered owner batch. The [submit response](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Server/Pipeline/SubmitCommandHandler.cs#L909) alone cannot prove publication. At that revision [the observer](../../src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkDurableSubmissionService.cs#L869) could return success on two absent probes. The [failed publication restart test](../../tests/Hexalith.Timesheets.IntegrationTests/ExternalContributionRecordingPersistenceTests.cs#L135) expected that result. The current regression is `RecordingWithFailedPublicationRefusesAfterRestartWhenStatusIsLostAsync`. See [3.11 gateway evidence](tickets/epic-external-contributor-confirmation/tickets/bug-recording-succeeds-without-verified-publication-plan.md#gateway-evidence) for the 7.5.0 release and newer source checkout.
 - **Confirmation.** A transient receiver denial can become a [zero-event decision](../../src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkEventStoreDomainProcessor.cs#L472). The [actor](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Server/Actors/IdempotencyChecker.cs#L145) distinguishes recoverable work from retained terminal duplicates. The ordinary workload operation gives Timesheets no safe way to reopen a terminal no-op. Repairing a positive recording cannot resolve that case.
 - **Comments.** At that revision the [recording service](../../src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryRecordSubmissionService.cs) used preflight status presence to admit historical policy. A [v2 policy](../../src/Hexalith.Timesheets.Contracts/Policies/TimeEntryCommentPolicy.cs#L30) carries no server export decision. Story 3.13 checks current access and requires the same evidence before dispatch and after repaired completion.
-- **Capability reads.** The [loader](../../src/Hexalith.Timesheets.Server/MagicLinks/EventStoreMagicLinkConfirmationCapabilityStateLoader.cs#L444) catches missing streams around the entire owner read. [Shared replay](../../src/Hexalith.Timesheets.Server/MagicLinks/AuthoritativeStreamReplay.cs) already knows the cursor and compares both metadata fields in exact mode. The [gateway event contract](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Contracts/Streams/StreamReadEvent.cs) defines omitted payload version as one. Preserve legacy decoding separately from exact replay.
+- **Capability reads.** At that revision the loader caught missing streams around the entire owner read. Story 3.14 limits the [proposed-owner exception](../../src/Hexalith.Timesheets.Server/MagicLinks/EventStoreMagicLinkConfirmationCapabilityStateLoader.cs#L445) to the initial request in [shared replay](../../src/Hexalith.Timesheets.Server/MagicLinks/AuthoritativeStreamReplay.cs). Legacy duplicates must agree on position and effective version. The [gateway contract](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Contracts/Streams/StreamReadEvent.cs) defines omitted payload version as one. Exact replay still compares the raw versions.
 
 **Local evidence only.** Existing Debug executables passed 1,343 Server cases and 66 focused integration cases (52 recording, 14 confirmation). Disposable service probes reproduced the status, version and paging differences recorded in the tickets. The actor-backed HTTP fixture supplies a gateway adapter. This evidence does not qualify installed transport or runtime behavior.
 
-### Other open findings on 2026-12-20
+### Other open findings on 2026-12-24
 
-The register has 214 numbered findings, 196 marked done and 18 open. Three of the four above remain open. Keep the remaining 15 outside this build order.
+The register has 214 numbered findings, 198 marked done and 16 open. Only DW-195 remains open in the table above. Keep the other 15 outside this build order.
 
 - **Deployment evidence.** DW-86, DW-113, DW-119, DW-132, DW-137, DW-143, DW-145 and DW-194 still need the authorized inventory, authority, delivery, timing and migration checks in the [qualification handoff](../../docs/deployed-magic-link-qualification-handoff.md). The host registers the index. Visibility timing remains unqualified. DW-199 needs historical subject evidence. DW-203 and DW-204 need deployed Party and Project provenance and measured authority latency.
 - **Runtime and SDK.** DW-201 needs an isolated run with the current 18 routes. DW-205 still needs caller-safe ledger metadata and cache behavior. The [ledger handler](../../src/Hexalith.Timesheets.Server/ApprovedTimeLedger/ApprovedTimeLedgerQueryHandler.cs) returns payload only. DW-211 stays with EventStore because the [client](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Client/Gateway/EventStoreGatewayClient.cs#L946) can replace the HTTP status with a body value.
@@ -2033,9 +2033,9 @@ origin: Story 6.5 code review, 2026-11-28
 location: src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryRecordSubmissionService.cs
 severity: medium
 reason: Missing-status recovery treated the command as new, which required a current publication version.
-status: open
+status: done 2026-12-24
 
-disposition: 2026-12-20. [3.13 retained comments](tickets/epic-external-contributor-confirmation/tickets/bug-restart-rejects-retained-v2-recording-comments-plan.md#matrix-verification) is built and awaits acceptance. The local actor tests retained the original v2 batch across retries in both approval states. Permanently missing status remains indeterminate.
+resolution: [3.13 local acceptance](tickets/epic-external-contributor-confirmation/tickets/bug-restart-rejects-retained-v2-recording-comments-plan.md#local-acceptance-decision) covers both approval states. Recovery verifies the original actor-bound batch before dispatch and after completion. Conflicting history or permanently missing status remains indeterminate.
 
 ### DW-199: Verify historical actor identity on Completed external recording receipts
 
@@ -2179,9 +2179,9 @@ origin: Epic 6 deferred batch code review, 2026-11-29
 location: src/Hexalith.Timesheets.Server/MagicLinks/EventStoreMagicLinkConfirmationCapabilityStateLoader.cs
 severity: medium
 reason: A proposed entry treats MissingStream as absence even after an earlier page established a stream. Historical duplicate equality also omits global position and payload version.
-status: open
+status: done 2026-12-24
 
-disposition: 2026-12-20. [3.14 capability replay](tickets/epic-external-contributor-confirmation/tickets/bug-magic-link-replay-accepts-inconsistent-history.md) is independently actionable. Limit explicit missing-stream absence to the initial proposed-owner read and compare duplicate metadata under the supported legacy contract.
+resolution: [3.14 local acceptance](tickets/epic-external-contributor-confirmation/tickets/bug-magic-link-replay-accepts-inconsistent-history-plan.md#local-acceptance-decision) covers interrupted reads, conflicting duplicates, legacy version compatibility, cancellation and opaque refusals on all four routes.
 
 ### DW-213: Validate direct recording submission timestamps
 
