@@ -472,6 +472,15 @@ public sealed class MagicLinkEventStoreDomainProcessor(
             intent.Tenant.TenantId, intent.Actor.PartyId, envelope.CorrelationId);
         TimeEntryConfirmationCommandResult decision = await externalContributionService.ConfirmAsync(
             context, proposed, current, intent.ConfirmedAtUtc, cancellationToken).ConfigureAwait(false);
+        if (!decision.AggregateDispatched && decision.DomainResult is null && !decision.Authorization.IsAuthorized
+            && decision.Authorization.DenialCategory is TimesheetsDenialCategory.UnavailableSiblingAuthority
+                or TimesheetsDenialCategory.StaleProjection
+            && envelope.MessageId == envelope.CorrelationId && envelope.MessageId == envelope.CausationId
+            && envelope.MessageId == TimeEntryConfirmationSubmissionService.CreateMessageId(intent.Tenant, intent.Actor, proposed))
+        {
+            return new ConfirmationRetry.AuthorityUnavailable();
+        }
+
         if (!decision.WasDispatched
             || decision.DomainResult?.Events is not [TimeEntryContributorConfirmed confirmed]
             || confirmed.TimeEntryId != proposed.TimeEntryId

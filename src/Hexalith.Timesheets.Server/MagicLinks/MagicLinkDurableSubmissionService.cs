@@ -5,6 +5,7 @@ using System.Text.Json;
 
 using Hexalith.EventStore.Client.Gateway;
 using Hexalith.EventStore.Contracts.Commands;
+using Hexalith.EventStore.Contracts.Identity;
 using Hexalith.EventStore.Contracts.Streams;
 using Hexalith.Timesheets.Contracts;
 using Hexalith.Timesheets.Contracts.Commands.MagicLinks;
@@ -16,6 +17,8 @@ using Hexalith.Timesheets.Contracts.ValueObjects;
 using Hexalith.Timesheets.Server.MagicLinks.Commands;
 using Hexalith.Timesheets.Server.Policies;
 using Hexalith.Timesheets.Server.Runtime;
+using Hexalith.Timesheets.Server.TimeEntries;
+using Hexalith.Timesheets.Server.TimeEntries.Commands;
 using Microsoft.Extensions.Options;
 
 namespace Hexalith.Timesheets.Server.MagicLinks;
@@ -810,6 +813,7 @@ public sealed class MagicLinkDurableSubmissionService(
 
         bool wasPresentAtPreflight = status is not null;
         bool wasCompletedAtPreflight = status?.Status == nameof(CommandStatus.Completed);
+        bool replayedNoOp = false;
         if (status is null)
         {
             if (beforeRecordingSubmit is not null && !await beforeRecordingSubmit(deadlineToken).ConfigureAwait(false))
@@ -833,6 +837,7 @@ public sealed class MagicLinkDurableSubmissionService(
             {
                 SubmitCommandResponse accepted = await gateway.SubmitWorkloadCommandAsync(request, deadlineToken)
                     .WaitAsync(deadlineToken).ConfigureAwait(false);
+                replayedNoOp = intent is CommitTimeEntryConfirmation && ConfirmationRetry.IsRetained(accepted, messageId);
                 if (accepted.MessageId != messageId
                     || (enforceRecordingStatus
                         && (accepted.CorrelationId != messageId
@@ -887,7 +892,7 @@ public sealed class MagicLinkDurableSubmissionService(
             if (status?.Status is nameof(CommandStatus.Completed) or nameof(CommandStatus.Rejected) or nameof(CommandStatus.TimedOut)
                 || (status?.Status == nameof(CommandStatus.PublishFailed) && (!enforceRecordingStatus || status.Retryable is not true)))
             {
-                return new(status, wasPresentAtPreflight, WasCompletedAtPreflight: wasCompletedAtPreflight);
+                return new(status, wasPresentAtPreflight, WasCompletedAtPreflight: wasCompletedAtPreflight, ReplayedNoOp: replayedNoOp);
             }
 
             remaining = polling.Timeout - clock.GetElapsedTime(started);
@@ -901,6 +906,57 @@ public sealed class MagicLinkDurableSubmissionService(
             await Task.Delay(
                 remaining < polling.PollInterval ? remaining : polling.PollInterval,
                 clock, deadlineToken).ConfigureAwait(false);
+        }
+    }
+
+    // The caller already owns the deadline. A lost reply never justifies another dispatch.
+    internal async Task<CommandStatusQueryResponse?> RetryConfirmationAsync(
+        string original, CommitTimeEntryConfirmation intent, CancellationToken deadlineToken)
+    {
+        string tenant = intent.Tenant.TenantId;
+        string aggregate = intent.Command.TimeEntryId.Value;
+        var request = new SubmitCommandRequest(
+            original, tenant, TimesheetsEventStoreIntegration.DomainName, aggregate,
+            typeof(CommitTimeEntryConfirmation).FullName!, JsonSerializer.SerializeToElement(intent, _jsonOptions),
+            CorrelationId: original, Extensions: ConfirmationRetry.Extensions());
+        deadlineToken.ThrowIfCancellationRequested();
+        SubmitCommandResponse receipt = await gateway.SubmitWorkloadCommandAsync(request, deadlineToken)
+            .WaitAsync(deadlineToken).ConfigureAwait(false);
+        if (!MessageIdGrammar.IsValid(receipt.MessageId, 2) || receipt.MessageId == original
+            || receipt.CorrelationId != original || receipt.ResultPayloadOmissionReason is not null
+            || receipt.ResultPayload is not null)
+        {
+            return null;
+        }
+
+        while (true)
+        {
+            deadlineToken.ThrowIfCancellationRequested();
+            try
+            {
+                CommandStatusQueryResponse? status = await gateway.GetWorkloadCommandStatusAsync(
+                    tenant, receipt.MessageId, deadlineToken).WaitAsync(deadlineToken).ConfigureAwait(false);
+                if (status is not null)
+                {
+                    if (status.MessageId != receipt.MessageId || status.CorrelationId != original
+                        || status.TenantId != tenant || status.Domain != request.Domain || status.AggregateId != aggregate)
+                    {
+                        return null;
+                    }
+
+                    if (status.Status is nameof(CommandStatus.Completed) or nameof(CommandStatus.Rejected)
+                        or nameof(CommandStatus.TimedOut) or nameof(CommandStatus.PublishFailed))
+                    {
+                        return status;
+                    }
+                }
+            }
+            catch (Exception exception) when (IsRetryableGatewayFailure(exception, deadlineToken))
+            {
+                // Retry only the scoped observation.
+            }
+
+            await Task.Delay(_polling.PollInterval, _clock, deadlineToken).ConfigureAwait(false);
         }
     }
 

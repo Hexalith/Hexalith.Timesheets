@@ -200,14 +200,40 @@ public sealed class TimeEntryConfirmationSubmissionService(
                         confirmedAtUtc,
                         deadline.Token),
                     deadline.Token).ConfigureAwait(false);
-                return refreshedDecision.WasDispatched
-                    && refreshedDecision.DomainResult?.IsNoOp == true
-                    && HasVerifiedStoredConfirmation(refreshedEvents, context, command, messageId)
-                        ? RecordAccepted(ExternalConfirmationLog.AlreadyConfirmed, deadline.Token)
-                        : RecordAndReturn(false, ExternalConfirmationLog.PolicyRefusal);
-            }
+                if (refreshedDecision.WasDispatched && refreshedDecision.DomainResult?.IsNoOp == true
+                    && HasVerifiedStoredConfirmation(refreshedEvents, context, command, messageId))
+                {
+                    return RecordAccepted(ExternalConfirmationLog.AlreadyConfirmed, deadline.Token);
+                }
 
-            if (!MagicLinkDurableSubmissionService.HasCommittedStatus(
+                // Never retry the first denial in the same request. A retained completion only
+                // permits asking EventStore to check its immutable, receiver-issued evidence.
+                if (!refreshedDecision.WasDispatched
+                    || refreshedDecision.DomainResult?.Events is not [TimeEntryContributorConfirmed]
+                    || !(observation.WasCompletedAtPreflight || observation.ReplayedNoOp)
+                    || status.CorrelationId != messageId)
+                {
+                    return RecordAndReturn(false, ExternalConfirmationLog.PolicyRefusal);
+                }
+
+                status = await _durableSubmission.RetryConfirmationAsync(messageId, intent, deadline.Token).ConfigureAwait(false);
+                if (status?.MessageId is string execution && (IsRejectedStatus(
+                        status, execution, context.Tenant.TenantId, command.TimeEntryId.Value)
+                    || IsCompletedNoOpStatus(status, execution, context.Tenant.TenantId, command.TimeEntryId.Value)))
+                {
+                    return RecordAndReturn(false, ExternalConfirmationLog.PolicyRefusal);
+                }
+
+                if (status?.MessageId is not string successor
+                    || !MagicLinkDurableSubmissionService.HasCommittedStatus(
+                        status, successor, context.Tenant.TenantId, command.TimeEntryId.Value, 1))
+                {
+                    return RecordAndReturn(false, ExternalConfirmationLog.IndeterminateCommit);
+                }
+
+                events = refreshedEvents;
+            }
+            else if (!MagicLinkDurableSubmissionService.HasCommittedStatus(
                 status,
                 messageId,
                 context.Tenant.TenantId,

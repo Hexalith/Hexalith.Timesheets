@@ -34,6 +34,66 @@ public sealed class TimeEntryConfirmationSubmissionServiceTests
     private static readonly DateTimeOffset ConfirmedAtUtc = new(2026, 10, 10, 12, 30, 0, TimeSpan.Zero);
 
     [Theory]
+    [InlineData("committed")]
+    [InlineData("same-id")]
+    [InlineData("other-correlation")]
+    [InlineData("other-status")]
+    [InlineData("wrong-event")]
+    [InlineData("unpublished")]
+    [InlineData("canceled")]
+    [InlineData("deadline")]
+    public async Task RetainedNoOpChecksTheExecutionReceiptStatusAndOriginalOwnerLineage(string scenario)
+    {
+        const string successor = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+        ConfirmExternalTimeEntry command = Command();
+        TimesheetsRequestContext context = Context();
+        string original = TimeEntryConfirmationSubmissionService.CreateMessageId(context.Tenant!, context.Actor!, command);
+        IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
+        StreamReadEvent[] initial = OwnerEvents(command, TimeEntryApprovalState.Draft);
+        gateway.ReadWorkloadStreamAsync(Arg.Is<StreamReadRequest>(r => r.FromSequence == 0), Arg.Any<CancellationToken>())
+            .Returns(Page(initial, 0));
+        gateway.ReadWorkloadStreamAsync(Arg.Is<StreamReadRequest>(r => r.FromSequence == 1), Arg.Any<CancellationToken>())
+            .Returns(Page([StoredConfirmedEvent(2, command, context.Tenant!, ConfirmedAtUtc,
+                scenario == "wrong-event" ? successor : original)], 1));
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", original, Arg.Any<CancellationToken>())
+            .Returns(CompletedStatus(original, 1) with { EventCount = 0, CommittedEventSequence = null });
+        gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new SubmitCommandResponse(scenario == "other-correlation" ? successor : original,
+                MessageId: scenario == "same-id" ? original : successor));
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        gateway.GetWorkloadCommandStatusAsync("tenant-1", successor, Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                if (scenario == "canceled") caller.Cancel();
+                CommandStatusQueryResponse? status = scenario switch
+                {
+                    "deadline" or "canceled" => null,
+                    "other-status" => CompletedStatus(successor, 2),
+                    "unpublished" => CompletedStatus(successor, 2) with
+                    {
+                        Status = nameof(CommandStatus.PublishFailed),
+                        StatusCode = (int)CommandStatus.PublishFailed,
+                        CorrelationId = original
+                    },
+                    _ => CompletedStatus(successor, 2) with { CorrelationId = original }
+                };
+                return Task.FromResult(status);
+            });
+        var logger = new CapturingLogger<TimeEntryConfirmationSubmissionService>();
+        TimeEntryConfirmationSubmissionService service = CreateService(gateway, AllowAllGuard(), logger);
+        Task<bool> result = service.ConfirmAsync(context, command, ConfirmedAtUtc, caller.Token);
+        if (scenario == "canceled")
+            await Should.ThrowAsync<OperationCanceledException>(() => result);
+        else
+            (await result).ShouldBe(scenario == "committed");
+
+        await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Is<SubmitCommandRequest>(request =>
+            request.MessageId == original && request.CorrelationId == original
+            && request.Extensions!.Count == 1 && request.Extensions["eventstore:workload-retry"] == "retry-v1"),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
     [InlineData(TimeEntryApprovalState.Draft)]
     [InlineData(TimeEntryApprovalState.Submitted)]
     [InlineData(TimeEntryApprovalState.Approved)]

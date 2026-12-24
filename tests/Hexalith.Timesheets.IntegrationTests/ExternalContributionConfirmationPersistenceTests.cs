@@ -67,6 +67,94 @@ public sealed class ExternalContributionConfirmationPersistenceTests
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly DateTimeOffset BaseUtc = new(2026, 11, 20, 12, 0, 0, TimeSpan.Zero);
 
+    [Theory]
+    [InlineData(TimesheetsDenialCategory.UnavailableSiblingAuthority, false, false)]
+    [InlineData(TimesheetsDenialCategory.StaleProjection, true, false)]
+    [InlineData(TimesheetsDenialCategory.UnavailableSiblingAuthority, false, true)]
+    [InlineData(TimesheetsDenialCategory.NonMember, false, false)]
+    [InlineData(TimesheetsDenialCategory.AmbiguousAuthority, true, false)]
+    public async Task RetainedReceiverDecisionRequiresExplicitProofAndOneAuthorizedSuccessor(
+        TimesheetsDenialCategory denial, bool restart, bool loseReply)
+    {
+        var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
+        var id = new TimeEntryId("retained-confirmation");
+        ConfirmExternalTimeEntry command = ConfirmCommand(id);
+        string logical = ExpectedConfirmMessageId("tenant-1", "party-1", command);
+        string route = $"/api/timesheets/external-contributions/{id.Value}/confirm";
+        using var first = new ComposedConfirmationHost(storage) { UseSubmitHandler = true };
+        using HttpClient client = first.CreateClient();
+        await first.SeedFreshCatalogAsync(client, "tenant-1");
+        using HttpResponseMessage recorded = await first.PostWorkloadAsync(
+            client, "/api/timesheets/external-contributions/", RecordCommand(id));
+        recorded.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        first.ReceiverDenial = denial;
+        using HttpResponseMessage denied = await first.PostWorkloadAsync(client, route, command);
+        denied.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        first.ConfirmationReceipts.Count.ShouldBe(1);
+        CommandStatusRecord status = (await first.ReadStatusAsync("tenant-1", logical)).ShouldNotBeNull();
+        status.Status.ShouldBe(CommandStatus.Completed);
+        status.EventCount.ShouldBe(0);
+        InMemoryStateManager owner = storage[("tenant-1", id.Value)];
+        var prior = (IdempotencyRecord)owner.CommittedState["idempotency:" + logical];
+        prior.Disposition.ShouldBe(IdempotencyRecordDisposition.Terminal);
+        prior.EventCount.ShouldBe(0);
+        first.ReceiverDenial = null;
+        first.AllowAuthorization = false;
+        int submissions = first.BoundaryCalls.Submissions;
+        using HttpResponseMessage revoked = await first.PostWorkloadAsync(client, route, command);
+        revoked.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        first.BoundaryCalls.Submissions.ShouldBe(submissions);
+        first.AllowAuthorization = true;
+
+        using var fresh = restart ? new ComposedConfirmationHost(storage) { UseSubmitHandler = true } : null;
+        ComposedConfirmationHost host = fresh ?? first;
+        using HttpClient next = host.CreateClient();
+        if (restart) (await host.ReadStatusAsync("tenant-1", logical)).ShouldBeNull();
+        host.Clock.UtcNow = BaseUtc.AddMinutes(5);
+        host.LoseNextSubmitAck = loseReply;
+        // Run against both the pinned legacy packages/source and the v1 contract.
+        bool supportsRetry = typeof(CommandEnvelope).Assembly.GetType(
+            "Hexalith.EventStore.Contracts.Commands.WorkloadRetry") is not null;
+        bool eligible = supportsRetry && denial is TimesheetsDenialCategory.UnavailableSiblingAuthority
+            or TimesheetsDenialCategory.StaleProjection;
+        bool race = eligible && restart;
+        if (race) host.RaceRetrySubmissions = true;
+        Task<HttpResponseMessage> attemptTask = host.PostWorkloadAsync(next, route, command);
+        if (race)
+        {
+            using HttpResponseMessage concurrent = await host.PostWorkloadAsync(next, route, command);
+            concurrent.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        }
+
+        using HttpResponseMessage attempt = await attemptTask;
+        attempt.StatusCode.ShouldBe(eligible && !loseReply ? HttpStatusCode.Accepted : HttpStatusCode.Forbidden);
+        EventEnvelope[] after = await host.ActorEventsAsync("tenant-1", id.Value);
+        owner.CommittedState["idempotency:" + logical].ShouldBe(prior);
+        if (!eligible)
+        {
+            after.Select(e => e.EventTypeName).ShouldBe([typeof(StoredTimeEntryRecorded).FullName]);
+            host.ConfirmationReceipts.Count.ShouldBe(restart ? 0 : 1);
+            return;
+        }
+
+        after.Select(e => e.EventTypeName).ShouldBe(
+            [typeof(StoredTimeEntryRecorded).FullName, typeof(StoredTimeEntryConfirmed).FullName]);
+        after[1].CorrelationId.ShouldBe(logical);
+        after[1].CausationId.ShouldBe(logical);
+        Rehydrate(after).ConfirmedAtUtc.ShouldBe(host.Clock.UtcNow);
+        Rehydrate(after).ApprovalState.ShouldBe(TimeEntryApprovalState.Draft);
+        string successor = host.ConfirmationReceipts.Last();
+        successor.ShouldNotBe(logical);
+        ((IdempotencyRecord)owner.CommittedState["idempotency:" + successor]).CausationId.ShouldBe(logical);
+        using HttpResponseMessage replay = await host.PostWorkloadAsync(next, route, command);
+        replay.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        (await host.ActorEventsAsync("tenant-1", id.Value)).Select(e => e.MessageId)
+            .ShouldBe(after.Select(e => e.MessageId));
+        host.ConfirmationReceipts.Count.ShouldBe(restart ? 1 : 2);
+        host.Logs.MessagesFor(typeof(TimeEntryConfirmationSubmissionService).FullName!)
+            .Last().ShouldContain("outcome=already-confirmed");
+    }
+
     [Fact]
     public async Task RecordConfirmAndRestartRecoveryPersistsExactlyOneConfirmationWithoutSensitiveLogs()
     {
@@ -731,6 +819,16 @@ public sealed class ExternalContributionConfirmationPersistenceTests
 
         public TestLoggerProvider Logs { get; } = new();
 
+        public bool RaceRetrySubmissions { get; set; }
+        private readonly TaskCompletionSource _bothRetries = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _retryRequests;
+
+        public List<string> ConfirmationReceipts { get; } = [];
+
+        public TimesheetsDenialCategory? ReceiverDenial { get; set; }
+
+        private bool _inConfirmationReceiver;
+
         public bool AllowAuthorization { get; set; } = true;
 
         public bool LoseNextSubmitAck { get; set; }
@@ -1094,13 +1192,16 @@ public sealed class ExternalContributionConfirmationPersistenceTests
                 Content = JsonContent.Create(new DomainServiceRequest(command, currentState), options: JsonOptions)
             };
             await AddWorkloadHeadersAsync(request, EventStoreWorkloadOperations.DomainServiceProcess, cancellationToken);
+            _inConfirmationReceiver = command.CommandType == typeof(CommitTimeEntryConfirmation).FullName;
+            if (_inConfirmationReceiver) ConfirmationReceipts.Add(command.MessageId);
             using HttpResponseMessage response = await _internalClient.SendAsync(request, cancellationToken);
+            _inConfirmationReceiver = false;
             response.EnsureSuccessStatusCode();
             DomainServiceWireResult wire = (await response.Content.ReadFromJsonAsync<DomainServiceWireResult>(
                 JsonOptions, cancellationToken)).ShouldNotBeNull();
             if (wire.Events.Count == 0)
             {
-                return DomainResult.NoOp();
+                return wire.ResultPayload is string payload ? new PayloadNoOp(payload) : DomainResult.NoOp();
             }
 
             IEventPayload[] events = wire.Events
@@ -1121,6 +1222,11 @@ public sealed class ExternalContributionConfirmationPersistenceTests
                         wireEvent.PayloadVersion))
                 .ToArray();
             return new DomainResult(events);
+        }
+
+        private sealed record PayloadNoOp(string Payload) : DomainResult([])
+        {
+            public override string ResultPayload => Payload;
         }
 
         private async Task AddWorkloadHeadersAsync(
@@ -1192,6 +1298,18 @@ public sealed class ExternalContributionConfirmationPersistenceTests
                         [EventStoreGatewayVerifiedOrigin.ActorExtensionKey] = actor
                     });
 
+                if (request.Extensions is { Count: > 0 })
+                {
+                    request.Extensions.ShouldHaveSingleItem().Key.ShouldBe("eventstore:workload-retry");
+                    request.Extensions["eventstore:workload-retry"].ShouldBe("retry-v1");
+                    envelope.Extensions!.Add("eventstore:workload-retry", "retry-v1");
+                    if (host.RaceRetrySubmissions)
+                    {
+                        if (Interlocked.Increment(ref host._retryRequests) == 2) host._bothRetries.SetResult();
+                        await host._bothRetries.Task.WaitAsync(cancellationToken);
+                    }
+                }
+
                 if (host.EmitMissingStatusPlaceholder
                     && await host._statuses.ReadStatusAsync(request.Tenant, request.MessageId, cancellationToken) is null)
                 {
@@ -1214,7 +1332,15 @@ public sealed class ExternalContributionConfirmationPersistenceTests
                     SubmitCommandResult submitted = await handler.Handle(new SubmitCommand(
                         envelope.MessageId, envelope.TenantId, envelope.Domain, envelope.AggregateId, envelope.CommandType,
                         envelope.Payload, envelope.CorrelationId, envelope.UserId, envelope.Extensions), cancellationToken);
-                    return new SubmitCommandResponse(submitted.CorrelationId, MessageId: submitted.MessageId)
+                    if (host.LoseNextSubmitAck)
+                    {
+                        host.LoseNextSubmitAck = false;
+                        throw new HttpRequestException("Simulated lost acknowledgement after actor commit.");
+                    }
+
+                    return new SubmitCommandResponse(submitted.CorrelationId,
+                        submitted.ResultPayload is string payload ? JsonSerializer.Deserialize<JsonElement>(payload) : null,
+                        submitted.MessageId)
                     {
                         ResultPayloadOmissionReason = submitted.ResultPayloadOmissionReason
                     };
@@ -1353,6 +1479,9 @@ public sealed class ExternalContributionConfirmationPersistenceTests
                 CancellationToken cancellationToken)
             {
                 Interlocked.Increment(ref host._guardChecks);
+                if (host._inConfirmationReceiver && host.ReceiverDenial is { } denial)
+                    return ValueTask.FromResult(TimesheetsAuthorizationDecision.Denied(denial, "Denied"));
+
                 return ValueTask.FromResult(host.AllowAuthorization
                     ? TimesheetsAuthorizationDecision.Allowed()
                     : TimesheetsAuthorizationDecision.Denied(TimesheetsDenialCategory.NonMember, "Denied"));

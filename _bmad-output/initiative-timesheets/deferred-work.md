@@ -2,6 +2,24 @@
 
 ## Work during the deployment hold
 
+### Confirmation retry check on 2026-12-24
+
+**DW-195 remains open.** [Story 3.12](tickets/epic-external-contributor-confirmation/tickets/story-retry-confirmation-after-a-retained-terminal-decision.md) requires a supported successor for the same logical confirmation. The EventStore backlog ticket is **Authorize a workload retry after a retained no-op** (`_bmad-output/backlog/story-authorize-a-workload-retry-after-a-retained-no-op.md` in Hexalith.EventStore).
+
+At Timesheets `7c3a36ed`, the [standalone package override](../../Directory.Packages.props#L6) selects **7.5.1** ahead of the [Builds default of 7.5.0](../../references/Hexalith.Builds/Props/Directory.Packages.props#L27). The Client, Contracts, DomainService, Gateway and Server packages identify `964bf9c0` (tag `v7.5.1`). Debug selects the [source checkout](../../Directory.Build.props#L3) at `cb6cbff5`. The [upstream actor](https://github.com/Hexalith/Hexalith.EventStore/blob/17e7a970f1768c7d8d3765ad693722419127ff46/src/Hexalith.EventStore.Server/Actors/AggregateActor.cs#L937-L959) still returns the cached decision. Recheck any caller-supplied catalog independently.
+
+Before the local candidate, the following behavior reproduced the blocker.
+
+1. The [receiver](../../src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkEventStoreDomainProcessor.cs#L472) collapsed temporary authority loss and final refusal into the same no-op. The [workload request](../../src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkDurableSubmissionService.cs) uses the [deterministic message identity](../../src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryConfirmationSubmissionService.cs) without an optional idempotency key.
+2. With status present, preflight observes `Completed` with zero events. [Fresh owner readback](../../src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryConfirmationSubmissionService.cs#L173) can recover an existing exact confirmation only. With status absent, [duplicate detection](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Server/Actors/IdempotencyChecker.cs#L174) finds the [terminal no-op](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Server/Actors/AggregateActor.cs#L1656). [Advisory repair](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Server/Actors/AggregateActor.CommandRecovery.cs#L169) can restore status. It cannot grant a new decision.
+3. [Failed-command replay](../../references/Hexalith.EventStore/src/Hexalith.EventStore/Controllers/ReplayController.cs) excludes completed commands. Separate [keyed admission](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Server/Actors/IdempotencyAdmissionStateTransitions.cs) has no transition out of terminal. Never substitute a fresh ID, status deletion or expiry.
+
+**Local reproduction.** A disposable probe in the [confirmation fixture](../../tests/Hexalith.Timesheets.IntegrationTests/ExternalContributionConfirmationPersistenceTests.cs) reproduced the same behavior in Release with 7.5.1 and Debug with `cb6cbff5`. Use the submit handler, record one entry and allow preflight. Return `UnavailableSiblingAuthority` only at confirmation processing, then restore authority. The first call and identical retry both return 403. The second call makes no submission. Restart with retained actor storage and empty status. The next retry submits once, never reaches the receiver and returns 403. The accepted terminal receipt remains unchanged with zero events. Owner history contains only the original recording. This is in-process evidence with a gateway adapter and in-memory stores.
+
+**Local implementation candidate.** The [confirmation adapter](../../src/Hexalith.Timesheets.Server/TimeEntries/ConfirmationRetry.cs) uses the EventStore workload retry v1 wire contract. The receiver can now distinguish unavailable or stale authority before dispatch. Current authorization, an exact owner read and EventStore's retained evidence are all required. The original actor record and the logical ID stay unchanged. Legacy no-ops remain closed. The standalone package and pinned Debug input have not been upgraded. Retest both after upstream release and source adoption.
+
+**Next independent local check.** [DW-201, split-owner AppHost admission](#dw-201-verify-split-owner-apphost-admission-for-the-current-catalog) is outside the replay queue. First resolve the shared Redis observation failure on an idle local host. Run the [isolated fixture](../../scripts/run_isolated_magic_link_dapr.py) separately with `--security-smoke` and `--route-catalog`. Verify 12 commands, one query and five projections across the two hosts. This grants no staging or deployment approval.
+
 ### Replay contracts on 2026-12-20
 
 **3.11**, **3.13** and **3.14** passed local acceptance. **3.12** remains blocked on EventStore.
@@ -2005,7 +2023,7 @@ severity: high
 reason: EventStore retains terminal outcomes for the deterministic command identity, including zero-event decisions made when required authority was temporarily unavailable.
 status: open
 
-disposition: 2026-12-20. [3.12 confirmation retry](tickets/epic-external-contributor-confirmation/tickets/story-retry-confirmation-after-a-retained-terminal-decision.md) remains blocked on EventStore. Distinguish retained final outcomes from safely recoverable attempts. Neither an empty status store nor a new message ID authorizes another decision.
+disposition: 2026-12-24. [3.12 confirmation retry](tickets/epic-external-contributor-confirmation/tickets/story-retry-confirmation-after-a-retained-terminal-decision.md) remains blocked. Require [EventStore successor support](#confirmation-retry-check-on-2026-12-24) in both the selected package and Debug source before lifting the blocker.
 
 ### DW-196: Preserve publication failure after external recording status loss
 

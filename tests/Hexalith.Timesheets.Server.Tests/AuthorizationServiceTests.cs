@@ -163,16 +163,19 @@ public sealed class AuthorizationServiceTests
     [InlineData(ReferenceValidationState.Unavailable, TimesheetsDenialCategory.UnavailableSiblingAuthority)]
     [InlineData(ReferenceValidationState.DisabledOrArchived, TimesheetsDenialCategory.UnavailableSiblingAuthority)]
     [InlineData(ReferenceValidationState.InvalidReference, TimesheetsDenialCategory.InvalidReference)]
+    [InlineData(ReferenceValidationState.DisabledOrArchived, TimesheetsDenialCategory.InvalidReference, TimesheetsOperation.Confirmation)]
+    [InlineData(ReferenceValidationState.Unavailable, TimesheetsDenialCategory.UnavailableSiblingAuthority, TimesheetsOperation.Confirmation)]
     public async Task AccessGuardMapsReferenceFailuresToSafeDenials(
         ReferenceValidationState state,
-        TimesheetsDenialCategory expectedCategory)
+        TimesheetsDenialCategory expectedCategory,
+        TimesheetsOperation operation = TimesheetsOperation.Command)
     {
         ITimesheetsTenantAccessValidator tenantValidator = Substitute.For<ITimesheetsTenantAccessValidator>();
         IProjectReferenceValidator projectValidator = Substitute.For<IProjectReferenceValidator>();
         ITimesheetsPolicyEvaluator policyEvaluator = Substitute.For<ITimesheetsPolicyEvaluator>();
 
         tenantValidator
-            .ValidateAsync(Arg.Any<TimesheetsRequestContext>(), TimesheetsOperation.Command, Arg.Any<CancellationToken>())
+            .ValidateAsync(Arg.Any<TimesheetsRequestContext>(), operation, Arg.Any<CancellationToken>())
             .Returns(TimesheetsTenantAccessResult.Authorized());
         projectValidator
             .ValidateAsync(Arg.Any<TimesheetsRequestContext>(), Arg.Any<ProjectReference>(), Arg.Any<CancellationToken>())
@@ -186,7 +189,7 @@ public sealed class AuthorizationServiceTests
             policyEvaluator);
 
         TimesheetsAuthorizationDecision decision = await guard.AuthorizeAsync(
-            CommandRequest() with { Work = null, Contributor = null },
+            CommandRequest() with { Operation = operation, Work = null, Contributor = null },
             TestContext.Current.CancellationToken);
 
         decision.IsAuthorized.ShouldBeFalse();

@@ -19,7 +19,7 @@ risk: high
 
 ## Description
 
-DW-195 covers a workload confirmation that produced no effect when authority was unavailable. A later authorized retry needs EventStore to resolve the earlier decision. This story remains blocked until that contract exists.
+DW-195 covers a workload confirmation that produced no effect when authority was unavailable. A later authorized retry needs EventStore to resolve the earlier decision. A local candidate now exists in both repositories. Qualification remains blocked until the package and pinned source support it.
 
 ## Requirements
 
@@ -51,12 +51,21 @@ Verify: Inspect the owner history before and after the retry. A status repair al
 ## References
 
 - parent — [External Contributor Confirmation](../epic-external-contributor-confirmation.md#requirements) and [local verification limits](../epic-external-contributor-confirmation.md#local-verification-during-the-deployment-hold)
-- finding — [DW-195 retained confirmation outcomes](../../../deferred-work.md#dw-195-recover-workload-confirmation-after-a-retained-terminal-outcome) and [dependency evidence](../../../deferred-work.md#replay-contracts-on-2026-12-20)
+- finding — [DW-195 retained confirmation outcomes](../../../deferred-work.md#dw-195-recover-workload-confirmation-after-a-retained-terminal-outcome) and [current dependency evidence and upstream ticket](../../../deferred-work.md#confirmation-retry-check-on-2026-12-24)
 - architecture — [AD-5, exact confirmation](../../../architecture/architecture.md#ad-5--confirm-the-recorded-contribution-exactly-once-adopted)
 - contract — [6.4 workload confirmation](../../epic-qualify-project-time-and-finance-evidence/tickets/story-persist-workload-authenticated-external-confirmation-plan.md#review-findings) and [outcome matrix](../../epic-qualify-project-time-and-finance-evidence/tickets/story-persist-workload-authenticated-external-confirmation-plan.md#io--edge-case-matrix)
 
 ## Notes
 
 - Unknown: Which supported EventStore workload contract resolves a retained terminal decision and safely authorizes a successor for the same logical confirmation?
-- EventStore owns the transition. Require a versioned contract and replay tests distinguishing retryable zero effects, final denials and potentially committed effects under concurrency. Timesheets must verify support in its catalog and Debug source before removing the blocker from both ticket and entry. Recheck shared observer changes against recording before pickup.
+- Decision: 2026-12-24. Keep this story blocked. EventStore 7.5.1 and the pinned Debug source at `cb6cbff5` replay a terminal no-op. A legacy zero-event result without trusted evidence of the cause must remain closed.
+- EventStore owns the transition. Require a versioned contract and replay tests distinguishing retryable zero effects, final denials and potentially committed effects under concurrency. Timesheets must verify support in its catalog and Debug source before removing the blocker from both ticket and entry. Recheck the shared observer against recording on both inputs.
 - High risk. Retrying an unresolved command can duplicate a confirmation or bypass a denial. Also compare sanitized diagnostics after cross-tenant retries.
+
+### Local candidate on 2026-12-24
+
+The receiver signals authority loss only for a stale projection or unavailable authority before aggregate dispatch. The first request returns 403. A later request rechecks identity, contributor, owner and current resource access. A matching retained zero-event completion permits asking EventStore to resolve a single successor. The actor verifies eligibility and owns the execution ID. Only the server-assigned UTC confirmation instant can change. An unknown prior result, changed intent or a legacy refusal cannot authorize a new effect.
+
+Require the successor's exact status, original correlation and the stored confirmation with the original causation before HTTP 202. If the reply is lost, the call stays opaque. The next authorized owner read recovers the event without another write. The integration fixture uses a real in-process actor and submit handler with in-memory stores and a workload gateway adapter. It does not qualify deployed transport or staging.
+
+The 19 confirmation integration cases passed with the candidate source and with local NuGet build `7.5.2-dw195.2`. Both enabled the authorized retry. The same fixture verified the closed fallback with 7.5.1 and `cb6cbff5`. The pinned package and the candidate source each passed 226 authorization and submission unit cases plus 85 recording integration cases. No package or gitlink was changed. Repeat against the actual release and corresponding source pin before closing DW-195.

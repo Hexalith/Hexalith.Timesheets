@@ -141,7 +141,7 @@ public sealed class TimesheetsAccessGuard : ITimesheetsAccessGuard
             if (!projectResult.IsValid)
             {
                 return TimesheetsAuthorizationDecision.Denied(
-                    MapReferenceState(projectResult.State),
+                    MapReferenceState(projectResult.State, request.Operation),
                     projectResult.Reason);
             }
         }
@@ -155,7 +155,7 @@ public sealed class TimesheetsAccessGuard : ITimesheetsAccessGuard
             if (!workResult.IsValid)
             {
                 return TimesheetsAuthorizationDecision.Denied(
-                    MapReferenceState(workResult.State),
+                    MapReferenceState(workResult.State, request.Operation),
                     workResult.Reason);
             }
         }
@@ -169,7 +169,7 @@ public sealed class TimesheetsAccessGuard : ITimesheetsAccessGuard
             if (!partyResult.IsValid)
             {
                 return TimesheetsAuthorizationDecision.Denied(
-                    MapReferenceState(partyResult.State),
+                    MapReferenceState(partyResult.State, request.Operation),
                     partyResult.Reason);
             }
         }
@@ -195,7 +195,7 @@ public sealed class TimesheetsAccessGuard : ITimesheetsAccessGuard
         };
     }
 
-    private static TimesheetsDenialCategory MapReferenceState(ReferenceValidationState state)
+    private static TimesheetsDenialCategory MapReferenceState(ReferenceValidationState state, TimesheetsOperation operation)
     {
         return state switch
         {
@@ -204,6 +204,9 @@ public sealed class TimesheetsAccessGuard : ITimesheetsAccessGuard
             ReferenceValidationState.Stale => TimesheetsDenialCategory.StaleProjection,
             ReferenceValidationState.Ambiguous => TimesheetsDenialCategory.AmbiguousAuthority,
             ReferenceValidationState.Unavailable => TimesheetsDenialCategory.UnavailableSiblingAuthority,
+            // A disabled target is a final refusal, even if the directory later re-enables it.
+            ReferenceValidationState.DisabledOrArchived when operation == TimesheetsOperation.Confirmation
+                => TimesheetsDenialCategory.InvalidReference,
             ReferenceValidationState.DisabledOrArchived => TimesheetsDenialCategory.UnavailableSiblingAuthority,
             ReferenceValidationState.InvalidReference => TimesheetsDenialCategory.InvalidReference,
             ReferenceValidationState.Valid => TimesheetsDenialCategory.None,
