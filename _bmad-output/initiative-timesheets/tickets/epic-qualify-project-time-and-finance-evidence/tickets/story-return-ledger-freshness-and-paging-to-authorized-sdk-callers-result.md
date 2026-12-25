@@ -3,7 +3,7 @@ title: 'Return ledger freshness and paging to authorized SDK callers'
 type: feature
 ticket: 11
 created: '2026-12-25'
-status: built
+status: done
 baseline_revision: '27f98e81ce304cf264c2257ebe09482f211a6a72'
 route: full
 route_source: auto
@@ -104,3 +104,9 @@ Separately build `references/Hexalith.EventStore/tests/Hexalith.EventStore.Serve
 - [x] [Review][Patch] Document sort order (`SortBy` and `SortDirection`) as invariant across continuation reads in step 3 of the SDK guide [docs/project-capture-to-ledger.md:114]
 
 **Rejected:** None.
+
+### Local acceptance decision
+
+Story 6.11 and [DW-205](../../../deferred-work.md#dw-205-carry-approved-ledger-lifecycle-and-paging-through-the-sdk-gateway) passed local verification and standalone code review on 2026-12-25 (PR #6, merged as `78b5ef7`, with review patches landed on `main` in `f7ad804` and zero deferred findings). `QueryApprovedTimeLedger` is declared as a projection query for `approved-time-ledger` on the existing delegated route, preserving all 18 route identities and keeping public ingress closed. Shared reader and handler checks enforce page-size and `QueryPolicyLimits.MaxCursorLength` bounds, return projection and paging metadata only for disclosed fresh pages with snapshot evidence, omit HTTP cache validators, re-evaluate caller scope and comment publication on every read, and retain opaque refusals on failure.
+
+This is local acceptance only. Repeat [DW-201](../../../deferred-work.md#dw-201-verify-split-owner-apphost-admission-for-the-current-catalog) split-owner preparation after the updated `QueryApprovedTimeLedger` catalog declaration. Preserve the Platform 4.14 staging hold, keep Stories 3.6, 3.7 and 6.8 blocked in progress, keep Epic 5 in progress, and keep the launch verdict at **FAIL** in [launch readiness](../../../../../docs/launch-readiness.md).

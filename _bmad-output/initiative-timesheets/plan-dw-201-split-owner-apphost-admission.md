@@ -44,6 +44,8 @@ The [verification record](../implementation-artifacts/evidence/6-6/20261225-dw-2
 
 2026-12-25 at 15:13 UTC. The [ownership fix and guarded retry](../implementation-artifacts/evidence/6-6/20261225T151350Z-dw-201-bundle-ownership/README.md) cover CLI bundle selection and binary checks for 17.0.1 and 17.0.2. The security smoke and catalog run used 17.0.1 and stopped at idle admission. The SDK setup instructions now follow global.json. Live verification remains open.
 
+2026-12-25 (post-Story 6.11). Story 6.11 (PR #6, merged as `78b5ef7`, with review patches in `f7ad804`) updated `QueryApprovedTimeLedger` to declare `QueryKind=projection` and `ProjectionType=approved-time-ledger`. Repeat split-owner offline preparation alongside both idle-infrastructure live runs so the prepared catalog reflects the updated declaration.
+
 ## Review Triage Log
 
 Quick review identified two evidence issues and confirmed the existing runtime blocker.
@@ -61,7 +63,7 @@ Quick review of the 13:22 UTC retry on 2026-12-25
 
 ## Verification
 
-Use the matching Debug/source solution and check the AppHost configuration and five catalog test methods in `tests/Hexalith.Timesheets.IntegrationTests/MagicLinkConfirmationHttpBoundaryTests.RouteCatalog.cs`. Run serially with independent persistent log directories.
+Use the matching Debug/source solution and check the AppHost configuration and five catalog test methods in `tests/Hexalith.Timesheets.IntegrationTests/MagicLinkConfirmationHttpBoundaryTests.RouteCatalog.cs`. Repeat the disposable split-owner preparation check first so the prepared catalog reflects Story 6.11's updated `QueryApprovedTimeLedger` declaration (`QueryKind=projection`, `ProjectionType=approved-time-ledger`), then run the isolated checks serially with independent persistent log directories.
 
 - `python3 scripts/run_isolated_magic_link_dapr.py --security-smoke --log-directory "$logs/security-smoke"`
 - `python3 scripts/run_isolated_magic_link_dapr.py --route-catalog --log-directory "$logs/route-catalog"`

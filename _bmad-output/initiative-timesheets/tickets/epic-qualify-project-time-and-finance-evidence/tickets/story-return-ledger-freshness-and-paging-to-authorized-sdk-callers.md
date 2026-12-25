@@ -6,7 +6,7 @@ parent: epic-qualify-project-time-and-finance-evidence
 covers: [R11, R14]
 context: [_bmad-output/initiative-timesheets/deferred-work.md, _bmad-output/initiative-timesheets/architecture/architecture.md, docs/project-capture-to-ledger.md, docs/ci-cd.md]
 after: [7]
-refined: false
+refined: true
 hitl: false
 risk: high
 ---
@@ -55,3 +55,4 @@ Use the composed local Project fixture with an approved entry and an additive co
 
 - High risk because access can change while the ledger version stays fixed. Also compare populated comments on both sides of a correction before and after a policy change with the same actor and snapshot.
 - Local acceptance covers the SDK response and catalog. Live AppHost admission and deployed Project qualification retain their own evidence requirements.
+- Decision: 2026-12-25. Accepted locally after PR #6 (`78b5ef7`) and standalone code review patches (`f7ad804`) landed on `main` with zero deferred findings; see [local acceptance decision](story-return-ledger-freshness-and-paging-to-authorized-sdk-callers-result.md#local-acceptance-decision). Repeat [DW-201](../../../deferred-work.md#dw-201-verify-split-owner-apphost-admission-for-the-current-catalog) split-owner preparation for the updated `QueryApprovedTimeLedger` catalog declaration.
