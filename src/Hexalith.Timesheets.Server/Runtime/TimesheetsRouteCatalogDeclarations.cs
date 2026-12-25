@@ -7,6 +7,7 @@ using Hexalith.EventStore.Contracts.Results;
 using Hexalith.EventStore.DomainService;
 using Hexalith.Timesheets.Contracts.Models;
 using Hexalith.Timesheets.Contracts.Queries.Reporting;
+using Hexalith.Timesheets.ReadModels.ApprovedTimeLedger;
 using Hexalith.Timesheets.Server.ApprovedTimeLedger;
 using Hexalith.Timesheets.Server.Exports;
 using Hexalith.Timesheets.Server.MagicLinks.Commands;
@@ -45,10 +46,10 @@ public static class TimesheetsRouteCatalogDeclarations
     /// <summary>Gets the SDK query route owned by Timesheets.</summary>
     public static RouteContractDeclaration ApprovedLedgerQuery { get; } = new(
         "timesheets-query-approved-time-ledger", "query", TimesheetsEventStoreIntegration.DomainName,
-        nameof(QueryApprovedTimeLedger), null, "v1", null, "workload",
+        nameof(QueryApprovedTimeLedger), ApprovedTimeLedgerEpoch.ProjectionName, "v1", null, "workload",
         EventStoreOperationIdentifiers.DomainServiceQuery, null, [],
         new(typeof(ApprovedTimeLedgerQueryHandler).FullName!, "exact", [nameof(QueryApprovedTimeLedger)],
-            "domain-service", "computed", [], RequiresDelegatedContext: true));
+            "domain-service", "projection", [], RequiresDelegatedContext: true));
 
     /// <summary>Gets the compiled owner routes.</summary>
     public static IReadOnlyList<RouteContractDeclaration> Routes => [.. Commands.Select(command => command.Route), ApprovedLedgerQuery];

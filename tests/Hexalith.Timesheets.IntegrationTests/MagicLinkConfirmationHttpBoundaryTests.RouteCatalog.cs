@@ -18,10 +18,12 @@ using Hexalith.EventStore.ServiceDefaults.Routing;
 using Hexalith.EventStore.Testing.Fakes;
 using Hexalith.Timesheets.Contracts.Events.MagicLinks;
 using Hexalith.Timesheets.Contracts.Models.MagicLinks;
+using Hexalith.Timesheets.Contracts.Queries.Reporting;
 using Hexalith.Timesheets.Contracts.ValueObjects;
 using Hexalith.Timesheets.Projections;
 using Hexalith.Timesheets.Projections.MagicLinks;
 using Hexalith.Timesheets.Runtime;
+using Hexalith.Timesheets.Server.ApprovedTimeLedger;
 using Hexalith.Timesheets.Server.MagicLinks;
 using Hexalith.Timesheets.Server.Runtime;
 
@@ -221,6 +223,19 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         hostAssembly.GetCustomAttributes<RouteCatalogDeclarationSourceAttribute>().Single().SourceType
             .ShouldBe(typeof(TimesheetsHostRouteCatalogDeclarations));
         IReadOnlyList<RouteContractDeclaration> hostDeclarations = CompiledRouteCatalogDeclarations.Read([hostAssembly]);
+        foreach (var inventory in new[] { declarations, hostDeclarations })
+        {
+            RouteContractDeclaration query = inventory.Single(route => route.Kind == "query");
+            query.RouteId.ShouldBe("timesheets-query-approved-time-ledger");
+            query.MessageType.ShouldBe(nameof(QueryApprovedTimeLedger));
+            query.ProjectionType.ShouldBe("approved-time-ledger");
+            query.CredentialKind.ShouldBe("workload");
+            query.Execution.ShouldNotBeNull().HandlerType.ShouldBe(typeof(ApprovedTimeLedgerQueryHandler).FullName);
+            query.Execution.TargetKind.ShouldBe("domain-service");
+            query.Execution.QueryKind.ShouldBe("projection");
+            query.Execution.RequiresDelegatedContext.ShouldBeTrue();
+        }
+
         hostDeclarations.Select(RouteCatalogCodec.ComputeDeclarationDigest)
             .ShouldBe(declarations.Select(RouteCatalogCodec.ComputeDeclarationDigest), ignoreOrder: true);
         CompiledRouteCatalogDeclarations.ReadOperations([hostAssembly]).Select(operation => operation.Digest)

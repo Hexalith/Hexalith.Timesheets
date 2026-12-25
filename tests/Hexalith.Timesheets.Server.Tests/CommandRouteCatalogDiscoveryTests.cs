@@ -74,12 +74,13 @@ public sealed class CommandRouteCatalogDiscoveryTests
         RouteContractDeclaration query = routes.Single(route => route.Kind == "query");
         query.RouteId.ShouldBe(LedgerQueryRoute);
         query.MessageType.ShouldBe(nameof(QueryApprovedTimeLedger));
-        query.ProjectionType.ShouldBeNull();
+        query.ProjectionType.ShouldBe("approved-time-ledger");
         query.CredentialKind.ShouldBe("workload");
         query.Operation.ShouldBe(EventStoreOperationIdentifiers.DomainServiceQuery);
         query.Execution.ShouldNotBeNull().HandlerType.ShouldBe(typeof(ApprovedTimeLedgerQueryHandler).FullName);
         query.Execution.AliasPolicy.ShouldBe("exact");
         query.Execution.TargetKind.ShouldBe("domain-service");
+        query.Execution.QueryKind.ShouldBe("projection");
         query.Execution.RequiresDelegatedContext.ShouldBeTrue();
 
         var expectedIds = expected.Select(pair => "timesheets-" + pair.Slug).Append(LedgerQueryRoute);

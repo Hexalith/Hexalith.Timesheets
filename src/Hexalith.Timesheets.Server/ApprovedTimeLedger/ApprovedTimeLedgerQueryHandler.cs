@@ -6,6 +6,8 @@ using Hexalith.EventStore.DomainService;
 using Hexalith.Timesheets.Contracts;
 using Hexalith.Timesheets.Contracts.Queries.Reporting;
 using Hexalith.Timesheets.Contracts.References;
+using Hexalith.Timesheets.Contracts.ValueObjects;
+using Hexalith.Timesheets.ReadModels.ApprovedTimeLedger;
 using Hexalith.Timesheets.Server.Authorization;
 
 using Microsoft.AspNetCore.Http;
@@ -34,6 +36,7 @@ public sealed class ApprovedTimeLedgerQueryHandler(
         if (query.Domain != Domain || query.QueryType != QueryType
             || query.EntityId is { } entity && entity != query.AggregateId
             || query.Paging is { Offset: not null and not 0 }
+            || query.Paging?.PageSize is <= 0 or > QueryPolicyLimits.MaxPageSize
             || VerifiedQueryCaller.Get(httpContextAccessor?.HttpContext) is not { } caller
             || !ReferenceEquals(caller.Query, query) || query.OriginalActorId != query.UserId)
         {
@@ -63,9 +66,26 @@ public sealed class ApprovedTimeLedgerQueryHandler(
 
             var context = TimesheetsRequestContext.ForProjectWorkflow(new(query.TenantId), new(query.UserId), query.CorrelationId);
             ApprovedTimeLedgerQueryResult result = await service.QueryAsync(context, request, cancellationToken).ConfigureAwait(false);
-            return result.WasDisclosed
-                ? QueryResult.FromPayload(JsonSerializer.SerializeToElement(result.Page, JsonSerializerOptions.Web))
-                : QueryResult.Failure(QueryAdapterFailureReason.Forbidden);
+            if (!result.WasDisclosed || result.Page is not { ProjectionFreshness.State: ProjectionFreshnessState.Fresh } page
+                || string.IsNullOrWhiteSpace(page.ExportSnapshotId)
+                || page.NextCursor?.Length > QueryPolicyLimits.MaxCursorLength)
+            {
+                return QueryResult.Failure(QueryAdapterFailureReason.Forbidden);
+            }
+
+            // The snapshot identifies ledger data only. Authorization and comment disclosure can change between reads.
+            var metadata = new QueryResponseMetadata(
+                IsStale: false,
+                IsDegraded: false,
+                ProjectionVersion: page.ExportSnapshotId,
+                Paging: new QueryPagingMetadata(ProjectionBackedApprovedTimeLedgerReader.EffectivePageSize(request.PageSize),
+                    NextCursor: page.NextCursor, HasMore: page.NextCursor is not null))
+            {
+                Provenance = QueryResponseProvenance.ProjectionBacked,
+                Lifecycle = ProjectionLifecycleState.Current
+            };
+            return QueryResult.FromPayload(JsonSerializer.SerializeToElement(page, JsonSerializerOptions.Web),
+                ApprovedTimeLedgerEpoch.ProjectionName, metadata);
         }
         catch (Exception exception) when (exception is JsonException or ArgumentException)
         {

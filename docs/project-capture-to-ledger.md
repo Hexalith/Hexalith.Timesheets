@@ -84,15 +84,6 @@ Capture, submission, and correction require current Activity Type eligibility.
 Approval can proceed for an already submitted entry after its Activity Type is
 deactivated.
 
-Ledger reads return 50 rows by default. Timesheets caps its query payload page
-size at 500 rows. An explicit paging override in the EventStore gateway query
-envelope has a maximum of 200 rows. Follow the returned cursor with the same
-filters. Each cursor is bound to the selected generation, its ETag, and the
-snapshot position. A ledger write in the tenant invalidates open cursors. On an
-empty `404` while following a cursor, start from the first page. The SDK ledger
-query requires cursor paging when continuing; first-page `Offset: 0` is admitted
-only without a cursor.
-
 The EventStore SDK exposes the four Project command receivers on `POST /process`,
 delivers the named `approved-time-ledger` projection on `POST /project/v2`,
 rebuilds shared projection epochs on `POST /project/rebuild/shared/v1`, and
@@ -100,6 +91,39 @@ dispatches `QueryApprovedTimeLedger` on `POST /query`. The SDK receiver policies
 Timesheets internal-listener guard apply to these routes. The query route requires
 SDK-verified delegated caller evidence. The signed aggregate ID must identify the
 configured Project and match any Project filter in the payload.
+
+## Read the ledger through the private SDK
+
+The `QueryApprovedTimeLedger` result carries the same authorized page as the
+human ledger for the same actor and filters. Check `QueryResult.ProjectionType`
+for `approved-time-ledger`. On each successful page, `Metadata.Provenance` is
+`ProjectionBacked`, `Metadata.Lifecycle` is `Current` and
+`Metadata.ProjectionVersion` equals the page's opaque `ExportSnapshotId`.
+Timesheets withholds the page when the snapshot is missing, pending delivery,
+stale or degraded. A refused query supplies no ledger payload, projection
+evidence or paging metadata.
+
+1. Choose a page size. The query payload defaults to 50 and caps the size at
+   500. An explicit SDK envelope size must be between 1 and 200. If you send
+   both sizes, they must agree. `Metadata.Paging.PageSize` reports the
+   effective size before row authorization.
+2. Follow `Metadata.Paging.NextCursor` while `HasMore` is true, even when
+   the page has no visible rows. The cursor matches the payload's `NextCursor`
+   exactly. The final page has no cursor and sets `HasMore` to false.
+   The SDK supplies no total count.
+3. Keep the tenant, actor, filters and requested size unchanged. Send the cursor
+   in the envelope, the payload or both with the same value. Omit the offset.
+   Only the first request without a cursor accepts `Offset: 0`.
+4. A ledger write in the tenant or a generation change invalidates open cursors.
+   After access and freshness recover, start at the first page. The human
+   endpoint returns an empty `404` on refusal.
+
+The snapshot ID identifies the underlying ledger. Timesheets checks access
+again on every read, including the scopes on both sides of a correction.
+Current, original and corrected comments each require the host's current
+publication policy and a server-issued permission for that value. Even with
+the same snapshot ID, your visible rows or comments can change. A conditional
+SDK reread returns the newly authorized page without an HTTP ETag or `304`.
 
 ## Dependency graph
 

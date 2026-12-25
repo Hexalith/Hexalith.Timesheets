@@ -92,10 +92,10 @@ var ledgerQuery = routes.Single(route => route.RouteId == LedgerQueryRoute);
 var expectedQuerySchema = RouteOperationSchema.Create(ledgerQuery, typeof(QueryApprovedTimeLedger), typeof(ApprovedTimeLedgerReadModel),
     "internal", "UI-only", JsonSerializerOptions.Web);
 if (ledgerQuery.Domain != "timesheets" || ledgerQuery.Kind != "query"
-    || ledgerQuery.MessageType != nameof(QueryApprovedTimeLedger) || ledgerQuery.ProjectionType is not null
+    || ledgerQuery.MessageType != nameof(QueryApprovedTimeLedger) || ledgerQuery.ProjectionType != "approved-time-ledger"
     || ledgerQuery.CredentialKind != "workload"
     || ledgerQuery.Operation != EventStoreOperationIdentifiers.DomainServiceQuery
-    || ledgerQuery.Execution is not { AliasPolicy: "exact", TargetKind: "domain-service", RequiresDelegatedContext: true }
+    || ledgerQuery.Execution is not { AliasPolicy: "exact", TargetKind: "domain-service", QueryKind: "projection", RequiresDelegatedContext: true }
     || ledgerQuery.Execution.HandlerType != typeof(ApprovedTimeLedgerQueryHandler).FullName
     || methods[LedgerQueryRoute] != "query"
     || operations.Single(operation => operation.RouteId == LedgerQueryRoute).Digest != expectedQuerySchema.Digest)
