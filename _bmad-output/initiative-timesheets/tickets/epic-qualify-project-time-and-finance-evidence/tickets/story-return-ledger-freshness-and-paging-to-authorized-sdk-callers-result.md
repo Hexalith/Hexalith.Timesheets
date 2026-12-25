@@ -93,3 +93,14 @@ Compute the effective size once by the reader's rule without changing the reques
 Use `run-with-temp` for disposable jobs. Follow `docs/ci-cd.md` for matching Debug/source restore and build, all six test executables individually, configuration probes and isolated package checks for all seven consumers. Require passing active tests and record existing skips.
 
 Separately build `references/Hexalith.EventStore/tests/Hexalith.EventStore.Server.Tests` in Debug and run its executable twice using `-method Hexalith.EventStore.Server.Tests.Controllers.QueriesControllerTests.Submit_UntaggedReadWhileProjectionAdvances_DoesNotAttachLaterValidator` and `-class Hexalith.EventStore.Server.Tests.Routing.CatalogQueryResponseBoundaryTests`. Verify conditional rereads and mismatched projection refusal independently of public ingress.
+
+## Code Review
+
+### 2026-12-25
+
+> **Code review complete.** 0 `decision-needed`, 2 `patch`, 0 `defer`, 0 rejected.
+
+- [x] [Review][Patch] Enforce `QueryPolicyLimits.MaxCursorLength` in shared `ProjectionBackedApprovedTimeLedgerReader` to restore human/SDK parity, avoid misleading `Accepted` logs, and test human refusal parity [src/Hexalith.Timesheets.Server/ApprovedTimeLedger/ProjectionBackedApprovedTimeLedgerReader.cs:134]
+- [x] [Review][Patch] Document sort order (`SortBy` and `SortDirection`) as invariant across continuation reads in step 3 of the SDK guide [docs/project-capture-to-ledger.md:114]
+
+**Rejected:** None.

@@ -134,6 +134,11 @@ public sealed class ProjectionBackedApprovedTimeLedgerReader(
             string? next = offset < rows.Count - items.Length
                 ? cursorCodec.Encode(nameof(QueryApprovedTimeLedger), scope, (offset + items.Length).ToString(CultureInfo.InvariantCulture))
                 : null;
+            if (next?.Length > QueryPolicyLimits.MaxCursorLength)
+            {
+                return Withhold("ledger-cursor");
+            }
+
             ProjectWorkflowLog.Accepted(logger, "ledger-page-read");
             return new ApprovedTimeLedgerReadModel(items, next,
                 new(ProjectionFreshnessState.Fresh, snapshot.Position.ToString(CultureInfo.InvariantCulture), null, null),

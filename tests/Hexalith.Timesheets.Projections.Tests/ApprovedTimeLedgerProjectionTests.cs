@@ -25,6 +25,7 @@ using Hexalith.Timesheets.Server.MagicLinks;
 using Hexalith.Timesheets.Server.Policies;
 
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Logging;
 
 using Shouldly;
 
@@ -212,6 +213,36 @@ public sealed class ApprovedTimeLedgerProjectionTests
         second.NextCursor.ShouldBeNull();
         string tampered = (cursor[0] == 'A' ? 'B' : 'A') + cursor[1..];
         (await reader.QueryAsync(context, query with { Cursor = tampered }, Cancellation)).ShouldBeNull();
+    }
+
+    /// <summary>Withholds a page whose encoded continuation cursor exceeds the EventStore decode limit.</summary>
+    [Fact]
+    public async Task DeliveredReaderWithholdsOversizedContinuationCursor()
+    {
+        var store = new InMemoryReadModelStore();
+        var coordinator = new SharedProjectionEpochCoordinator(store, store);
+        var handler = new ApprovedTimeLedgerProjectionHandler(store);
+        ApprovedTimeLedgerSnapshot snapshot = await LedgerSnapshotAsync(handler);
+        SharedProjectionScope scope = handler.CreateScope(LedgerTenant);
+        await PublishSnapshotAsync(coordinator, scope, snapshot, "oversized-cursor-ledger");
+        using var log = new DeliveryOutcomeLogger();
+        var reader = new ProjectionBackedApprovedTimeLedgerReader(coordinator,
+            new QueryCursorCodec(new EphemeralDataProtectionProvider(), "ledger-test"),
+            TimesheetsEvidencePolicyOptions.FailClosedDefault,
+            log.CreateLogger<ProjectionBackedApprovedTimeLedgerReader>());
+        TimesheetsRequestContext context = TimesheetsRequestContext.ForProjectWorkflow(new(LedgerTenant), Contributor(), "ledger-test");
+        var padded = new QueryApprovedTimeLedger
+        {
+            IncludeSupersededRows = true,
+            TenantLocalPeriodKey = "2026-06" + new string(' ', 4096)
+        };
+
+        (await reader.QueryAsync(context, padded, Cancellation)).ShouldNotBeNull().Items.Count.ShouldBe(2);
+        log.Records.Clear();
+
+        (await reader.QueryAsync(context, padded with { PageSize = 1 }, Cancellation)).ShouldBeNull();
+        log.Records.ShouldContain(record => record.Id.Id == 1406 && record.Message.Contains("ledger-cursor", StringComparison.Ordinal));
+        log.Records.ShouldNotContain(record => record.Id.Id == 1405);
     }
 
     /// <summary>Parks a valid ordinary event whose ledger mutation would exceed the SDK batch limit.</summary>

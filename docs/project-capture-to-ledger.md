@@ -100,8 +100,9 @@ for `approved-time-ledger`. On each successful page, `Metadata.Provenance` is
 `ProjectionBacked`, `Metadata.Lifecycle` is `Current` and
 `Metadata.ProjectionVersion` equals the page's opaque `ExportSnapshotId`.
 Timesheets withholds the page when the snapshot is missing, pending delivery,
-stale or degraded. A refused query supplies no ledger payload, projection
-evidence or paging metadata.
+stale or degraded, or when an encoded continuation exceeds 4,096 characters.
+A refused query supplies no ledger payload, projection evidence or paging
+metadata.
 
 1. Choose a page size. The query payload defaults to 50 and caps the size at
    500. An explicit SDK envelope size must be between 1 and 200. If you send
@@ -111,9 +112,9 @@ evidence or paging metadata.
    the page has no visible rows. The cursor matches the payload's `NextCursor`
    exactly. The final page has no cursor and sets `HasMore` to false.
    The SDK supplies no total count.
-3. Keep the tenant, actor, filters and requested size unchanged. Send the cursor
-   in the envelope, the payload or both with the same value. Omit the offset.
-   Only the first request without a cursor accepts `Offset: 0`.
+3. Keep the tenant, actor, filters, sort order and requested size unchanged.
+   Send the cursor in the envelope, the payload or both with the same value.
+   Omit the offset. Only the first request without a cursor accepts `Offset: 0`.
 4. A ledger write in the tenant or a generation change invalidates open cursors.
    After access and freshness recover, start at the first page. The human
    endpoint returns an empty `404` on refusal.

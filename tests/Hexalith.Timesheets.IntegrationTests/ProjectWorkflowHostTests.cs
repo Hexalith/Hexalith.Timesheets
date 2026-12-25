@@ -705,7 +705,11 @@ public sealed class ProjectWorkflowHostTests
         first.NextCursor.ShouldNotBe("1");
         // The period matches after trimming, but the protected cursor binds the entire untrimmed filter.
         var padded = query with { TenantLocalPeriodKey = "2026-11" + new string(' ', 4096) };
+        using HttpResponseMessage paddedHuman = await PostHumanAsync(client, "/api/timesheets/approved-ledger", padded, "approver");
+        paddedHuman.StatusCode.ShouldBe(HttpStatusCode.OK);
+        AssertLedger((await paddedHuman.Content.ReadFromJsonAsync<ApprovedTimeLedgerReadModel>(Cancellation)).ShouldNotBeNull());
         AssertLedger(ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, LedgerEnvelope(Tenant, "approver", padded))));
+        await AssertHumanRefusalAsync(client, "/api/timesheets/approved-ledger", padded with { PageSize = 1 }, "approver");
         AssertSdkRefusal(await QuerySdkAsync(host, client, catalog, LedgerEnvelope(Tenant, "approver", padded with { PageSize = 1 })));
         ApprovedTimeLedgerReadModel zeroOffsetFirst = ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog,
             pagedEnvelope with { Paging = new(PageSize: 1, Offset: 0) }), 1);
