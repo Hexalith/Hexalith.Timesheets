@@ -2,10 +2,6 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <_TimesheetsUsesStandaloneBuildCatalog Condition="'$(HexalithVersionsLoaded)' != 'true' and '$(Hexalith1BuildPackageProps)' == '' and '$(Hexalith2BuildPackageProps)' == '' and '$(Hexalith3BuildPackageProps)' == '' and Exists('$(MSBuildThisFileDirectory)references/Hexalith.Builds/Props/Directory.Packages.props')">true</_TimesheetsUsesStandaloneBuildCatalog>
-    <!-- Remove this standalone default when Builds carries the workload retry contract. -->
-    <HexalithEventStoreVersion Condition="'$(_TimesheetsUsesStandaloneBuildCatalog)' == 'true' and '$(HexalithEventStoreVersion)' == ''">7.6.0</HexalithEventStoreVersion>
-    <!-- Remove this standalone default when Builds carries McpCli 6.0.3 or later. -->
-    <HexalithMcpCliVersion Condition="'$(_TimesheetsUsesStandaloneBuildCatalog)' == 'true' and '$(HexalithMcpCliVersion)' == ''">6.0.3</HexalithMcpCliVersion>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
     <Hexalith1BuildPackageProps>$(MSBuildThisFileDirectory)references/Hexalith.Builds/Props/Directory.Packages.props</Hexalith1BuildPackageProps>
     <Hexalith2BuildPackageProps>$(MSBuildThisFileDirectory)../Hexalith.Builds/Props/Directory.Packages.props</Hexalith2BuildPackageProps>
@@ -22,19 +18,19 @@
   </ItemGroup>
   <!-- Keep the standalone Aspire cohort without changing a caller-supplied catalog. -->
   <ItemGroup Condition="'$(_TimesheetsUsesStandaloneBuildCatalog)' == 'true'">
-    <PackageVersion Update="Aspire.Azure.Messaging.ServiceBus" Version="17.0.1" />
-    <PackageVersion Update="Aspire.Azure.Security.KeyVault" Version="17.0.1" />
-    <PackageVersion Update="Aspire.Azure.Storage.Blobs" Version="17.0.1" />
-    <PackageVersion Update="Aspire.Azure.Storage.Queues" Version="17.0.1" />
-    <PackageVersion Update="Aspire.Hosting" Version="17.0.1" />
-    <PackageVersion Update="Aspire.Hosting.AppHost" Version="17.0.1" />
-    <PackageVersion Update="Aspire.Hosting.Azure.AppContainers" Version="17.0.1" />
-    <PackageVersion Update="Aspire.Hosting.Azure.CosmosDB" Version="17.0.1" />
-    <PackageVersion Update="Aspire.Hosting.Docker" Version="17.0.1" />
-    <PackageVersion Update="Aspire.Hosting.Keycloak" Version="17.0.1-preview.1.26602.2" />
-    <PackageVersion Update="Aspire.Hosting.Kubernetes" Version="17.0.1" />
-    <PackageVersion Update="Aspire.Hosting.Redis" Version="17.0.1" />
-    <PackageVersion Update="Aspire.Hosting.Testing" Version="17.0.1" />
-    <PackageVersion Update="Aspire.Microsoft.Azure.Cosmos" Version="17.0.1" />
+    <PackageVersion Update="Aspire.Azure.Messaging.ServiceBus" Version="17.0.2" />
+    <PackageVersion Update="Aspire.Azure.Security.KeyVault" Version="17.0.2" />
+    <PackageVersion Update="Aspire.Azure.Storage.Blobs" Version="17.0.2" />
+    <PackageVersion Update="Aspire.Azure.Storage.Queues" Version="17.0.2" />
+    <PackageVersion Update="Aspire.Hosting" Version="17.0.2" />
+    <PackageVersion Update="Aspire.Hosting.AppHost" Version="17.0.2" />
+    <PackageVersion Update="Aspire.Hosting.Azure.AppContainers" Version="17.0.2" />
+    <PackageVersion Update="Aspire.Hosting.Azure.CosmosDB" Version="17.0.2" />
+    <PackageVersion Update="Aspire.Hosting.Docker" Version="17.0.2" />
+    <PackageVersion Update="Aspire.Hosting.Keycloak" Version="17.0.2-preview.1.26615.6" />
+    <PackageVersion Update="Aspire.Hosting.Kubernetes" Version="17.0.2" />
+    <PackageVersion Update="Aspire.Hosting.Redis" Version="17.0.2" />
+    <PackageVersion Update="Aspire.Hosting.Testing" Version="17.0.2" />
+    <PackageVersion Update="Aspire.Microsoft.Azure.Cosmos" Version="17.0.2" />
   </ItemGroup>
 </Project>

@@ -91,7 +91,7 @@ Hexalith Timesheets records tenant-scoped effort evidence for capture, approval,
 
 ## Running and verifying
 
-- Use `global.json` (.NET SDK `11.0.100`, `latestPatch`), `Aspire.AppHost.Sdk/17.0.1`, `AspireUseCliBundle=true` and a matching Aspire CLI. Keep `Directory.Packages.props` Aspire overrides standalone-only at `17.0.1` except `Aspire.Hosting.Keycloak` at `17.0.1-preview.1.26602.2`. Preserve caller-supplied catalogs.
+- Use `global.json` (.NET SDK `11.0.101`, `latestPatch`), `Aspire.AppHost.Sdk/17.0.2`, `AspireUseCliBundle=true` and a matching Aspire CLI. Keep `Directory.Packages.props` Aspire overrides standalone-only at `17.0.2` except `Aspire.Hosting.Keycloak` at `17.0.2-preview.1.26615.6`. Preserve caller-supplied catalogs.
 - Restore with `dotnet restore Hexalith.Timesheets.slnx -p:Configuration=Debug -p:UseHexalithProjectReferences=true -m:1 /nr:false`, then run `dotnet build Hexalith.Timesheets.slnx --configuration Debug --no-restore -p:UseHexalithProjectReferences=true -warnaserror -m:1 /nr:false`.
 - Match restore and build modes. `Directory.Build.props` defaults to Release and `HXT0002` rejects mixed graphs. Keep `.github/workflows/` on Release with published packages. Let MSBuild forward the consuming EventStore version to Works source references automatically.
 - Prefix commands with `DOTNET_CLI_HOME=/tmp/dotnet-cli-home` in restricted environments. Run all six xUnit v3 executables individually at `tests/<Project>/bin/Debug/net11.0/<Project>`, including `Hexalith.Timesheets.Works.Tests`, or use Microsoft.Testing.Platform per project with `dotnet test --project <project.csproj> --configuration Debug --no-build -p:UseHexalithProjectReferences=true`.

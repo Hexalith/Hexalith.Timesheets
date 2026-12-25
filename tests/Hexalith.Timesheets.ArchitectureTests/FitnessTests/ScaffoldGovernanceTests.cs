@@ -9,7 +9,7 @@ namespace Hexalith.Timesheets.ArchitectureTests.FitnessTests;
 
 public sealed class ScaffoldGovernanceTests
 {
-    private const string ApprovedAspireAppHostSdkVersion = "17.0.1";
+    private const string ApprovedAspireAppHostSdkVersion = "17.0.2";
 
     private static readonly Regex AspireDiagnosticCode = new(
         @"\bASPIRE[A-Z]*\d{3}\b",
@@ -162,7 +162,7 @@ public sealed class ScaffoldGovernanceTests
         using JsonDocument globalJson = JsonDocument.Parse(File.ReadAllText(RepositoryRoot.PathTo("global.json")));
         JsonElement sdk = globalJson.RootElement.GetProperty("sdk");
 
-        sdk.GetProperty("version").GetString().ShouldBe("11.0.100");
+        sdk.GetProperty("version").GetString().ShouldBe("11.0.101");
         sdk.GetProperty("rollForward").GetString().ShouldBe("latestPatch");
     }
 

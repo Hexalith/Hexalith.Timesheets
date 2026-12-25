@@ -29,7 +29,7 @@ Existing checkouts upgrading from the tracked hook file should run setup again; 
 
 ## Build and Test
 
-Install the .NET SDK selected by `global.json` (currently `11.0.100`, latest patch allowed) and the Aspire CLI matching the AppHost SDK (currently `17.0.1`). The AppHost uses the CLI bundle. From a fresh checkout, run the following in the repository root. The commands use a writable .NET CLI home.
+Install the .NET SDK selected by `global.json` (currently `11.0.101`, latest patch allowed) and the Aspire CLI matching the AppHost SDK (currently `17.0.2`). The AppHost uses the CLI bundle. From a fresh checkout, run the following in the repository root. The commands use a writable .NET CLI home.
 
 ```bash
 git -c submodule.recurse=false submodule update --init
