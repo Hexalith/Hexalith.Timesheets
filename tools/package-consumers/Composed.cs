@@ -97,11 +97,11 @@ foreach (var (name, handler) in projections)
 }
 
 VerifyBinding("query-approved-time-ledger", typeof(ApprovedTimeLedgerQueryHandler), "query",
-    nameof(QueryApprovedTimeLedger), null, "query", typeof(QueryApprovedTimeLedger), typeof(ApprovedTimeLedgerReadModel));
+    nameof(QueryApprovedTimeLedger), "approved-time-ledger", "query", typeof(QueryApprovedTimeLedger), typeof(ApprovedTimeLedgerReadModel));
 var ledgerQuery = routes.Single(candidate => candidate.RouteId == "timesheets-query-approved-time-ledger");
 if (ledgerQuery.CredentialKind != "workload"
     || ledgerQuery.Operation != EventStoreOperationIdentifiers.DomainServiceQuery
-    || ledgerQuery.Execution is not { AliasPolicy: "exact", TargetKind: "domain-service", RequiresDelegatedContext: true })
+    || ledgerQuery.Execution is not { AliasPolicy: "exact", TargetKind: "domain-service", QueryKind: "projection", RequiresDelegatedContext: true })
 {
     throw new InvalidOperationException("The composed catalog weakens query security metadata on timesheets-query-approved-time-ledger.");
 }

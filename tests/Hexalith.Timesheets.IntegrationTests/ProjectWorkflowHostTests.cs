@@ -690,28 +690,30 @@ public sealed class ProjectWorkflowHostTests
         currentRow.DurationMinutes.ShouldBe(75);
         await AssertHumanRefusalAsync(client, "/api/timesheets/approved-ledger", query, "contributor", party: "approver");
 
-        QueryEnvelope envelope = new(Tenant, "timesheets", Project, nameof(QueryApprovedTimeLedger),
-            JsonSerializer.SerializeToUtf8Bytes(query, s_json), "workflow-query", "approver", null, false,
-            null, "approver", "timesheets-test-human", false, null, null)
-        {
-            CallerAuthority = new QueryCallerAuthority("authenticated-caller", [], [])
-        };
+        QueryEnvelope envelope = LedgerEnvelope(Tenant, "approver", query);
         QueryEnvelope pagedEnvelope = envelope with
         {
             Payload = JsonSerializer.SerializeToUtf8Bytes(new { query.IncludeSupersededRows }, s_json),
             Paging = new(PageSize: 1)
         };
-        AssertLedger(ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, envelope with { EntityId = Project })));
-        ApprovedTimeLedgerReadModel first = ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, pagedEnvelope));
+        ApprovedTimeLedgerReadModel sdk = ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, envelope with { EntityId = Project }));
+        JsonSerializer.Serialize(sdk, s_json).ShouldBe(JsonSerializer.Serialize(page, s_json));
+        ApprovedTimeLedgerReadModel first = ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, pagedEnvelope), 1);
+        first.ExportSnapshotId.ShouldBe(page.ExportSnapshotId);
         first.Items.Count.ShouldBe(1);
         first.NextCursor.ShouldNotBeNullOrWhiteSpace();
         first.NextCursor.ShouldNotBe("1");
+        // The period matches after trimming, but the protected cursor binds the entire untrimmed filter.
+        var padded = query with { TenantLocalPeriodKey = "2026-11" + new string(' ', 4096) };
+        AssertLedger(ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, LedgerEnvelope(Tenant, "approver", padded))));
+        AssertSdkRefusal(await QuerySdkAsync(host, client, catalog, LedgerEnvelope(Tenant, "approver", padded with { PageSize = 1 })));
         ApprovedTimeLedgerReadModel zeroOffsetFirst = ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog,
-            pagedEnvelope with { Paging = new(PageSize: 1, Offset: 0) }));
+            pagedEnvelope with { Paging = new(PageSize: 1, Offset: 0) }), 1);
         JsonSerializer.Serialize(zeroOffsetFirst.Items, s_json).ShouldBe(JsonSerializer.Serialize(first.Items, s_json));
         zeroOffsetFirst.NextCursor.ShouldNotBeNullOrWhiteSpace();
         QueryEnvelope continuation = pagedEnvelope with { Paging = new(PageSize: 1, Cursor: first.NextCursor) };
-        ApprovedTimeLedgerReadModel second = ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, continuation));
+        ApprovedTimeLedgerReadModel second = ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, continuation), 1);
+        second.ExportSnapshotId.ShouldBe(page.ExportSnapshotId);
         second.Items.Count.ShouldBe(1);
         second.NextCursor.ShouldBeNull();
         AssertLedger(first with { Items = [.. first.Items, .. second.Items] });
@@ -724,10 +726,17 @@ public sealed class ProjectWorkflowHostTests
             continuation with { Payload = JsonSerializer.SerializeToUtf8Bytes(query with { PageSize = 1 }, s_json) }
         })
         {
-            ApprovedTimeLedgerReadModel payloadPage = ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, admitted));
+            ApprovedTimeLedgerReadModel payloadPage = ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, admitted), 1);
             payloadPage.NextCursor.ShouldBeNull();
             AssertLedger(first with { Items = [.. first.Items, .. payloadPage.Items] });
         }
+
+        QueryEnvelope undelegated = continuation with { CallerAuthority = null };
+        using HttpResponseMessage missingCaller = await PostWorkloadAsync(host, client, catalog, "/query",
+            EventStoreWorkloadOperations.DomainServiceQuery, undelegated, QueryCallerAuthorityBinding.Bind(undelegated));
+        missingCaller.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+        (await missingCaller.Content.ReadAsByteArrayAsync(Cancellation)).ShouldBeEmpty();
+        missingCaller.Headers.ETag.ShouldBeNull();
 
         foreach (QueryEnvelope denied in new[]
         {
@@ -746,12 +755,13 @@ public sealed class ProjectWorkflowHostTests
             pagedEnvelope with { Payload = """{"includeSupersededRows":true,"pageSize":1,"pageSize":1}"""u8.ToArray() },
             pagedEnvelope with { Payload = """{"includeSupersededRows":true,"pageSize":1,"PageSize":1}"""u8.ToArray() },
             pagedEnvelope with { Payload = """{"includeSupersededRows":true,"unknown":{"mode":1,"mode":1}}"""u8.ToArray() },
-            continuation with { UserId = "contributor", OriginalActorId = "contributor" }
+            continuation with { UserId = "contributor", OriginalActorId = "contributor" },
+            continuation with { TenantId = "different-tenant" },
+            continuation with { Payload = """{"includeSupersededRows":false}"""u8.ToArray() },
+            continuation with { Paging = new(PageSize: 2, Cursor: first.NextCursor) }
         })
         {
-            QueryResult refusal = await QuerySdkAsync(host, client, catalog, denied);
-            refusal.Success.ShouldBeFalse();
-            refusal.PayloadBytes.ShouldBeNull();
+            AssertSdkRefusal(await QuerySdkAsync(host, client, catalog, denied));
         }
 
         var otherHistory = FixtureLedgerEvents(ExistingApprovedEntry, "other-contributor");
@@ -766,21 +776,23 @@ public sealed class ProjectWorkflowHostTests
         populatedPending.IsAvailable.ShouldBeTrue();
         populatedPending.IsStale.ShouldBeTrue();
         await AssertHumanRefusalAsync(client, "/api/timesheets/approved-ledger", query, "approver");
+        AssertSdkRefusal(await QuerySdkAsync(host, client, catalog, envelope));
+        AssertSdkRefusal(await QuerySdkAsync(host, client, catalog, continuation));
         (await coordinator.CatchUpAsync(ledgerScope, (item, generation, token) =>
             ledgerHandler.FoldCatchUpAsync(item, generation, coordinator, token), Cancellation)).ShouldBe(1);
         (await coordinator.GetStatusAsync(ledgerScope, Cancellation)).ActiveGeneration.ShouldBe(beforeDelivery);
-        QueryResult expiredAfterDelivery = await QuerySdkAsync(host, client, catalog, continuation);
-        expiredAfterDelivery.Success.ShouldBeFalse();
-        expiredAfterDelivery.PayloadBytes.ShouldBeNull();
-        ApprovedTimeLedgerReadModel refreshed = ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, pagedEnvelope));
-        refreshed.ProjectionFreshness.State.ShouldBe(ProjectionFreshnessState.Fresh);
+        AssertSdkRefusal(await QuerySdkAsync(host, client, catalog, continuation));
+        ApprovedTimeLedgerReadModel refreshed = ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, pagedEnvelope), 1);
+        refreshed.ExportSnapshotId.ShouldNotBe(first.ExportSnapshotId);
         refreshed.Items.ShouldHaveSingleItem();
         refreshed.NextCursor.ShouldNotBeNullOrWhiteSpace();
         QueryEnvelope refreshedContinuation = pagedEnvelope with { Paging = new(PageSize: 1, Cursor: refreshed.NextCursor) };
-        ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, refreshedContinuation)).Items.ShouldHaveSingleItem();
+        ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, refreshedContinuation), 1).Items.ShouldHaveSingleItem();
 
         await RebuildLedgerAsync(host, Entry, delivery, additionalHistory: otherHistory);
+        AssertSdkRefusal(await QuerySdkAsync(host, client, catalog, refreshedContinuation));
         ApprovedTimeLedgerReadModel rebuilt = ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, envelope));
+        rebuilt.ExportSnapshotId.ShouldNotBe(refreshed.ExportSnapshotId);
         rebuilt.Items.Count.ShouldBe(3);
         AssertLedger(rebuilt with { Items = rebuilt.Items.Where(row => row.TimeEntryId == new TimeEntryId(Entry)).ToArray() });
         QueryApprovedTimeLedger memberQuery = query with { PageSize = 1, SortBy = TimeEntryQuerySortBy.TimeEntryId };
@@ -797,14 +809,65 @@ public sealed class ProjectWorkflowHostTests
         memberLast.Items.ShouldHaveSingleItem().Contributor.PartyId.ShouldBe("contributor");
         memberLast.NextCursor.ShouldBeNull();
         AssertLedger(memberFirst with { Items = [.. memberFirst.Items, .. memberLast.Items] });
-        QueryResult supersededCursor = await QuerySdkAsync(host, client, catalog, refreshedContinuation);
-        supersededCursor.Success.ShouldBeFalse();
-        supersededCursor.PayloadBytes.ShouldBeNull();
         (await actor.GetEventsAsync(0)).Length.ShouldBe(4);
 
         using HttpResponseMessage foreign = await PostHumanAsync(client, "/api/timesheets/approved-ledger", query, "approver", "different-tenant");
         foreign.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await foreign.Content.ReadAsStringAsync(Cancellation)).ShouldBeEmpty();
+    }
+
+    /// <summary>Reports ledger payload limits separately from the gateway's explicit paging limits.</summary>
+    [Fact]
+    public async Task SdkLedgerReportsAdmittedPageSizeAsync()
+    {
+        using var root = new WebApplicationFactory<Program>();
+        var catalog = new HttpRouteCatalogFixture();
+        using WebApplicationFactory<Program> host = CreateHost(root, catalog, new(), Substitute.For<IEventStoreGatewayClient>(), null);
+        using HttpClient client = host.CreateClient();
+        await SeedCatalogAsync(host);
+        await SeedLedgerAsync(host, requireOwnerHandoff: false);
+        QueryEnvelope omitted = LedgerEnvelope(Tenant, "approver", new()) with { Payload = "{}"u8.ToArray() };
+        foreach (var (request, size) in new[]
+        {
+            (omitted, 50),
+            (omitted with { Payload = """{"pageSize":0}"""u8.ToArray() }, 50),
+            (omitted with { Payload = """{"pageSize":501}"""u8.ToArray() }, 500),
+            (omitted with { Paging = new(PageSize: 200) }, 200)
+        })
+        {
+            ApprovedTimeLedgerReadModel page = ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, request), size);
+            page.Items.ShouldHaveSingleItem();
+            page.NextCursor.ShouldBeNull();
+        }
+
+        foreach (int size in new[] { -1, 0, 201 })
+        {
+            AssertSdkRefusal(await QuerySdkAsync(host, client, catalog, omitted with { Paging = new(PageSize: size) }));
+        }
+    }
+
+    /// <summary>Refuses a disclosed page if the reader cannot certify both freshness and snapshot identity.</summary>
+    [Theory]
+    [InlineData(ProjectionFreshnessState.Fresh, null)]
+    [InlineData(ProjectionFreshnessState.Fresh, " ")]
+    [InlineData(ProjectionFreshnessState.Stale, "snapshot")]
+    [InlineData(ProjectionFreshnessState.Degraded, "snapshot")]
+    public async Task SdkLedgerRequiresFreshSnapshotEvidenceAsync(ProjectionFreshnessState state, string? snapshotId)
+    {
+        var reader = Substitute.For<IApprovedTimeLedgerProjectionReader>();
+        reader.QueryAsync(Arg.Any<TimesheetsRequestContext>(), Arg.Any<QueryApprovedTimeLedger>(), Arg.Any<CancellationToken>())
+            .Returns(new ApprovedTimeLedgerReadModel([], "undisclosed", ProjectionFreshnessMetadata.StatusOnly(state), true, "")
+            {
+                ExportSnapshotId = snapshotId
+            });
+        using var root = new WebApplicationFactory<Program>();
+        var catalog = new HttpRouteCatalogFixture();
+        using var configured = CreateHost(root, catalog, new(), Substitute.For<IEventStoreGatewayClient>(), null);
+        using var host = configured.WithWebHostBuilder(builder => builder.ConfigureServices(services => services.AddSingleton(reader)));
+        using HttpClient client = host.CreateClient();
+
+        AssertSdkRefusal(await QuerySdkAsync(host, client, catalog, LedgerEnvelope(Tenant, "approver", new())));
+        await reader.Received(1).QueryAsync(Arg.Any<TimesheetsRequestContext>(), Arg.Any<QueryApprovedTimeLedger>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>Discloses a reassigned entry only when the actor can read both sides of its correction lineage.</summary>
@@ -830,7 +893,8 @@ public sealed class ProjectWorkflowHostTests
         var stored = await actor.GetEventsAsync(0);
         stored.Length.ShouldBe(4);
         stored[^1].EventTypeName.ShouldBe(typeof(StoredTimeEntryApprovedCorrected).FullName);
-        await RebuildLedgerAsync(host, Entry, DeliveryEvents(stored));
+        await RebuildLedgerAsync(host, Entry, DeliveryEvents(stored),
+            additionalHistory: FixtureLedgerEvents(ExistingApprovedEntry, "contributor"));
 
         const string path = "/api/timesheets/approved-ledger";
         var query = new QueryApprovedTimeLedger { IncludeSupersededRows = true };
@@ -841,10 +905,11 @@ public sealed class ProjectWorkflowHostTests
             LedgerEnvelope(Tenant, "approver", query)));
         foreach (ApprovedTimeLedgerReadModel disclosed in new[] { page, sdkPage })
         {
-            disclosed.Items.Count.ShouldBe(2);
-            disclosed.Items.Single(row => row.RowState == ApprovedTimeLedgerRowState.Current).Contributor.PartyId.ShouldBe("other-contributor");
-            disclosed.Items.Single(row => row.RowState == ApprovedTimeLedgerRowState.Superseded).Contributor.PartyId.ShouldBe("contributor");
-            foreach (ApprovedTimeLedgerRowReadModel row in disclosed.Items)
+            disclosed.Items.Count.ShouldBe(3);
+            var reassigned = disclosed.Items.Where(row => row.TimeEntryId.Value == Entry).ToArray();
+            reassigned.Single(row => row.RowState == ApprovedTimeLedgerRowState.Current).Contributor.PartyId.ShouldBe("other-contributor");
+            reassigned.Single(row => row.RowState == ApprovedTimeLedgerRowState.Superseded).Contributor.PartyId.ShouldBe("contributor");
+            foreach (ApprovedTimeLedgerRowReadModel row in reassigned)
             {
                 TimeEntryApprovedCorrectionEvidence lineage = row.ApprovedCorrection.ShouldNotBeNull();
                 lineage.PreviousValues.Contributor.PartyId.ShouldBe("contributor");
@@ -854,11 +919,101 @@ public sealed class ProjectWorkflowHostTests
 
         foreach (string contributor in new[] { "contributor", "other-contributor" })
         {
-            using HttpResponseMessage denied = await PostHumanAsync(client, path, query, contributor);
-            denied.StatusCode.ShouldBe(HttpStatusCode.OK);
-            (await denied.Content.ReadFromJsonAsync<ApprovedTimeLedgerReadModel>(Cancellation)).ShouldNotBeNull().Items.ShouldBeEmpty();
-            ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, LedgerEnvelope(Tenant, contributor, query)))
-                .Items.ShouldBeEmpty();
+            using HttpResponseMessage human = await PostHumanAsync(client, path, query, contributor);
+            human.StatusCode.ShouldBe(HttpStatusCode.OK);
+            var member = (await human.Content.ReadFromJsonAsync<ApprovedTimeLedgerReadModel>(Cancellation)).ShouldNotBeNull();
+            var sdk = ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, LedgerEnvelope(Tenant, contributor, query)));
+            sdk.ExportSnapshotId.ShouldBe(sdkPage.ExportSnapshotId);
+            JsonSerializer.Serialize(sdk, s_json).ShouldBe(JsonSerializer.Serialize(member, s_json));
+            sdk.Items.Select(row => row.TimeEntryId.Value).ShouldBe(contributor == "contributor" ? [ExistingApprovedEntry] : Array.Empty<string>());
+        }
+
+        // The superseded row sorts first, but its correction names another contributor.
+        var ordered = query with { PageSize = 1, SortBy = TimeEntryQuerySortBy.TimeEntryId, SortDirection = TimeEntryQuerySortDirection.Descending };
+        var first = ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, LedgerEnvelope(Tenant, "contributor", ordered)), 1);
+        first.Items.ShouldBeEmpty();
+        first.NextCursor.ShouldNotBeNullOrWhiteSpace();
+        var next = ordered with { Cursor = first.NextCursor };
+        var last = ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, LedgerEnvelope(Tenant, "contributor", next)), 1);
+        last.ExportSnapshotId.ShouldBe(first.ExportSnapshotId);
+        last.Items.ShouldHaveSingleItem().TimeEntryId.Value.ShouldBe(ExistingApprovedEntry);
+        last.NextCursor.ShouldBeNull();
+    }
+
+    /// <summary>Rechecks per-value publication and access for conditional reads of the same ledger snapshot.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task SdkLedgerReauthorizesCommentsOnUnchangedSnapshotAsync(bool allowOriginal, bool allowCorrection)
+    {
+        const string Original = "Original capture comment";
+        const string Corrected = "Corrected duration comment";
+        var publication = Substitute.For<ITimeEntryCommentPublicationAuthority>();
+        publication.MayPublish(Arg.Any<TimesheetsRequestContext>(), Arg.Is<TimeEntryComment>(comment => comment.Text == Original))
+            .Returns(allowOriginal);
+        publication.MayPublish(Arg.Any<TimesheetsRequestContext>(), Arg.Is<TimeEntryComment>(comment => comment.Text == Corrected))
+            .Returns(allowCorrection);
+        var policy = new TimesheetsEvidencePolicyOptions { CommentSensitivityPolicyConfigured = true, ProjectionCommentsAllowed = true };
+        var store = new InMemoryReadModelStore();
+        using var root = new WebApplicationFactory<Program>();
+        var catalog = new HttpRouteCatalogFixture();
+        var gateway = Substitute.For<IEventStoreGatewayClient>();
+        using var configured = CreateHost(root, catalog, store, gateway, unavailable: null, kernelOptions: policy);
+        using var host = configured.WithWebHostBuilder(builder => builder.ConfigureServices(services => services.AddSingleton(publication)));
+        using HttpClient client = host.CreateClient();
+        AggregateActor actor = ConnectOwner(host, client, catalog, gateway);
+        await SeedCatalogAsync(host);
+        _ = await host.Services.GetRequiredService<SharedProjectionEpochCoordinator>().RegisterWriterAsync(
+            ApprovedTimeLedgerEpoch.CreateScope(Tenant), ApprovedTimeLedgerEpoch.OrdinaryWriterId, Cancellation);
+        RecordTimeEntry capture = Capture() with { Comment = new(Original, TimeEntryCommentPolicy.SensitiveDefault) };
+        CorrectApprovedTimeEntry correction = Correction(capture) with { Comment = new(Corrected, TimeEntryCommentPolicy.SensitiveDefault) };
+        await SubmitAsync(client, "/api/timesheets/time-entries", capture, "contributor");
+        await SubmitAsync(client, $"/api/timesheets/time-entries/{Entry}/submit",
+            new SubmitTimeEntriesForApproval(new("submission"), [new(Entry)], TimeEntrySubmissionScope.SelectedEntries), "contributor");
+        await SubmitAsync(client, $"/api/timesheets/time-entries/{Entry}/approve",
+            new ApproveTimeEntry(new(Entry), new("decision")), "approver");
+        await SubmitAsync(client, $"/api/timesheets/time-entries/{Entry}/corrections", correction, "approver");
+        var stored = await actor.GetEventsAsync(0);
+        stored.Length.ShouldBe(4);
+        await RebuildLedgerAsync(host, Entry, DeliveryEvents(stored));
+
+        var query = new QueryApprovedTimeLedger { IncludeSupersededRows = true };
+        QueryEnvelope envelope = LedgerEnvelope(Tenant, "approver", query);
+        var page = ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, envelope));
+        AssertComments(page, allowOriginal ? Original : null, allowCorrection ? Corrected : null);
+        var priorValidator = new EntityTagHeaderValue($"\"{page.ExportSnapshotId}\"");
+        client.DefaultRequestHeaders.IfNoneMatch.Add(priorValidator);
+        var repeated = ReadSuccessfulPage(await QuerySdkAsync(host, client, catalog, envelope));
+        repeated.ExportSnapshotId.ShouldBe(page.ExportSnapshotId);
+        AssertComments(repeated, allowOriginal ? Original : null, allowCorrection ? Corrected : null);
+
+        var restrictedCatalog = new HttpRouteCatalogFixture();
+        using var restricted = CreateHost(root, restrictedCatalog, store, Substitute.For<IEventStoreGatewayClient>(), null,
+            kernelOptions: policy with { ProjectionCommentsAllowed = false });
+        using HttpClient restrictedClient = restricted.CreateClient();
+        restrictedClient.DefaultRequestHeaders.IfNoneMatch.Add(priorValidator);
+        var redacted = ReadSuccessfulPage(await QuerySdkAsync(restricted, restrictedClient, restrictedCatalog, envelope));
+        redacted.ExportSnapshotId.ShouldBe(page.ExportSnapshotId);
+        AssertComments(redacted, null, null);
+
+        var withdrawnCatalog = new HttpRouteCatalogFixture();
+        using var withdrawn = CreateHost(root, withdrawnCatalog, store, Substitute.For<IEventStoreGatewayClient>(),
+            "tenant-membership-disabled", kernelOptions: policy);
+        using HttpClient withdrawnClient = withdrawn.CreateClient();
+        withdrawnClient.DefaultRequestHeaders.IfNoneMatch.Add(priorValidator);
+        AssertSdkRefusal(await QuerySdkAsync(withdrawn, withdrawnClient, withdrawnCatalog, envelope));
+
+        static void AssertComments(ApprovedTimeLedgerReadModel page, string? original, string? corrected)
+        {
+            AssertLedger(page);
+            foreach (var row in page.Items)
+            {
+                (row.Comment?.Text).ShouldBe(row.RowState == ApprovedTimeLedgerRowState.Current ? corrected : original);
+                var lineage = row.ApprovedCorrection.ShouldNotBeNull();
+                (lineage.PreviousValues.Comment?.Text).ShouldBe(original);
+                (lineage.CorrectedValues.Comment?.Text).ShouldBe(corrected);
+            }
         }
     }
 
@@ -1008,9 +1163,7 @@ public sealed class ProjectWorkflowHostTests
         {
             var ledgerQuery = new QueryApprovedTimeLedger { IncludeSupersededRows = true };
             await AssertHumanRefusalAsync(client, "/api/timesheets/approved-ledger", ledgerQuery, "contributor", tenant);
-            QueryResult sdkRefusal = await QuerySdkAsync(host, client, catalog, LedgerEnvelope(tenant, "contributor", ledgerQuery));
-            sdkRefusal.Success.ShouldBeFalse();
-            sdkRefusal.PayloadBytes.ShouldBeNull();
+            AssertSdkRefusal(await QuerySdkAsync(host, client, catalog, LedgerEnvelope(tenant, "contributor", ledgerQuery)));
         }
 
         if (unavailable == "ledger-building")
@@ -1065,14 +1218,42 @@ public sealed class ProjectWorkflowHostTests
         using HttpResponseMessage response = await PostWorkloadAsync(host, client, catalog, "/query",
             EventStoreWorkloadOperations.DomainServiceQuery, envelope, QueryCallerAuthorityBinding.Bind(envelope));
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.Headers.ETag.ShouldBeNull();
         return (await response.Content.ReadFromJsonAsync<QueryResult>(Cancellation)).ShouldNotBeNull();
     }
 
     /// <summary>Reads a successful approved-ledger page from an SDK <see cref="QueryResult"/>.</summary>
-    internal static ApprovedTimeLedgerReadModel ReadSuccessfulPage(QueryResult result)
+    internal static ApprovedTimeLedgerReadModel ReadSuccessfulPage(QueryResult result, int expectedSize = 50)
     {
         result.Success.ShouldBeTrue(result.ErrorMessage);
-        return result.GetPayload().Deserialize<ApprovedTimeLedgerReadModel>(s_json).ShouldNotBeNull();
+        result.ProjectionType.ShouldBe("approved-time-ledger");
+        ApprovedTimeLedgerReadModel page = result.GetPayload().Deserialize<ApprovedTimeLedgerReadModel>(s_json).ShouldNotBeNull();
+        page.ProjectionFreshness.State.ShouldBe(ProjectionFreshnessState.Fresh);
+        page.ExportSnapshotId.ShouldNotBeNullOrWhiteSpace();
+        QueryResponseMetadata metadata = result.Metadata.ShouldNotBeNull();
+        metadata.Provenance.ShouldBe(QueryResponseProvenance.ProjectionBacked);
+        metadata.Lifecycle.ShouldBe(ProjectionLifecycleState.Current);
+        metadata.IsStale.ShouldBe(false);
+        metadata.IsDegraded.ShouldBe(false);
+        metadata.ProjectionVersion.ShouldBe(page.ExportSnapshotId);
+        metadata.ETag.ShouldBeNull();
+        metadata.IsNotModified.ShouldBeNull();
+        QueryPagingMetadata paging = metadata.Paging.ShouldNotBeNull();
+        paging.PageSize.ShouldBe(expectedSize);
+        paging.Offset.ShouldBeNull();
+        paging.TotalCount.ShouldBeNull();
+        paging.NextCursor.ShouldBe(page.NextCursor);
+        paging.HasMore.ShouldBe(page.NextCursor is not null);
+        return page;
+    }
+
+    private static void AssertSdkRefusal(QueryResult result)
+    {
+        result.Success.ShouldBeFalse();
+        result.ErrorMessage.ShouldBe(QueryAdapterFailureReason.Forbidden);
+        result.PayloadBytes.ShouldBeNull();
+        result.ProjectionType.ShouldBeNull();
+        result.Metadata.ShouldBeNull();
     }
 
     /// <summary>Asserts the expected current and superseded row values and lineage on an approved-ledger page.</summary>

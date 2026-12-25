@@ -4,6 +4,7 @@ using System.Text.Json;
 
 using Hexalith.EventStore.Client.Projections;
 using Hexalith.EventStore.Client.Queries;
+using Hexalith.EventStore.Contracts.Queries;
 using Hexalith.Timesheets.Contracts.Models;
 using Hexalith.Timesheets.Contracts.Queries.Reporting;
 using Hexalith.Timesheets.Contracts.ValueObjects;
@@ -87,7 +88,7 @@ public sealed class ProjectionBackedApprovedTimeLedgerReader(
             }
 
             int offset = position is null ? 0 : int.Parse(position, CultureInfo.InvariantCulture);
-            int size = query.PageSize <= 0 ? 50 : Math.Min(query.PageSize, 500);
+            int size = EffectivePageSize(query.PageSize);
             List<ApprovedTimeLedgerRowReadModel> rows = [];
             foreach (var owner in snapshot.Owners)
             {
@@ -146,6 +147,10 @@ public sealed class ProjectionBackedApprovedTimeLedgerReader(
             return Withhold("ledger-read");
         }
     }
+
+    /// <summary>Applies ledger limits without changing the requested size bound into the cursor.</summary>
+    internal static int EffectivePageSize(int requested)
+        => requested <= 0 ? QueryPolicyLimits.DefaultPageSize : Math.Min(requested, 500);
 
     private Task<SharedProjectionReadResult<ApprovedTimeLedgerSnapshot>> ReadSelectedAsync(
         string tenant, CancellationToken cancellationToken)
