@@ -117,3 +117,16 @@ after = []
 hitl = false
 risk = "high"
 v6_key = "6-10-recover-interrupted-period-submissions-and-reviews"
+
+[[entry]]
+id = 11
+type = "story"
+title = "Return ledger freshness and paging to authorized SDK callers"
+description = "DW-205 lets an authorized caller follow the Project ledger from Story 6.7 through the private SDK query with trustworthy page and freshness information. Each read reflects the caller's current permissions."
+verify = "Read a corrected entry one row at a time through the delegated query. Compare metadata with the authorized pages, change access without changing the ledger and verify no shared validator, reused response or disclosure on refusal."
+covers = ["R11", "R14"]
+context = ["_bmad-output/initiative-timesheets/deferred-work.md", "_bmad-output/initiative-timesheets/architecture/architecture.md", "docs/project-capture-to-ledger.md", "docs/ci-cd.md"]
+after = [7]
+hitl = false
+risk = "high"
+refine = true

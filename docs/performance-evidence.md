@@ -143,7 +143,7 @@ Evidence should be collected in the integration/performance lane and should dist
 
 ## How to run the performance lanes
 
-Use .NET SDK `11.0.100`. The lanes are skipped by default. Set `TIMESHEETS_PERF=1` on the executable invocation to opt in.
+Use the .NET SDK selected by [global.json](../global.json). The lanes are skipped by default. Set `TIMESHEETS_PERF=1` on the executable invocation to opt in.
 
 ```bash
 # Restore and build in the same source-reference mode as the README.

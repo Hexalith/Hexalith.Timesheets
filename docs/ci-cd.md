@@ -7,9 +7,9 @@ Hexalith.Builds domain workflows at immutable commit
 
 ## Dependency and test modes
 
-The repository uses SDK `11.0.100`, Central Package Management, NuGet auditing of
-direct and transitive dependencies, and warnings as errors. Local source work
-selects Debug explicitly:
+Install the .NET SDK selected by [global.json](../global.json). The repository
+uses Central Package Management, audits direct and transitive NuGet dependencies
+and treats warnings as errors. Select Debug explicitly for local source work.
 
 ```bash
 DOTNET_CLI_HOME=/tmp/dotnet-cli-home dotnet restore Hexalith.Timesheets.slnx -p:Configuration=Debug -p:UseHexalithProjectReferences=true -m:1 /nr:false

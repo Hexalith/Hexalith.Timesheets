@@ -8,13 +8,13 @@ The original [Story 3.12](tickets/epic-external-contributor-confirmation/tickets
 
 ### Confirmation retry verification on 2026-12-25
 
-The [standalone package catalog](../../Directory.Packages.props) now selects EventStore **7.6.0**. Its seven resolved NuGet packages identify the same revision as the Debug source checkout, `7642e92e54ded6f5337a0ab8f86929b34c1ce515`. Caller-supplied catalogs remain independent.
+The [standalone package catalog](../../Directory.Packages.props) selects EventStore **7.6.0**. Its seven resolved NuGet packages identify the same revision as the Debug source checkout used for this confirmation retry check, `7642e92e54ded6f5337a0ab8f86929b34c1ce515`. Caller-supplied catalogs remain independent.
 
 The [receiver](../../src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkEventStoreDomainProcessor.cs) signals temporary loss of authority before dispatch using the [published contract](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Contracts/Commands/WorkloadRetry.cs). After reauthorization and fresh owner readback, the [workload SDK](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Client/Gateway/WorkloadRetryExtensions.cs) requests one actor-authorized successor. Only the server-assigned audit instant can change. Definitive denials and legacy no-ops without evidence remain closed.
 
 **DW-195 is done locally.** [Story 3.12 verification and review](tickets/epic-external-contributor-confirmation/tickets/story-retry-confirmation-after-a-retained-terminal-decision-plan.md#local-acceptance-decision) covered concurrent retries after restart, absent status, and lost duplicate and successor replies. The actor retained one confirmation. Authorized replay recovered the same owner event without another submission. Both configurations passed the confirmation, authorization and recording regressions. The fixture uses an in-process handler and actor with an adapted gateway and in-memory stores. Installed transport remains unqualified.
 
-**[DW-201, split-owner AppHost admission](#dw-201-verify-split-owner-apphost-admission-for-the-current-catalog) remains open.** [SDK preparation](../implementation-artifacts/evidence/6-6/20261225-dw-201-split-owner-admission/README.md) verified all 12 commands, one query and five projections before startup. Both isolated checks again refused to start while another AppHost was running. Live admission by EventStore and Timesheets remains unverified.
+**[DW-201, split-owner AppHost admission](#dw-201-verify-split-owner-apphost-admission-for-the-current-catalog) remains open.** The [15:13 UTC retry](../implementation-artifacts/evidence/6-6/20261225T151350Z-dw-201-bundle-ownership/README.md) verified the CLI bundle selection and all 18 routes offline. Another AppHost blocked both live checks before startup.
 
 ### Replay contracts on 2026-12-20
 
@@ -38,11 +38,32 @@ As of 2026-12-25, all four replay tickets passed local acceptance.
 
 ### Other open findings on 2026-12-25
 
-The register has 214 numbered findings, 199 marked done and 15 open. The open findings are independent of the four completed replay tickets.
+Of 214 numbered findings, 199 are done and 15 remain open. **One new Timesheets story can proceed independently of staging.** The four completed replay tickets stay closed.
 
-- **Deployment evidence.** DW-86, DW-113, DW-119, DW-132, DW-137, DW-143, DW-145 and DW-194 still need the authorized inventory, authority, delivery, timing and migration checks in the [qualification handoff](../../docs/deployed-magic-link-qualification-handoff.md). The host registers the index. Visibility timing remains unqualified. DW-199 needs historical subject evidence. DW-203 and DW-204 need deployed Party and Project provenance and measured authority latency.
-- **Runtime and SDK.** DW-201 needs an isolated run with the current 18 routes. DW-205 still needs caller-safe ledger metadata and cache behavior. The [ledger handler](../../src/Hexalith.Timesheets.Server/ApprovedTimeLedger/ApprovedTimeLedgerQueryHandler.cs) returns payload only. DW-211 stays with EventStore because the [client](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Client/Gateway/EventStoreGatewayClient.cs#L946) can replace the HTTP status with a body value.
-- **History.** DW-19 concerns an old commit message. No history rewrite is proposed.
+| Finding | Owner and next step | What still prevents closure |
+| --- | --- | --- |
+| [DW-205 · Ledger metadata](#dw-205-carry-approved-ledger-lifecycle-and-paging-through-the-sdk-gateway) | Timesheets can refine [6.11 · SDK ledger freshness and paging](tickets/epic-qualify-project-time-and-finance-evidence/tickets/story-return-ledger-freshness-and-paging-to-authorized-sdk-callers.md) now. It builds on the completed Project query in 6.7. | Prove accurate metadata and fresh authorization on the private route without a shared HTTP validator. No live AppHost or deployed Project dependency. |
+| [DW-211 · Submit status](#dw-211-preserve-authoritative-http-status-on-eventstore-submit-exceptions) | EventStore can reproduce and correct the client independently. | Timesheets needs a verified SDK that preserves the HTTP status before rechecking refusal and uncertainty handling. |
+| [DW-201 · AppHost admission](#dw-201-verify-split-owner-apphost-admission-for-the-current-catalog) | Resume the [existing local plan](plan-dw-201-split-owner-apphost-admission.md#verification) on idle infrastructure. Run security smoke, finish cleanup, then run route catalog. | Both [15:13 UTC checks](../implementation-artifacts/evidence/6-6/20261225T151350Z-dw-201-bundle-ownership/README.md) stopped before startup. Verify live ownership, admission, restart, persistence and cleanup on the exact catalog tested. Repeat preparation if 6.11 changes the declaration. |
+| [DW-199 · Historical actor](#dw-199-verify-historical-actor-identity-on-completed-external-recording-receipts) | Timesheets and EventStore can prepare the receipt comparison below. | An authorized history owner must establish supported subject mappings before tightening acceptance. |
+| DW-19 · Historical commit | Keep the governance context recorded against `ee76a92`. | Historical discrepancy only. Leave Git history intact. |
+
+The other **ten** findings require installed evidence. Keep them with the existing blocked stories. Each row needs its own result, even where one approved run supplies several observations.
+
+| Finding | Owning story | Evidence still needed |
+| --- | --- | --- |
+| DW-86 · Activity Type ownership | 3.6 · Magic-link continuity | Certify capability and entry histories, including an empty inventory. Verify approved remediation for any affected histories. |
+| DW-113 · Management identity | 3.6 | Verify production tenant and Party authority for issue and revoke. Check persisted effects and unchanged state on refusal. |
+| DW-132 · Read models | 3.6 | Inventory installed components and prior layouts. Verify both index and catalog against certified histories through a fenced rebuild or migration. |
+| DW-137 · Legacy continuity | 3.6 | Verify each owner's delivery sequence from certified histories and reconcile the four previously pending deliveries. Candidate rows cannot establish checkpoints. |
+| DW-143 · Migration authority | 3.6 | Prove the installed provider and ingress bind the intended operator to the certified operation and evidence. The local default denies access. |
+| DW-145 · Automatic delivery | 3.6 | Correlate subscriber delivery, persisted index update and owner checkpoint without manual dispatch. |
+| DW-119 · Link visibility | 3.6 | The host already registers the index. Time committed issuance to persisted visibility and first successful resolution against the approved budget, separately from delivery attribution. |
+| DW-194 · Bootstrap latency | 3.6 | Measure ordinary and streamed bootstrap under automatic delivery against effective client deadlines. Verify cancellation and obsolete-writer fencing. |
+| DW-203 · Sibling provenance | 6.8 · Deployed Project workflow | Capture production-equivalent Party and Project query evidence. Distinguish current projection-backed Party metadata from Project snapshot evidence in the payload. |
+| DW-204 · Receiver latency | 6.8 | Measure sibling lookups and ledger readiness inside the receiver against installed actor and command budgets. Client elapsed time alone cannot establish this. |
+
+Release must verify the installed digest and target. Use the [magic-link handoff](../../docs/deployed-magic-link-qualification-handoff.md#bind-the-acceptance-run) for the approved scope and certified inventories. Keep 3.7 refusal privacy across ingress, sidecar and application independent. For [Project qualification](../../docs/project-capture-to-ledger.md#story-68-qualification-tooling-and-local-scope), keep ingress closed pending approved `project-staging`, catalog and ingress controls, Tenant and Legal approval. Require separate restart and rebuild authority, ledger parity, comment suppression and unchanged second-tenant state.
 
 The unnumbered review notes also contain historical observations. Both [external endpoints](../../src/Hexalith.Timesheets/Endpoints/ExternalContributionEndpoints.cs) now resolve the workload context and use the injected clock. The [Project evidence policy](../../src/Hexalith.Timesheets/Runtime/ProjectWorkflow/ProjectWorkflowEvidencePolicy.cs) scopes its override to the workflow and configured tenant. Keep initial approval policy changes, comment policy changes, the idempotency retention window and installed diagnostics outside the four tickets. The retry checks assume unchanged policy and a retained command identity.
 
@@ -2061,6 +2082,8 @@ status: open
 
 disposition: Blocked on historical workload gateway and actor evidence. The current fixtures do not qualify deployed historical subject values.
 
+2026-12-25 triage. The [sequenced completion path](../../src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryRecordSubmissionService.cs#L184) checks the batch and lineage. The [owner scan](../../src/Hexalith.Timesheets.Server/TimeEntries/TimeEntryRecordSubmissionService.cs#L297) also checks the stored `UserId`. For each supported gateway version, request a sanitized account of how the authenticated subject, intended Party and stored actor relate. Compare Draft and auto-submitted batches with matching, absent or conflicting subjects on each event, holding lineage fixed. Keep current checks until the owner certifies which historical forms are valid.
+
 ### DW-200: Exercise stored approval wrappers and Project command adapter evidence
 
 origin: Story 6.6 and 6.7 code reviews, 2026-11-28 and 2026-11-29
@@ -2088,7 +2111,11 @@ With Aspire CLI 17.0.1, the following commands each exited 1 with `An AppHost is
 
 The [02:43 UTC retry](../implementation-artifacts/evidence/6-6/20261225T024354Z-dw-201-idle-preflight/dw-201-result.md) stopped at different guards. The security smoke found eight Dapr applications. The separate catalog run found no Dapr applications and one other AppHost. Both exited 1 before startup. The SDK again prepared all 18 routes offline. Check the pinned Dapr 1.18.7 runtime before retrying. The default 1.19.3 binary failed the original profile's offline prerequisite check.
 
-Repeat both checks on idle infrastructure. Retain the matching serving generation and epoch, the SDK binding, all 12 EventStore admission policies and all 18 Timesheets targets. The security smoke still needs the shared Redis observation that blocked an earlier run. Keep the Platform 4.14 staging and deployment hold, independent gates and launch **FAIL**.
+The [13:22 UTC retry](../implementation-artifacts/evidence/6-6/20261225T132223Z-dw-201-pinned-transport/README.md) used private Aspire CLI 17.0.1, Dapr runtime 1.18.7 and Dapr CLI 1.18.2 on the current AppHost SDK 17.0.2 graph. The original transport prerequisites passed offline. The SDK prepared all 18 routes. Security smoke completed its finalizer before route catalog ran. Each command above exited 1 after finding zero Dapr applications and one other AppHost. Neither started resources or stopped a host. Both finalizers reported zero containers removed.
+
+The [earlier ownership check](../implementation-artifacts/evidence/6-6/20261225T132223Z-dw-201-pinned-transport/README.md#separate-security-smoke-prerequisite) required two absent NuGet packages. The [CLI bundle fix and 15:13 UTC retry](../implementation-artifacts/evidence/6-6/20261225T151350Z-dw-201-bundle-ownership/README.md) verified the SDK-selected DCP and dashboard files for CLI 17.0.1 and 17.0.2 with simulated processes. All 277 runner tests passed. Both commands above used CLI 17.0.1 and exited 1 at the existing AppHost guard. Both finalizers completed without starting or stopping resources. Live process and listener ownership remain unverified.
+
+Repeat both checks on idle infrastructure. Verify shared Redis and scheduler preservation, the SDK binding, 12 EventStore policies and all 18 Timesheets declarations, operations and targets. Require both serving readbacks to agree on the root, generation and positive epoch before and after gateway replacement. The persisted journey and owned runtime cleanup remain unverified. Keep the Platform 4.14 staging and deployment hold, independent gates and launch **FAIL**.
 
 ### DW-202: Stop status polling on definitive gateway submit refusals
 
@@ -2128,7 +2155,13 @@ severity: medium
 reason: The SDK result omits projection provenance, lifecycle and paging metadata.
 status: open
 
-disposition: Blocked on EventStore support for a projection response without a shared cache validator. The gateway requires the projection type to match the committed declaration and can use a tenant-wide ETag for named projections. Caller-specific disclosure can change independently of that validator.
+disposition: Independently actionable in [Story 6.11 · SDK ledger freshness and paging](tickets/epic-qualify-project-time-and-finance-evidence/tickets/story-return-ledger-freshness-and-paging-to-authorized-sdk-callers.md). The November concern was reuse of a tenant-wide ETag after caller-specific disclosure changed.
+
+2026-12-25 contract check. The [standalone package catalog](../../references/Hexalith.Builds/Props/Directory.Packages.props#L27) selects EventStore 7.6.0. Both that tag and the current source pin `c5ff8cf37` require a producer-supplied validator for HTTP 304. The [controller](../../references/Hexalith.EventStore/src/Hexalith.EventStore/Controllers/QueriesController.cs#L422) also excludes paged metadata from conditional matches. The [untagged response regression](../../references/Hexalith.EventStore/tests/Hexalith.EventStore.Server.Tests/Controllers/QueriesControllerTests.cs#L917) covers a projection change during a read. This removes the shared-validator dependency. It proves neither installed behavior nor a general HTTP no-store policy.
+
+The [ledger handler](../../src/Hexalith.Timesheets.Server/ApprovedTimeLedger/ApprovedTimeLedgerQueryHandler.cs#L65) still returns the page alone. Its [declaration](../../src/Hexalith.Timesheets.Server/Runtime/TimesheetsRouteCatalogDeclarations.cs#L46) identifies a computed query with no projection. The [router](../../references/Hexalith.EventStore/src/Hexalith.EventStore/Queries/HandlerAwareQueryRouter.cs#L112) checks the declared projection and explicit provenance. Verify both together on the existing delegated SDK surface. The [public gateway policy](../../references/Hexalith.EventStore/src/Hexalith.EventStore.ServiceDefaults/Authentication/RouteCatalogSurfacePolicy.cs#L16) excludes internal operations. Keep public ingress unchanged.
+
+Three baseline tests passed on the existing Debug binaries. The [Server catalog test](../../tests/Hexalith.Timesheets.Server.Tests/CommandRouteCatalogDiscoveryTests.cs#L77) expects a null projection today. The [Project workflow](../../tests/Hexalith.Timesheets.IntegrationTests/ProjectWorkflowHostTests.cs#L574) and [reassigned entry](../../tests/Hexalith.Timesheets.IntegrationTests/ProjectWorkflowHostTests.cs#L812) cases cover payload paging and caller disclosure. Story 6.11 still needs separate checks for the new metadata and conditional reads.
 
 ### DW-206: Require current projection-backed Party detail for Project authority
 
@@ -2195,6 +2228,8 @@ reason: The pinned gateway client uses ProblemDetails status in place of the wir
 status: open
 
 disposition: The SDK exception does not expose both values. Qualify conflicts and require wire status at the platform boundary before applying an independent check in Timesheets.
+
+2026-12-25 EventStore handoff. The [gateway client](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Client/Gateway/EventStoreGatewayClient.cs#L958) replaces the HTTP status with a numeric ProblemDetails status. Exercise the real client against controlled responses in both directions (HTTP 503 with body 403 and HTTP 403 with body 503), plus matching, absent and malformed bodies. Preserve wire status and retry hints. Once the corrected SDK is available, check [Timesheets submission handling](../../src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkDurableSubmissionService.cs#L561) for prompt definitive refusal without retry hints, bounded observation on uncertainty and unchanged opaque responses. Keep transport parsing in EventStore.
 
 ### DW-212: Qualify completeness and metadata of proposed capability owner replay
 
@@ -2272,3 +2307,15 @@ The two Python suites passed 52 and 321 tests respectively.
   summary: Align the Parties Commons version with the consuming EventStore catalog so the standard Debug source restore succeeds.
   evidence: After dependency sync `c77bfde55cb01ddf4979c65589ea472234d9face`, `dotnet restore Hexalith.Timesheets.slnx -p:Configuration=Debug -p:UseHexalithProjectReferences=true -m:1 /nr:false` exits 1 with NU1109 in Parties.Contracts. Parties pins Commons.UniqueIds 3.0.8 and EventStore.Contracts 7.5.0 requires at least 3.0.9. Passing the root catalog value with `-p:HexalithCommonsVersion=3.0.9` restores the graph.
   resolution: Resolved locally on 2026-12-20. [Source version forwarding](../../Timesheets.SourceVersions.targets) now carries both evaluated versions through solution and project restore and build. Fresh Debug builds of the solution and HTTP host passed without overrides. Parties resolved EventStore.Contracts 7.5.0 and Commons.UniqueIds 3.0.9. The architecture tests cover explicit overrides and partial catalogs.
+
+## Split-owner admission review (2026-12-25)
+
+- source_plan: `_bmad-output/initiative-timesheets/plan-dw-201-split-owner-apphost-admission.md`
+  summary: Establish DCP and dashboard provenance for the CLI bundle while preserving the security smoke's ownership checks.
+  evidence: The [offline ownership check](../implementation-artifacts/evidence/6-6/20261225T132223Z-dw-201-pinned-transport/ownership.json) found zero matches for both package prefixes previously required by [runtime_host_identity](../../scripts/run_isolated_magic_link_dapr.py#L654). The guard refused before process enumeration. Verify the actual executables, process ancestry and dashboard listener before and after the journey.
+  resolution: [Bundle selection and binary verification](../implementation-artifacts/evidence/6-6/20261225T151350Z-dw-201-bundle-ownership/README.md) passed locally. DW-201 retains the live process and listener checks.
+
+- source_plan: `_bmad-output/initiative-timesheets/plan-dw-201-split-owner-apphost-admission.md`
+  summary: Align the SDK prerequisites for CI and performance runs with the repository pin.
+  evidence: [CI setup](../../docs/ci-cd.md#dependency-and-test-modes) and [performance setup](../../docs/performance-evidence.md#how-to-run-the-performance-lanes) previously named 11.0.100. [global.json](../../global.json) selects 11.0.101 with latestPatch. An installation with only 11.0.100 cannot run the documented checks.
+  resolution: Both setup sections now refer to the SDK selected by global.json. Historical measurements retain their original versions.
