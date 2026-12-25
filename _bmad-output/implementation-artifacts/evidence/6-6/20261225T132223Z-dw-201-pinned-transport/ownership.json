@@ -1,0 +1,8 @@
+{
+  "scope": "offline check against restored assets before process enumeration",
+  "prefix_counts": {
+    "Aspire.Hosting.Orchestration.": 0,
+    "Aspire.Dashboard.Sdk.": 0
+  },
+  "guard_refusal": "Current NuGet DCP/dashboard process ownership could not be verified"
+}

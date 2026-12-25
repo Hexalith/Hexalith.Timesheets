@@ -3390,6 +3390,145 @@ sys.stdin.read()
         identities.extend((process(83189, 82571, "dashboard"), process(83179, 82571, "gateway")))
         return directory, assets, identities, executables, process
 
+    def cli_bundle_graph(self, name):
+        directory, assets, identities, executables, process = self.dcp_runtime_graph(name)
+        install = directory.parent / "private install"
+        root = install / "versions/17.0.2_test"
+        cli = install / "bin/aspire"
+        cli.parent.mkdir(parents=True)
+        cli.write_bytes(b"selected CLI")
+        cli.chmod(0o700)
+        (install / "bundle").symlink_to(root)
+        properties = {"AspireUseCliBundle": "true", "AspireCliBundlePath": "",
+                      "_AspireResolvedCliInvocationMode": "Aspire", "_AspireResolvedCliPath": str(cli)}
+        pins = {"cli": fixture.executable_digest(cli)}
+        for role, prop in (("dcp", "DcpCliPath"), ("dashboard", "AspireDashboardPath")):
+            path = root / role / executables[role].name
+            path.parent.mkdir(parents=True)
+            executables[role].rename(path)
+            path.chmod(0o700)
+            executables[role] = path
+            properties[prop] = str(install / "bundle" / role / path.name)
+            pins[role] = fixture.executable_digest(path)
+        for row in identities:
+            role = "dashboard" if row["pid"] == 83189 else "gateway" if row["pid"] == 83179 else "dcp"
+            row.update(process(row["pid"], row["parent"], role))
+        assets.write_text(json.dumps({"libraries": {"Aspire.Hosting.AppHost/17.0.2": {}}}))
+        self.enterContext(patch.dict(fixture.ASPIRE_BUNDLES, {"17.0.2": pins}))
+        return directory, assets, identities, executables, process, cli, properties
+
+    def test_cli_bundle_binds_sdk_selection_and_exact_process_tree_without_nuget_fallback(self):
+        directory, assets, identities, executables, _, cli, properties = self.cli_bundle_graph("bundle")
+        bundle = fixture.aspire_bundle_identity(cli, properties, assets)
+        self.assertNotIn("private install", json.dumps(bundle))
+        with self.assertRaises(fixture.FixtureError):
+            fixture.runtime_host_identity(identities, assets, directory)
+        shutil.rmtree(directory / "87236")
+        host = fixture.runtime_host_identity(identities, assets, directory, bundle=bundle)
+        self.assertEqual([87236], [row["pid"] for row in host["exited_workers"]])
+        self.assertEqual(82571, host["dcp_controller"]["pid"])
+        self.assertEqual(82571, host["dashboard"]["parent"])
+        for role in ("dcp", "dashboard"):
+            self.assertEqual("aspire-cli-bundle", host[role]["source"])
+            self.assertEqual(str(executables[role]), host[role]["executable"])
+            self.assertEqual(bundle["sha256"][role], host[role]["sha256"])
+
+    def test_security_smoke_checks_the_same_sdk_bundle_before_and_after_the_journey(self):
+        directory, assets, identities, binaries, _, cli, props = self.cli_bundle_graph("security")
+        project = directory.parent / "AppHost.csproj"
+        project.write_text("<Project><PropertyGroup><AspireUseCliBundle>true</AspireUseCliBundle></PropertyGroup></Project>")
+        (project.parent / "obj").mkdir()
+        assets.rename(project.parent / "obj/project.assets.json")
+        def msbuild(args, **kwargs):
+            self.assertEqual(["dotnet", "msbuild", str(project)], args[:3])
+            self.assertIn("-p:Configuration=Debug", args)
+            self.assertIn("-p:UseHexalithProjectReferences=true", args)
+            return subprocess.CompletedProcess(args, 0, json.dumps({"Properties": props}), "private diagnostics")
+        instance = fixture.IsolatedFixture(command=msbuild, security_smoke=True, log_directory=self.logs,
+                                           resource_check=lambda *_: identities)
+        instance.scratch = str(directory.parent / "components")
+        instance.environment["PATH"] = str(cli.parent)
+        check = fixture.runtime_host_identity
+        def observe(rows, path, *, bundle):
+            return check(rows, path, directory, bundle=bundle)
+        with patch.object(fixture, "APPHOST", project), patch.object(fixture, "runtime_host_identity", observe), \
+                patch.object(instance, "observe_dashboard_readiness", return_value={"ownership": {}}) as listener, \
+                patch.object(instance, "run_command", side_effect=fixture.FixtureError("end before container inspection")):
+            instance.source_before = {"aspire_bundle": instance.capture_aspire_bundle()}
+            with self.assertRaisesRegex(fixture.FixtureError, "end before container inspection"):
+                instance.verify_security_runtime()
+            instance.capture_dashboard_after_journey({})
+            self.assertEqual(["initial", "post-journey"], [call.args[1] for call in listener.call_args_list])
+            binaries["dashboard"].write_bytes(b"changed")
+            with self.assertRaisesRegex(fixture.FixtureError, "process ownership"):
+                instance.capture_dashboard_after_journey({})
+            self.assertEqual(2, listener.call_count)
+            props["AspireUseCliBundle"] = "false"
+            with self.assertRaises(fixture.FixtureError):
+                instance.capture_aspire_bundle()
+        self.assertNotIn("private diagnostics", "".join(path.read_text() for path in instance.log_directory.iterdir()))
+
+    def test_cli_bundle_refuses_ambiguous_mixed_or_unverified_build_inputs(self):
+        for defect in ("disabled", "mixed-packages", "missing-host", "other-cli", "foreign-root", "untrusted-cli",
+                       "explicit-bundle", "redirected-dcp", "changed-dashboard", "non-executable"):
+            with self.subTest(defect=defect):
+                _, assets, _, binaries, _, cli, props = self.cli_bundle_graph(defect)
+                if defect == "disabled":
+                    props["AspireUseCliBundle"] = "false"
+                elif defect == "mixed-packages":
+                    assets.write_text(json.dumps({"libraries": {"Aspire.Hosting.AppHost/17.0.2": {},
+                        "Aspire.Hosting.Orchestration.linux-x64/17.0.2": {}}}))
+                elif defect == "missing-host":
+                    assets.write_text('{"libraries": {}}')
+                elif defect == "other-cli":
+                    props["_AspireResolvedCliPath"] = str(shutil.copy(cli, cli.with_name("other")))
+                elif defect == "foreign-root":
+                    link = cli.parent.parent / "bundle"
+                    foreign = assets.parent / "foreign/17.0.2_test"
+                    shutil.copytree(link.resolve(), foreign)
+                    link.unlink()
+                    link.symlink_to(foreign)
+                elif defect == "untrusted-cli":
+                    cli.write_bytes(b"replacement")
+                elif defect == "explicit-bundle":
+                    props["AspireCliBundlePath"] = "other"
+                elif defect == "redirected-dcp":
+                    replacement = binaries["dcp"].rename(assets.parent / "dcp")
+                    binaries["dcp"].symlink_to(replacement)
+                elif defect == "changed-dashboard":
+                    binaries["dashboard"].write_bytes(b"other dashboard")
+                else:
+                    binaries["dcp"].chmod(0o600)
+                with self.assertRaises(fixture.FixtureError) as failure:
+                    fixture.aspire_bundle_identity(cli, props, assets)
+                self.assertNotIn("private install", str(failure.exception))
+
+    def test_cli_bundle_rechecks_paths_hashes_and_ancestry_against_prelaunch_selection(self):
+        for defect in ("copied-dcp", "copied-dashboard", "changed-dcp", "changed-dashboard", "changed-restore",
+                       "changed-start", "unbound-controller", "disconnected", "exited-lookalike"):
+            with self.subTest(defect=defect):
+                directory, assets, identities, binaries, process, cli, props = self.cli_bundle_graph(defect)
+                bundle = fixture.aspire_bundle_identity(cli, props, assets)
+                if defect.startswith("copied-"):
+                    role = defect.split("-")[1]
+                    copy = shutil.copy(binaries[role], assets.parent / binaries[role].name)
+                    process(83189 if role == "dashboard" else 87236, 82571, executable=copy)
+                elif defect in ("changed-dcp", "changed-dashboard"):
+                    binaries[defect.split("-")[1]].write_bytes(b"replacement")
+                elif defect == "changed-restore":
+                    assets.write_text(assets.read_text() + "\n")
+                elif defect == "changed-start":
+                    process(82571, 82484, start="1")
+                elif defect == "unbound-controller":
+                    identities = [row for row in identities if row["pid"] != 82571]
+                elif defect == "disconnected":
+                    identities.append(process(90001, 343))
+                else:
+                    shutil.rmtree(directory / "87236")
+                    next(row for row in identities if row["pid"] == 87236)["executable"] = str(assets.parent / "dcp")
+                with self.assertRaises(fixture.FixtureError):
+                    fixture.runtime_host_identity(identities, assets, directory, bundle=bundle)
+
     def test_runtime_host_accepts_one_reparented_multiprocess_dcp_tree_and_preserves_direct_gateway_proof(self):
         directory, assets, identities, executables, _ = self.dcp_runtime_graph("observed-dcp-tree")
         result = fixture.runtime_host_identity(identities, assets, directory)

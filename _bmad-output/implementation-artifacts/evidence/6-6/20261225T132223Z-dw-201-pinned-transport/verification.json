@@ -1,0 +1,217 @@
+{
+  "samples": [
+    {
+      "time": "2026-12-25T13:08:06+00:00",
+      "dapr_exit": 0,
+      "dapr": 0,
+      "aspire_exit": 0,
+      "aspire": 1,
+      "states": [
+        "running"
+      ],
+      "timesheets_matches": 0,
+      "sidecars": 0,
+      "ports": "available",
+      "sample": "global-setup"
+    },
+    {
+      "time": "2026-12-25T13:14:46+00:00",
+      "dapr_exit": 0,
+      "dapr": 0,
+      "aspire_exit": 0,
+      "aspire": 1,
+      "states": [
+        "running"
+      ],
+      "timesheets_matches": 0,
+      "sidecars": 0,
+      "ports": "available",
+      "sample": "global-build"
+    },
+    {
+      "time": "2026-12-25T13:14:50+00:00",
+      "dapr_exit": 0,
+      "dapr": 0,
+      "aspire_exit": 0,
+      "aspire": 1,
+      "states": [
+        "running"
+      ],
+      "timesheets_matches": 0,
+      "sidecars": 0,
+      "ports": "available",
+      "sample": "private-build"
+    },
+    {
+      "time": "2026-12-25T13:22:02+00:00",
+      "dapr_exit": 0,
+      "dapr": 2,
+      "aspire_exit": 0,
+      "aspire": 2,
+      "states": [
+        "running",
+        "running"
+      ],
+      "timesheets_matches": 0,
+      "sidecars": 2,
+      "ports": "available",
+      "sample": "global-before-security-smoke"
+    },
+    {
+      "time": "2026-12-25T13:22:05+00:00",
+      "dapr_exit": 0,
+      "dapr": 2,
+      "aspire_exit": 0,
+      "aspire": 2,
+      "states": [
+        "running",
+        "running"
+      ],
+      "timesheets_matches": 0,
+      "sidecars": 0,
+      "ports": "available",
+      "sample": "private-before-security-smoke"
+    },
+    {
+      "time": "2026-12-25T13:22:17+00:00",
+      "dapr_exit": 0,
+      "dapr": 0,
+      "aspire_exit": 0,
+      "aspire": 1,
+      "states": [
+        "running"
+      ],
+      "timesheets_matches": 0,
+      "sidecars": 0,
+      "ports": "available",
+      "sample": "global-before-security-smoke"
+    },
+    {
+      "time": "2026-12-25T13:22:19+00:00",
+      "dapr_exit": 0,
+      "dapr": 0,
+      "aspire_exit": 0,
+      "aspire": 1,
+      "states": [
+        "running"
+      ],
+      "timesheets_matches": 0,
+      "sidecars": 0,
+      "ports": "available",
+      "sample": "private-before-security-smoke"
+    },
+    {
+      "time": "2026-12-25T13:22:29+00:00",
+      "dapr_exit": 0,
+      "dapr": 0,
+      "aspire_exit": 0,
+      "aspire": 1,
+      "states": [
+        "running"
+      ],
+      "timesheets_matches": 0,
+      "sidecars": 0,
+      "ports": "available",
+      "sample": "global-before-route-catalog"
+    },
+    {
+      "time": "2026-12-25T13:22:31+00:00",
+      "dapr_exit": 0,
+      "dapr": 0,
+      "aspire_exit": 0,
+      "aspire": 1,
+      "states": [
+        "running"
+      ],
+      "timesheets_matches": 0,
+      "sidecars": 0,
+      "ports": "available",
+      "sample": "private-before-route-catalog"
+    },
+    {
+      "time": "2026-12-25T13:22:42+00:00",
+      "dapr_exit": 0,
+      "dapr": 0,
+      "aspire_exit": 0,
+      "aspire": 1,
+      "states": [
+        "running"
+      ],
+      "timesheets_matches": 0,
+      "sidecars": 0,
+      "ports": "available",
+      "sample": "global-final"
+    },
+    {
+      "time": "2026-12-25T13:22:45+00:00",
+      "dapr_exit": 0,
+      "dapr": 0,
+      "aspire_exit": 0,
+      "aspire": 1,
+      "states": [
+        "running"
+      ],
+      "timesheets_matches": 0,
+      "sidecars": 0,
+      "ports": "available",
+      "sample": "private-final"
+    },
+    {
+      "time": "2026-12-25T13:27:01+00:00",
+      "dapr_exit": 0,
+      "dapr": 0,
+      "aspire_exit": 0,
+      "aspire": 1,
+      "states": [
+        "running"
+      ],
+      "timesheets_matches": 0,
+      "sidecars": 0,
+      "ports": "available",
+      "sample": "global-review"
+    },
+    {
+      "time": "2026-12-25T13:27:05+00:00",
+      "dapr_exit": 0,
+      "dapr": 0,
+      "aspire_exit": 0,
+      "aspire": 1,
+      "states": [
+        "running"
+      ],
+      "timesheets_matches": 0,
+      "sidecars": 0,
+      "ports": "available",
+      "sample": "private-review"
+    }
+  ],
+  "runs": {
+    "security-smoke": {
+      "run": "run-ufq_05ur",
+      "started_utc": "2026-12-25T13:22:23Z",
+      "finished_utc": "2026-12-25T13:22:28Z",
+      "exit": 1,
+      "dapr_applications": 0,
+      "aspire_apphosts": 1,
+      "tool_versions_match_inputs": true
+    },
+    "route-catalog": {
+      "run": "run-eiurwy3k",
+      "started_utc": "2026-12-25T13:22:36Z",
+      "finished_utc": "2026-12-25T13:22:41Z",
+      "exit": 1,
+      "dapr_applications": 0,
+      "aspire_apphosts": 1,
+      "tool_versions_match_inputs": true
+    }
+  },
+  "live": "refused before startup",
+  "security_readiness": null,
+  "shared_preservation": null,
+  "activation_binding": null,
+  "serving_readbacks": null,
+  "gateway_replacement": null,
+  "restart_continuity": null,
+  "persisted_journey": null,
+  "running_fixture_cleanup": null
+}

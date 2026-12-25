@@ -61,6 +61,21 @@ CATALOG_RECEIVER_POLICIES = {
 }
 TECHNICAL_RECEIVER_PROFILE = "eventstore-sdk-technical-http-composite-v1"
 TRANSPORT_RUNTIME_SHA256 = "e988a6f53abec017fc9ebcb4f89de9bed11bce005eb49bd8e85e8d3d6adbf488"
+# Linux x64 Aspire.Cli tool packages. Verify all three files from a clean
+# extraction when updating these pins. The two releases share only DCP.
+ASPIRE_BUNDLES = {
+    "17.0.1": {
+        "cli": "f4ab282cb7401593b69a86657b596466240908234e4fdf682a62bbbcb37d5171",
+        "dcp": "6c32c4f5335c61079b1aa282eb64a5dd4ad41fb3ae4430821beca0031cd422f1",
+        "dashboard": "ded62b6679a609a418bef10ba9f2ff13d6903719689d667e447916eaa966ba12",
+    },
+    "17.0.2": {
+        "cli": "e59a6c9629ee0a3a1a35375c1df873b437b05cf17bbf4b7b77b31c9ff2d1461e",
+        "dcp": "6c32c4f5335c61079b1aa282eb64a5dd4ad41fb3ae4430821beca0031cd422f1",
+        "dashboard": "2c336bea6b5d6515fbec1772c5c0e194b1ac730ee57b510c47c1c3a98dc74ab8",
+    },
+}
+HOST_PACKAGES = (("Aspire.Hosting.Orchestration.", "dcp"), ("Aspire.Dashboard.Sdk.", "dashboard"))
 CATALOG_DIAGNOSTIC_CATEGORIES = {
     "finite_operation_unenrolled": "finite-operation-unenrolled",
     "finite_code_changed": "finite-code-changed",
@@ -596,14 +611,61 @@ def recorded_process_exits(identities):
     return {"all_gone": all(row["gone"] for row in exits), "processes": exits}
 
 
-def runtime_host_identity(identities, assets_path, directory=Path("/proc")):
-    """Require the actual fixture-bound DCP and dashboard from restored NuGet assets."""
-    message = "Current NuGet DCP/dashboard process ownership could not be verified"
+def executable_digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def aspire_bundle_identity(cli, properties, assets_path):
+    """Bind the SDK's selection to one pinned CLI installation before launch."""
+    message = "Aspire CLI bundle provenance could not be verified"
     try:
-        assets = json.loads(Path(assets_path).read_text())
+        assets = Path(assets_path).read_bytes()
+        libraries = json.loads(assets)["libraries"]
+        require(isinstance(libraries, dict) and
+                not any(key.startswith(prefix) for prefix, _ in HOST_PACKAGES for key in libraries), message)
+        apphost, = [name for name in libraries if name.startswith("Aspire.Hosting.AppHost/")]
+        require(re.fullmatch(r"Aspire\.Hosting\.AppHost/17\.\d+\.\d+", apphost) and properties["AspireUseCliBundle"] == "true"
+                and properties["AspireCliBundlePath"] == "" and properties["_AspireResolvedCliInvocationMode"] == "Aspire",
+                message)
+        cli = Path(cli).resolve(strict=True)
+        require(Path(properties["_AspireResolvedCliPath"]).resolve(strict=True) == cli
+                and cli.is_file() and os.access(cli, os.X_OK), message)
+        cli_hash = executable_digest(cli)
+        version, = [v for v, pins in ASPIRE_BUNDLES.items() if pins["cli"] == cli_hash]
+        # Both the script install (bin/aspire) and dotnet tool (linux-x64/aspire)
+        # keep the active bundle link next to the executable's parent directory.
+        install = cli.parent.parent
+        root = (install / "bundle").resolve(strict=True)
+        require(root.parent == install / "versions" and root.name.startswith(version + "_"), message)
+        paths = {}
+        for role, prop, relative in (("dcp", "DcpCliPath", "dcp/dcp"),
+                                     ("dashboard", "AspireDashboardPath", "dashboard/Aspire.Dashboard")):
+            path = root / relative
+            require(Path(properties[prop]).resolve(strict=True) == path and path.is_file()
+                    and os.access(path, os.X_OK) and executable_digest(path) == ASPIRE_BUNDLES[version][role], message)
+            paths[role] = hashlib.sha256(os.fsencode(path)).hexdigest()
+        return {"version": version, "sha256": ASPIRE_BUNDLES[version].copy(), "path_sha256": paths,
+                "assets_sha256": hashlib.sha256(assets).hexdigest()}
+    except (OSError, ValueError, KeyError, TypeError):
+        raise FixtureError(message) from None
+
+
+def runtime_host_identity(identities, assets_path, directory=Path("/proc"), *, bundle=None):
+    """Require the actual fixture-bound DCP and dashboard from the selected build."""
+    message = "Current DCP/dashboard process ownership could not be verified"
+    try:
+        raw = Path(assets_path).read_bytes()
+        assets = json.loads(raw)
         expected = {}
-        for prefix, name in (("Aspire.Hosting.Orchestration.", "dcp"), ("Aspire.Dashboard.Sdk.", "dashboard")):
+        if bundle is not None:
+            require(bundle["assets_sha256"] == hashlib.sha256(raw).hexdigest()
+                    and bundle["version"] in ASPIRE_BUNDLES and bundle["sha256"] == ASPIRE_BUNDLES[bundle["version"]], message)
+        for prefix, name in HOST_PACKAGES:
             packages = [key for key in assets["libraries"] if key.startswith(prefix)]
+            if bundle is not None:
+                require(not packages, message)
+                continue
             require(len(packages) == 1, message)
             package, version = packages[0].split("/")
             relative = Path(assets["libraries"][packages[0]]["path"])
@@ -625,11 +687,14 @@ def runtime_host_identity(identities, assets_path, directory=Path("/proc")):
                     row = nodes[row["parent"]]
             return root
 
-        def package_directory(executable, kind):
+        def verify_executable(executable, kind):
+            if bundle is not None:
+                require(hashlib.sha256(os.fsencode(executable)).hexdigest() == bundle["path_sha256"][kind], message)
+                return {"source": "aspire-cli-bundle", "version": bundle["version"]}
             roots = expected[kind][2]
             matching = [root for root in roots if executable.is_relative_to(root)]
             require(len(matching) == 1, message)
-            return matching[0]
+            return {"package": expected[kind][0], "version": expected[kind][1], "package_directory": str(matching[0])}
 
         require(len({row["pid"] for row in identities}) == len(identities), message)
         # Capture metadata identifies required roles before short-lived DCP
@@ -649,12 +714,12 @@ def runtime_host_identity(identities, assets_path, directory=Path("/proc")):
                     break
                 parent = captured_dcp[parent]["parent"]
 
-        found = {name: [] for name in expected}
+        found = {"dcp": [], "dashboard": []}
         exited_workers = []
         hashes = {}
         def record_exited_worker(identity, fields):
             require(identity["pid"] in captured_dcp and identity["pid"] not in critical, message)
-            package_directory(Path(identity["executable"]), "dcp")
+            verify_executable(Path(identity["executable"]), "dcp")
             if fields is not None:
                 require(fields[19] == identity["start"] and fields[0] == "Z", message)
             exited_workers.append({"pid": identity["pid"], "start": identity["start"],
@@ -681,13 +746,14 @@ def runtime_host_identity(identities, assets_path, directory=Path("/proc")):
                 continue
             name = "dcp" if executable.name == "dcp" else "dashboard" if executable.name == "Aspire.Dashboard" else None
             if name:
-                package, version, _ = expected[name]
-                root = package_directory(executable, name)
+                provenance = verify_executable(executable, name)
                 if executable not in hashes:
-                    hashes[executable] = hashlib.sha256(executable.read_bytes()).hexdigest()
+                    hashes[executable] = executable_digest(executable)
+                if bundle is not None:
+                    require(hashes[executable] == bundle["sha256"][name]
+                            and (process / "exe").samefile(executable), message)
                 found[name].append({**identity, "state": fields[0], "executable": str(executable), "parent": int(fields[1]),
-                                    "package": package, "version": version,
-                                    "package_directory": str(root), "sha256": hashes[executable]})
+                                    **provenance, "sha256": hashes[executable]})
         require(len(found["dashboard"]) == 1, message)
         dashboard = found["dashboard"][0]
         dcp = {row["pid"]: row for row in found["dcp"]}
@@ -721,7 +787,7 @@ def runtime_host_diagnostics(identities, assets_path, fixture_directory, directo
     report = {"expected_package_directories": {}, "observed_processes": [], "candidate_processes": []}
     try:
         assets = json.loads(Path(assets_path).read_text())
-        for prefix, name in (("Aspire.Hosting.Orchestration.", "dcp"), ("Aspire.Dashboard.Sdk.", "dashboard")):
+        for prefix, name in HOST_PACKAGES:
             roots = set()
             for package, library in assets["libraries"].items():
                 if package.startswith(prefix):
@@ -2051,6 +2117,10 @@ class IsolatedFixture:
                          for project, record in self.dependency_graph["projects"].items())
             paths = [path.resolve() for path in paths]
         identities["files"] = {str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
+        if self.security_smoke:
+            bundle = self.capture_aspire_bundle()
+            if bundle is not None:
+                identities["aspire_bundle"] = bundle
         if self.catalog_verifier_directory is not None:
             identities["catalog_binding_verifier"] = self.catalog_verifier_manifest()
         return identities
@@ -2163,12 +2233,33 @@ class IsolatedFixture:
         require(self.write_evidence("dependency-graph.json", json.dumps(self.dependency_graph, indent=2) + "\n"),
                 "Dependency graph evidence is incomplete; no resources started")
 
+    def capture_aspire_bundle(self):
+        """Resolve the same Debug AppHost and CLI as the guarded launch, without starting it."""
+        message = "AppHost orchestration selection is unavailable"
+        try:
+            # Keep machine paths and MSBuild diagnostics out of the transcript.
+            result = self.command(["dotnet", "msbuild", str(APPHOST), "-nologo",
+                "-target:SetOrchestrationDiscoveryAttributes,SetDashboardDiscoveryAttributes",
+                "-getProperty:AspireUseCliBundle,AspireCliBundlePath,_AspireResolvedCliInvocationMode,"
+                "_AspireResolvedCliPath,DcpCliPath,AspireDashboardPath",
+                "-p:Configuration=Debug", "-p:UseHexalithProjectReferences=true", "-p:UseNuGetDeps=false",
+                "-m:1", "/nr:false"], cwd=ROOT, env=self.environment, timeout=60)
+            require(result.returncode == 0, message)
+            properties = json.loads(result.stdout)["Properties"]
+            if properties["AspireUseCliBundle"] == "false":
+                require(ET.parse(APPHOST).findtext(".//AspireUseCliBundle") != "true", message)
+                return None
+            return aspire_bundle_identity(shutil.which("aspire", path=self.environment["PATH"]),
+                                          properties, APPHOST.parent / "obj/project.assets.json")
+        except (OSError, ValueError, KeyError, TypeError, ET.ParseError, subprocess.TimeoutExpired):
+            raise FixtureError(message) from None
+
     def verify_security_runtime(self):
         """Verify owned current-graph services after Aspire readiness, without disclosing secrets."""
         identities = self.resource_check(self.scratch, self.placement, self.scheduler)
         assets_path = APPHOST.parent / "obj/project.assets.json"
         try:
-            host = runtime_host_identity(identities, assets_path)
+            host = runtime_host_identity(identities, assets_path, bundle=(self.source_before or {}).get("aspire_bundle"))
         except FixtureError:
             try:
                 diagnostic = runtime_host_diagnostics(identities, assets_path, self.scratch)
@@ -2871,7 +2962,8 @@ class IsolatedFixture:
         try:
             identities = self.resource_check(self.scratch, self.placement, self.scheduler)
             diagnostic["stage"] = "runtime_host_identity"
-            host = runtime_host_identity(identities, APPHOST.parent / "obj/project.assets.json")
+            host = runtime_host_identity(identities, APPHOST.parent / "obj/project.assets.json",
+                                         bundle=(self.source_before or {}).get("aspire_bundle"))
         except (FixtureError, OSError, KeyboardInterrupt):
             diagnostic["observation_completed_unix_ns"] = time.time_ns()
             self.retain_dashboard_failure(diagnostic, "post-journey")
@@ -3805,7 +3897,7 @@ def main():
     parser.add_argument("--public-port", type=public_port_argument, default=8080,
                         help="Local public listener (default: 8080); internal and gateway ports stay fixed")
     parser.add_argument("--security-smoke", action="store_true",
-                        help="Explicitly qualify generated Keycloak credentials and current NuGet runtime ownership")
+                        help="Explicitly qualify generated Keycloak credentials and current Aspire runtime ownership")
     parser.add_argument("--route-catalog", action="store_true",
                         help="Compose the SDK catalog over this run's fresh private Redis and receiver policies")
     arguments = parser.parse_args()

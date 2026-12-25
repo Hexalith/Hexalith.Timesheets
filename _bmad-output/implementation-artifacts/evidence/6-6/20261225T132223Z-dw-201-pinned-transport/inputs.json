@@ -1,0 +1,45 @@
+{
+  "timesheets": "0417ac7cd3acd84780b7d4a82db76b355bf1f13f",
+  "direct_revisions": {
+    "Hexalith.AI.Tools": "ec121ae9d1755df64cffbf924e2a7ce65ee78936",
+    "Hexalith.Builds": "456508ed108cca32a0ddbae7db6504897e6b1447",
+    "Hexalith.CiCd": "75a9718f2e20c3e0e1dfe24b10fd5720c5606fdf",
+    "Hexalith.Commons": "497242b048c2de0bdb46540b5e524f04878d5501",
+    "Hexalith.Conversations": "b54c59de1fa42759ab9ee77b3031e5de0b544be2",
+    "Hexalith.EventStore": "c5ff8cf3716492902290dd5b26324189b022799f",
+    "Hexalith.FrontComposer": "20873a5c111ed60becfecff0f0994ee12e56f7e1",
+    "Hexalith.McpCli": "7c719a2e360b20b41d241e078b06b6ac1a80d9ed",
+    "Hexalith.Parties": "eaf40cd915c66b7a350e5fa38a787d48d1a50f90",
+    "Hexalith.Platform": "ff25fe9ca07d2a6b7afed1c48d07bacdd1f1e79d",
+    "Hexalith.PolymorphicSerializations": "6f4aa19b6440584e11e4524de5edb8e1a1e2498e",
+    "Hexalith.Projects": "7444f1b15ac73b482898ee49727529bcf70919c2",
+    "Hexalith.Tenants": "1754888afbd18955e43929aa104b068b46a846f4",
+    "Hexalith.Works": "85ab423ac42fe6019531604e2186550f3417adb6"
+  },
+  "configuration": "Debug/source",
+  "dotnet_sdk": "11.0.101",
+  "apphost_sdk": "Aspire.AppHost.Sdk/17.0.2",
+  "aspire_use_cli_bundle": "true",
+  "restored_apphost": [
+    "Aspire.Hosting.AppHost/17.0.2",
+    "Hexalith.EventStore.Aspire/7.6.0"
+  ],
+  "security_ownership_package_counts": {
+    "Aspire.Hosting.Orchestration.": 0,
+    "Aspire.Dashboard.Sdk.": 0
+  },
+  "aspire_cli": "17.0.1+81f56a6b6c58135826723e0e84426b2c42efcfe6",
+  "aspire_cli_sha256": "f4ab282cb7401593b69a86657b596466240908234e4fdf682a62bbbcb37d5171",
+  "docker_server": "29.10.2",
+  "dapr_versions": [
+    "CLI version: 1.18.2",
+    "Runtime version: 1.18.7"
+  ],
+  "daprd_version": "1.18.7",
+  "daprd_sha256": "e988a6f53abec017fc9ebcb4f89de9bed11bce005eb49bd8e85e8d3d6adbf488",
+  "dapr_cli_sha256": "43429557ff18a7230737b945699417ec391ad41bd431244c175b79ab3c904ce5",
+  "runtime_lock_sha256": "326a24228313b4f76428f3091bfa449ba00c6a37fc4bdca55fb78409ab433238",
+  "original_profile_prerequisite_check": "passed offline",
+  "machine_binary_checksums_unchanged": true,
+  "runner_sha256": "01f597da5659bdf446ef8aeb1661f9fce959b92e18565ce05672c20435dc1fe7"
+}

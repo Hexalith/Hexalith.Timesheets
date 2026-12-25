@@ -1,0 +1,45 @@
+{
+  "versions": [
+    {
+      "version": "17.0.1",
+      "sha256": {
+        "cli": "f4ab282cb7401593b69a86657b596466240908234e4fdf682a62bbbcb37d5171",
+        "dcp": "6c32c4f5335c61079b1aa282eb64a5dd4ad41fb3ae4430821beca0031cd422f1",
+        "dashboard": "ded62b6679a609a418bef10ba9f2ff13d6903719689d667e447916eaa966ba12"
+      },
+      "path_sha256": {
+        "dcp": "eb248dad65e031bc1c4ed96f8aea6360f8d2d830ac451d4974f190a1d1276a03",
+        "dashboard": "61bf225f806b375c14afb36874c4f199838a1a9c0d95c0f36c13050443761063"
+      },
+      "assets_sha256": "714bbd9f2a6a0f37edfa4f6b9bbc922b744ab1ae12f921ef01a6d60d089dccaf"
+    },
+    {
+      "version": "17.0.2",
+      "sha256": {
+        "cli": "e59a6c9629ee0a3a1a35375c1df873b437b05cf17bbf4b7b77b31c9ff2d1461e",
+        "dcp": "6c32c4f5335c61079b1aa282eb64a5dd4ad41fb3ae4430821beca0031cd422f1",
+        "dashboard": "2c336bea6b5d6515fbec1772c5c0e194b1ac730ee57b510c47c1c3a98dc74ab8"
+      },
+      "path_sha256": {
+        "dcp": "a936f48f9c912ba3acf6a1183f3bfcf845d146da605e36e217e873368dd4a404",
+        "dashboard": "00ede3e34ee4d0dc6771223a58a23232f4cb4178eb85654a0c2c690b28b73e66"
+      },
+      "assets_sha256": "714bbd9f2a6a0f37edfa4f6b9bbc922b744ab1ae12f921ef01a6d60d089dccaf"
+    }
+  ],
+  "probe_results": [
+    "17.0.1 actual SDK selection and real binaries, simulated process graph accepted, other dashboard refused",
+    "17.0.2 actual SDK selection and real binaries, simulated process graph accepted, other dashboard refused"
+  ],
+  "ownership_tests_passed": [
+    "test_cli_bundle_binds_sdk_selection_and_exact_process_tree_without_nuget_fallback",
+    "test_cli_bundle_rechecks_paths_hashes_and_ancestry_against_prelaunch_selection",
+    "test_cli_bundle_refuses_ambiguous_mixed_or_unverified_build_inputs",
+    "test_current_runtime_requires_unique_bound_nuget_dcp_and_dashboard",
+    "test_runtime_host_accepts_one_reparented_multiprocess_dcp_tree_and_preserves_direct_gateway_proof",
+    "test_runtime_host_allows_only_proven_exited_noncritical_dcp_workers",
+    "test_runtime_host_failure_retains_allowlisted_bound_and_unbound_candidate_diagnostics",
+    "test_runtime_host_rejects_disconnected_wrong_package_stale_and_unbound_critical_roles",
+    "test_security_smoke_checks_the_same_sdk_bundle_before_and_after_the_journey"
+  ]
+}
