@@ -1,0 +1,95 @@
+{
+  "timesheets": "800320014f073f76c8eaf97cb5a0f99be36fc2cf",
+  "eventstore": "7642e92e54ded6f5337a0ab8f86929b34c1ce515",
+  "direct_gitlinks_matched": 14,
+  "dotnet_sdk": "11.0.101",
+  "aspire_cli": "17.0.1+81f56a6b6c58135826723e0e84426b2c42efcfe6",
+  "preflight_samples": [
+    {
+      "sample": "before",
+      "utc": "2026-12-25T00:47:19+00:00",
+      "aspire_count": 1,
+      "running": 1,
+      "fixture_matches": 0,
+      "dapr_count": 0
+    },
+    {
+      "sample": "after",
+      "utc": "2026-12-25T00:47:30+00:00",
+      "aspire_count": 1,
+      "running": 1,
+      "fixture_matches": 0,
+      "dapr_count": 0
+    }
+  ],
+  "runs": {
+    "security-smoke": {
+      "run": "run-ya0knmy7",
+      "started_utc": "2026-12-25T00:47:19Z",
+      "ended_utc": "2026-12-25T00:47:23Z",
+      "exit": 1,
+      "dapr_applications": 0,
+      "aspire_apphosts": 1
+    },
+    "route-catalog": {
+      "run": "run-anmai0ck",
+      "started_utc": "2026-12-25T00:47:23Z",
+      "ended_utc": "2026-12-25T00:47:27Z",
+      "exit": 1,
+      "dapr_applications": 0,
+      "aspire_apphosts": 1
+    }
+  },
+  "live_receiver_admission": "unobserved",
+  "shared_baseline": "not reached",
+  "gateway_restart": "not reached",
+  "offline": {
+    "mode": "Debug/source",
+    "restore_exit": 0,
+    "solution_build_exit": 0,
+    "warnings": 0,
+    "errors": 0,
+    "guards_exit": 0,
+    "configuration_checks": 59,
+    "endpoint_model_checks": 3,
+    "security_opt_in_checks": 3,
+    "construction_checks": 2,
+    "passed_catalog_cases": {
+      "ComposedCatalogRequiresEveryInstalledOwnerAndMatchingReceiver": 1,
+      "AppHostSplitOwnerPreparationNamesComposedHostDeclarationsAndServerAdapters": 1,
+      "ConfiguredHostEnrollsCompleteOwnerInSdkDevelopmentBootstrap": 1,
+      "FixtureCatalogRefusesUnboundProjectionWithoutWritingState": 11,
+      "FixtureCatalogActivationRejectsChangedOwnerInventoryWithoutStateWrite": 3
+    },
+    "passed_runner_tests": [
+      "test_every_running_apphost_refuses_preflight",
+      "test_existing_exact_apphost_is_not_stopped",
+      "test_catalog_admission_evidence_retains_counts_without_foreign_inventory_rows",
+      "test_catalog_technical_membership_requires_complete_exact_gateway_witnesses",
+      "test_catalog_capture_binds_sidecar_configs_to_one_receipt_directory_and_sanitizes_json",
+      "test_both_runtime_drivers_refuse_contention_before_creating_infrastructure",
+      "test_oversized_shared_redis_refuses_before_lua_and_retains_sanitized_receipt"
+    ],
+    "sdk_owner_preparation_exit": 0,
+    "prepared_inventory": "prepared-owner.json",
+    "input_sha256": {
+      "src/Hexalith.Timesheets.AppHost/bin/Debug/net11.0/Hexalith.Timesheets.AppHost.dll": "24c881112f68a64a85024a09da11336e4fd6d0dc96f9921c04acb180a76b375a",
+      "src/Hexalith.Timesheets/bin/Debug/net11.0/Hexalith.Timesheets.dll": "5007f0c3a3cc995a6c107c2f62ca3273bde90ff850e39fa05870443cbbb110aa",
+      "src/Hexalith.Timesheets/bin/Debug/net11.0/Hexalith.Timesheets.Server.dll": "07aab1ebb7c91caf30f2c589815620f9b2c669628c85b7ac4ef6f771ebd98a02",
+      "src/Hexalith.Timesheets/bin/Debug/net11.0/Hexalith.Timesheets.Projections.dll": "c3867fcc8a66181a92d7d56d701bf8aff2815c056aa53412732fc2ec5b4e7604",
+      "tests/Hexalith.Timesheets.IntegrationTests/bin/Debug/net11.0/Hexalith.Timesheets.IntegrationTests.dll": "601639508256805a4825cb625c78ef6184ed7950b032357c0b135fda983135d3",
+      "scripts/run_isolated_magic_link_dapr.py": "01f597da5659bdf446ef8aeb1661f9fce959b92e18565ce05672c20435dc1fe7",
+      "scripts/local_runtime_admission.py": "c5922d5547fa795a28e498855c3522648706b0efdc364b6da88946d35a80a006"
+    }
+  },
+  "receipt_sha256": {
+    "prepared-owner.json": "38cb0152b7b97b4cc47c1ceb43a67469f9a44bb25242e43017bfa68178113fa3",
+    "security-smoke/admission.json": "288988fe5b328411a86e4bf691dade8d49b395049a34b4e33806c9d1e4fe5c2d",
+    "security-smoke/cleanup.json": "aaca30447f85981af4053492f9869349d1e11587aee4491e16156d9bf24366ad",
+    "route-catalog/admission.json": "288988fe5b328411a86e4bf691dade8d49b395049a34b4e33806c9d1e4fe5c2d",
+    "route-catalog/cleanup.json": "aaca30447f85981af4053492f9869349d1e11587aee4491e16156d9bf24366ad"
+  },
+  "dapr_cli": "1.19.1",
+  "dapr_runtime": "1.19.3",
+  "docker_server": "29.10.2"
+}

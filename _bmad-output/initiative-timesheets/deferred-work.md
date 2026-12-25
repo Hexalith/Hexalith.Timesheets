@@ -14,7 +14,7 @@ The [receiver](../../src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkEventSto
 
 **DW-195 is done locally.** [Story 3.12 verification and review](tickets/epic-external-contributor-confirmation/tickets/story-retry-confirmation-after-a-retained-terminal-decision-plan.md#local-acceptance-decision) covered concurrent retries after restart, absent status, and lost duplicate and successor replies. The actor retained one confirmation. Authorized replay recovered the same owner event without another submission. Both configurations passed the confirmation, authorization and recording regressions. The fixture uses an in-process handler and actor with an adapted gateway and in-memory stores. Installed transport remains unqualified.
 
-**[DW-201, split-owner AppHost admission](#dw-201-verify-split-owner-apphost-admission-for-the-current-catalog) remains open.** Both configurations passed the 17 in-process catalog cases. The [isolated fixture](../../scripts/run_isolated_magic_link_dapr.py) detected another running AppHost and stopped both checks at preflight. The two hosts still need to demonstrate admission of 12 commands, one query and five projections on idle infrastructure.
+**[DW-201, split-owner AppHost admission](#dw-201-verify-split-owner-apphost-admission-for-the-current-catalog) remains open.** [SDK preparation](../implementation-artifacts/evidence/6-6/20261225-dw-201-split-owner-admission/README.md) verified all 12 commands, one query and five projections before startup. Both isolated checks again refused to start while another AppHost was running. Live admission by EventStore and Timesheets remains unverified.
 
 ### Replay contracts on 2026-12-20
 
@@ -2079,14 +2079,16 @@ severity: medium
 reason: The disposable split-owner probe predates the 16-route Story 6.7 inventory and the current isolated runtime lane must validate the complete catalog.
 status: open
 
-disposition: Blocked at idle preflight on 2026-12-25. The [catalog tests](../../tests/Hexalith.Timesheets.IntegrationTests/MagicLinkConfirmationHttpBoundaryTests.RouteCatalog.cs) passed all 17 cases in Debug/source and Release/package with EventStore 7.6.0. They checked the compiled host declarations, Server adapters and all 18 routes, including both period commands. Live admission remains unverified.
+disposition: Blocked at idle preflight on 2026-12-25. The earlier [catalog tests](../../tests/Hexalith.Timesheets.IntegrationTests/MagicLinkConfirmationHttpBoundaryTests.RouteCatalog.cs) passed all 17 cases in Debug/source and Release/package with EventStore 7.6.0. The [fresh Debug/source check](../implementation-artifacts/evidence/6-6/20261225-dw-201-split-owner-admission/README.md) passed the same 17 cases, the AppHost configuration guards and seven runner tests. SDK preparation matched 12 Server adapters and all 18 operations and receiver methods, including both period commands, the approved-time ledger query and five projections.
 
-With Aspire CLI 17.0.1, the following commands each exited 1 with `An AppHost is already running; no AppHost started`. The log paths refer to the local job evidence directory. No existing host was stopped.
+With Aspire CLI 17.0.1, the following commands each exited 1 with `An AppHost is already running; no AppHost started`. Both [run records](../implementation-artifacts/evidence/6-6/20261225-dw-201-split-owner-admission/verification.json) show zero Dapr applications and one AppHost. Neither attempt created infrastructure or tried to start the fixture. Both finalizers completed. No existing host was stopped.
 
 - `python3 scripts/run_isolated_magic_link_dapr.py --security-smoke --log-directory "$logs/security-smoke"`
 - `python3 scripts/run_isolated_magic_link_dapr.py --route-catalog --log-directory "$logs/route-catalog"`
 
-Repeat both checks on idle infrastructure. This run stopped before the shared Redis observation that blocked the previous security smoke. Keep that check and the independent deployment gates in place.
+The [02:43 UTC retry](../implementation-artifacts/evidence/6-6/20261225T024354Z-dw-201-idle-preflight/dw-201-result.md) stopped at different guards. The security smoke found eight Dapr applications. The separate catalog run found no Dapr applications and one other AppHost. Both exited 1 before startup. The SDK again prepared all 18 routes offline. Check the pinned Dapr 1.18.7 runtime before retrying. The default 1.19.3 binary failed the original profile's offline prerequisite check.
+
+Repeat both checks on idle infrastructure. Retain the matching serving generation and epoch, the SDK binding, all 12 EventStore admission policies and all 18 Timesheets targets. The security smoke still needs the shared Redis observation that blocked an earlier run. Keep the Platform 4.14 staging and deployment hold, independent gates and launch **FAIL**.
 
 ### DW-202: Stop status polling on definitive gateway submit refusals
 

@@ -1,0 +1,39 @@
+{
+  "scope": "Offline SDK prerequisite checks only",
+  "lock": "references/Hexalith.EventStore/deploy/dapr/qualification/runtime-lock.json",
+  "lock_sha256": "326a24228313b4f76428f3091bfa449ba00c6a37fc4bdca55fb78409ab433238",
+  "fixture_default": {
+    "default_profile": "1.18.7",
+    "profiles": [
+      {
+        "version": "1.18.7",
+        "runtime_matches": false,
+        "cli_matches": false,
+        "result": "Development transport requires the checksum-pinned executable runtime."
+      },
+      {
+        "version": "1.19.3",
+        "runtime_matches": true,
+        "cli_matches": true,
+        "result": "passed"
+      }
+    ]
+  },
+  "separate_local_installation": {
+    "default_profile": "1.18.7",
+    "profiles": [
+      {
+        "version": "1.18.7",
+        "runtime_matches": true,
+        "cli_matches": true,
+        "result": "passed"
+      },
+      {
+        "version": "1.19.3",
+        "runtime_matches": false,
+        "cli_matches": false,
+        "result": "Development transport requires the checksum-pinned executable runtime."
+      }
+    ]
+  }
+}

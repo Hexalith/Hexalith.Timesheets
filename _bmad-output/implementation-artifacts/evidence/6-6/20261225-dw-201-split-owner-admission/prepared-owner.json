@@ -1,0 +1,134 @@
+{
+  "configuration": "Debug",
+  "sdk": "11.0.101",
+  "framework": "net11.0",
+  "declaration_assembly": "Hexalith.Timesheets.dll",
+  "declaration_sha256": "5007f0c3a3cc995a6c107c2f62ca3273bde90ff850e39fa05870443cbbb110aa",
+  "adapter_assembly": "Hexalith.Timesheets.Server.dll",
+  "adapter_sha256": "07aab1ebb7c91caf30f2c589815620f9b2c669628c85b7ac4ef6f771ebd98a02",
+  "commands": [
+    "timesheets-admit-timesheet-period-operation",
+    "timesheets-commit-approved-time-export",
+    "timesheets-commit-magic-link-issue",
+    "timesheets-commit-magic-link-transition",
+    "timesheets-commit-magic-link-use",
+    "timesheets-commit-project-time-entry-approve",
+    "timesheets-commit-project-time-entry-correct",
+    "timesheets-commit-project-time-entry-record",
+    "timesheets-commit-project-time-entry-submit",
+    "timesheets-commit-time-entry-confirmation",
+    "timesheets-commit-time-entry-record",
+    "timesheets-commit-timesheet-period-effect"
+  ],
+  "methods": 18,
+  "routes": [
+    {
+      "id": "timesheets-admit-timesheet-period-operation",
+      "kind": "command",
+      "method": "process",
+      "operation": "93f7885ca337ac3b88da9822b96fbe5fbc079e80046a35169da120698c60f649"
+    },
+    {
+      "id": "timesheets-approved-time-ledger",
+      "kind": "projection",
+      "method": "project/v2",
+      "operation": "fc1866326fc0740b16ede8e1603eaafb099df9e2ee898bae7cd1560158535fde"
+    },
+    {
+      "id": "timesheets-commit-approved-time-export",
+      "kind": "command",
+      "method": "process",
+      "operation": "b83fea6ca45719e81450d997f752e62532af16c8bba295b9df611e6ef2d49459"
+    },
+    {
+      "id": "timesheets-commit-magic-link-issue",
+      "kind": "command",
+      "method": "process",
+      "operation": "55d080a9f69b42892c4947d8083720a99a556a307493536e32cdf166cb803165"
+    },
+    {
+      "id": "timesheets-commit-magic-link-transition",
+      "kind": "command",
+      "method": "process",
+      "operation": "d34eddc6890afbf56e020362e50b4e0a566143d2550303702eb8bbce5fe0073a"
+    },
+    {
+      "id": "timesheets-commit-magic-link-use",
+      "kind": "command",
+      "method": "process",
+      "operation": "3742b38b2f08b33db48943f9ae479d0938688c05de0052e0941547bb94f32825"
+    },
+    {
+      "id": "timesheets-commit-project-time-entry-approve",
+      "kind": "command",
+      "method": "process",
+      "operation": "8cfdac4594e8dfa4988be4779a2ed02a26ad62abf7ac1a256086aeeb31cec424"
+    },
+    {
+      "id": "timesheets-commit-project-time-entry-correct",
+      "kind": "command",
+      "method": "process",
+      "operation": "3ee70d563fa417700d22a056d17231c8b0642b28c423724524daca4b75085ee9"
+    },
+    {
+      "id": "timesheets-commit-project-time-entry-record",
+      "kind": "command",
+      "method": "process",
+      "operation": "6b93ef0330681a0b34ddb8ffa84b26d7ca1c09d3eef9326bd06586d578a91280"
+    },
+    {
+      "id": "timesheets-commit-project-time-entry-submit",
+      "kind": "command",
+      "method": "process",
+      "operation": "863892f4e4b64bb8dc5541a8a3bcde57b73452bfdfc86d38330167460ab4bbff"
+    },
+    {
+      "id": "timesheets-commit-time-entry-confirmation",
+      "kind": "command",
+      "method": "process",
+      "operation": "0560c6e09e55aef8e3639751613ea3c683b3ef1dabba86255ff40cb1753c584c"
+    },
+    {
+      "id": "timesheets-commit-time-entry-record",
+      "kind": "command",
+      "method": "process",
+      "operation": "de06fb7a4e36f8030aa714b00857914aa37f0ce845fc68fbff80df6d1e2e3321"
+    },
+    {
+      "id": "timesheets-commit-timesheet-period-effect",
+      "kind": "command",
+      "method": "process",
+      "operation": "9d2abcfd936bc21bcf95b83e02ded1552cce058d48e98b4edeca5e0122c146c9"
+    },
+    {
+      "id": "timesheets-magic-link-confirmation-capabilities",
+      "kind": "projection",
+      "method": "project/v2",
+      "operation": "2bb7ed776a25c71a3043dabfb32270696506fc7b60c031493a483ffab44ea2bb"
+    },
+    {
+      "id": "timesheets-magic-link-token-hash-capability-index",
+      "kind": "projection",
+      "method": "project/v2",
+      "operation": "0f61c325a1e5d4d2a3aafa52a3d9adc7dbdeb6b3b58bcb7bedbef8be87647e54"
+    },
+    {
+      "id": "timesheets-query-approved-time-ledger",
+      "kind": "query",
+      "method": "query",
+      "operation": "6486ecacee63ce837abcfdb785fecf449faad65ba8d45f529c1f7e14923777bd"
+    },
+    {
+      "id": "timesheets-tenant-activity-type-catalog",
+      "kind": "projection",
+      "method": "project/v2",
+      "operation": "29df0b1757e91dcabe3c84bca6e86069c1a382cc591540f7b8148c1feb5f0109"
+    },
+    {
+      "id": "timesheets-time-entry-evidence",
+      "kind": "projection",
+      "method": "project/v2",
+      "operation": "90f99830e37d5d8d2f5f86725b5c2d422ece4f641a85fd59b7e10123693041e2"
+    }
+  ]
+}

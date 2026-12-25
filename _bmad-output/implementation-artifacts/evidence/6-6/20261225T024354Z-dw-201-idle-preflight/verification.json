@@ -1,0 +1,85 @@
+{
+  "samples": [
+    {
+      "sample": "setup",
+      "utc": "2026-12-25T02:43:06+00:00",
+      "aspire_count": 2,
+      "running": 2,
+      "fixture_matches": 0,
+      "dapr_count": 9,
+      "visible_sidecars": 9
+    },
+    {
+      "sample": "before-security-smoke",
+      "utc": "2026-12-25T02:43:54+00:00",
+      "aspire_count": 2,
+      "running": 2,
+      "fixture_matches": 0,
+      "dapr_count": 8,
+      "visible_sidecars": 8
+    },
+    {
+      "sample": "before-route-catalog",
+      "utc": "2026-12-25T02:44:11+00:00",
+      "aspire_count": 1,
+      "running": 1,
+      "fixture_matches": 0,
+      "dapr_count": 0,
+      "visible_sidecars": 0
+    },
+    {
+      "sample": "after-route-catalog",
+      "utc": "2026-12-25T02:44:17+00:00",
+      "aspire_count": 1,
+      "running": 1,
+      "fixture_matches": 0,
+      "dapr_count": 0,
+      "visible_sidecars": 0
+    },
+    {
+      "sample": "final",
+      "utc": "2026-12-25T02:48:57+00:00",
+      "aspire_count": 2,
+      "running": 2,
+      "fixture_matches": 0,
+      "dapr_count": 6,
+      "visible_sidecars": 6
+    }
+  ],
+  "runs": {
+    "security-smoke": {
+      "run": "run-5srzqmwp",
+      "started_utc": "2026-12-25T02:43:54Z",
+      "ended_utc": "2026-12-25T02:43:56Z",
+      "exit": 1,
+      "dapr_applications": 8,
+      "aspire_apphosts": null
+    },
+    "route-catalog": {
+      "run": "run-mu9f70fw",
+      "started_utc": "2026-12-25T02:44:11Z",
+      "ended_utc": "2026-12-25T02:44:14Z",
+      "exit": 1,
+      "dapr_applications": 0,
+      "aspire_apphosts": 1
+    }
+  },
+  "live": {
+    "port checks": "not reached",
+    "shared baseline and preservation": "not reached",
+    "security readiness": "not reached",
+    "SDK activation binding": "not reached",
+    "EventStore policies": "not reached",
+    "Timesheets targets": "not reached",
+    "generation and epoch": "not reached",
+    "gateway restart": "not reached",
+    "persisted journey": "not reached"
+  },
+  "additional_checks": {
+    "command": "python3 -m unittest discover -s scripts -p test_isolated_magic_link_dapr.py -v",
+    "exit": 0,
+    "passed": 273,
+    "failed": 0,
+    "skipped": 0
+  }
+}
