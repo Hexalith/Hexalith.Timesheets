@@ -159,7 +159,7 @@ public sealed class TimeEntryConfirmationSubmissionService(
             }
 
             CommandStatusQueryResponse? status = observation.Status;
-            if (status is null
+            if (status is null || status.CorrelationId != messageId
                 || status.Status is nameof(CommandStatus.PublishFailed) or nameof(CommandStatus.TimedOut))
             {
                 return RecordAndReturn(false, ExternalConfirmationLog.IndeterminateCommit);
@@ -210,13 +210,18 @@ public sealed class TimeEntryConfirmationSubmissionService(
                 // permits asking EventStore to check its immutable, receiver-issued evidence.
                 if (!refreshedDecision.WasDispatched
                     || refreshedDecision.DomainResult?.Events is not [TimeEntryContributorConfirmed]
-                    || !(observation.WasCompletedAtPreflight || observation.ReplayedNoOp)
-                    || status.CorrelationId != messageId)
+                    || !(observation.WasCompletedAtPreflight || observation.ReplayedNoOp))
                 {
                     return RecordAndReturn(false, ExternalConfirmationLog.PolicyRefusal);
                 }
 
-                status = await _durableSubmission.RetryConfirmationAsync(messageId, intent, deadline.Token).ConfigureAwait(false);
+                observation = await _durableSubmission.RetryConfirmationAsync(messageId, intent, deadline.Token).ConfigureAwait(false);
+                if (observation.SubmitRefused)
+                {
+                    return RecordAndReturn(false, ExternalConfirmationLog.PolicyRefusal);
+                }
+
+                status = observation.Status;
                 if (status?.MessageId is string execution && (IsRejectedStatus(
                         status, execution, context.Tenant.TenantId, command.TimeEntryId.Value)
                     || IsCompletedNoOpStatus(status, execution, context.Tenant.TenantId, command.TimeEntryId.Value)))

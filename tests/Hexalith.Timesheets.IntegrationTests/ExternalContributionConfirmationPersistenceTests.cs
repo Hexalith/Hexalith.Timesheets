@@ -68,13 +68,16 @@ public sealed class ExternalContributionConfirmationPersistenceTests
     private static readonly DateTimeOffset BaseUtc = new(2026, 11, 20, 12, 0, 0, TimeSpan.Zero);
 
     [Theory]
-    [InlineData(TimesheetsDenialCategory.UnavailableSiblingAuthority, false, false)]
-    [InlineData(TimesheetsDenialCategory.StaleProjection, true, false)]
-    [InlineData(TimesheetsDenialCategory.UnavailableSiblingAuthority, false, true)]
-    [InlineData(TimesheetsDenialCategory.NonMember, false, false)]
-    [InlineData(TimesheetsDenialCategory.AmbiguousAuthority, true, false)]
+    [InlineData(TimesheetsDenialCategory.UnavailableSiblingAuthority, false, false, false)]
+    [InlineData(TimesheetsDenialCategory.StaleProjection, true, false, false)]
+    [InlineData(TimesheetsDenialCategory.UnavailableSiblingAuthority, false, true, false)]
+    [InlineData(TimesheetsDenialCategory.UnavailableSiblingAuthority, true, true, false)]
+    [InlineData(TimesheetsDenialCategory.UnavailableSiblingAuthority, false, false, true)]
+    [InlineData(TimesheetsDenialCategory.StaleProjection, true, false, true)]
+    [InlineData(TimesheetsDenialCategory.NonMember, false, false, false)]
+    [InlineData(TimesheetsDenialCategory.AmbiguousAuthority, true, false, false)]
     public async Task RetainedReceiverDecisionRequiresExplicitProofAndOneAuthorizedSuccessor(
-        TimesheetsDenialCategory denial, bool restart, bool loseReply)
+        TimesheetsDenialCategory denial, bool restart, bool loseReply, bool legacyNoOp)
     {
         var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
         var id = new TimeEntryId("retained-confirmation");
@@ -88,9 +91,12 @@ public sealed class ExternalContributionConfirmationPersistenceTests
             client, "/api/timesheets/external-contributions/", RecordCommand(id));
         recorded.StatusCode.ShouldBe(HttpStatusCode.Accepted);
         first.ReceiverDenial = denial;
+        first.LegacyConfirmationReceiver = legacyNoOp;
         using HttpResponseMessage denied = await first.PostWorkloadAsync(client, route, command);
         denied.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        first.ConfirmationReceipts.Count.ShouldBe(1);
+        first.ConfirmationReceipts.ShouldHaveSingleItem().ShouldBe(logical);
+        EventEnvelope recordedEvent = (await first.ActorEventsAsync("tenant-1", id.Value)).ShouldHaveSingleItem();
+        recordedEvent.EventTypeName.ShouldBe(typeof(StoredTimeEntryRecorded).FullName);
         CommandStatusRecord status = (await first.ReadStatusAsync("tenant-1", logical)).ShouldNotBeNull();
         status.Status.ShouldBe(CommandStatus.Completed);
         status.EventCount.ShouldBe(0);
@@ -99,25 +105,55 @@ public sealed class ExternalContributionConfirmationPersistenceTests
         prior.Disposition.ShouldBe(IdempotencyRecordDisposition.Terminal);
         prior.EventCount.ShouldBe(0);
         first.ReceiverDenial = null;
+        first.LegacyConfirmationReceiver = false;
         first.AllowAuthorization = false;
         int submissions = first.BoundaryCalls.Submissions;
         using HttpResponseMessage revoked = await first.PostWorkloadAsync(client, route, command);
         revoked.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        first.BoundaryCalls.Submissions.ShouldBe(submissions);
         first.AllowAuthorization = true;
+        string category = typeof(TimeEntryConfirmationSubmissionService).FullName!;
+        int beforeForeign = first.Logs.MessagesFor(category).Length;
+        first.SetSignedBindings("timesheets", "party-1", extraBindings: new()
+        {
+            [EventStoreWorkloadAuthenticationDefaults.TenantBindingClaimType] = "tenant-2"
+        });
+        using HttpResponseMessage foreign = await first.PostWorkloadAsync(client, route, command);
+        foreign.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        string body = await foreign.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        body.ShouldContain("External contribution request was not accepted.");
+        body.ShouldNotContain("tenant-2");
+        AssertLogHasNoProtectedData(body, "tenant-1", "party-1", id.Value, command.Source);
+        storage.ContainsKey(("tenant-2", id.Value)).ShouldBeFalse();
+        first.BoundaryCalls.Submissions.ShouldBe(submissions);
+        string refusal = first.Logs.MessagesFor(category).Skip(beforeForeign).ShouldHaveSingleItem();
+        refusal.ShouldContain("outcome=policy-refusal");
+        refusal.ShouldNotContain("tenant-2");
+        AssertLogHasNoProtectedData(refusal, "tenant-1", "party-1", id.Value, command.Source);
+        first.SetSignedBindings("timesheets", "party-1");
 
         using var fresh = restart ? new ComposedConfirmationHost(storage) { UseSubmitHandler = true } : null;
         ComposedConfirmationHost host = fresh ?? first;
         using HttpClient next = host.CreateClient();
         if (restart) (await host.ReadStatusAsync("tenant-1", logical)).ShouldBeNull();
         host.Clock.UtcNow = BaseUtc.AddMinutes(5);
+        if (restart && loseReply)
+        {
+            // The first acknowledgement after status loss belongs to the original duplicate.
+            host.LoseNextSubmitAck = true;
+            using HttpResponseMessage lostDuplicate = await host.PostWorkloadAsync(next, route, command);
+            lostDuplicate.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            host.ConfirmationReceipts.ShouldBeEmpty();
+            CommandStatusRecord repaired = (await host.ReadStatusAsync("tenant-1", logical)).ShouldNotBeNull();
+            repaired.Status.ShouldBe(CommandStatus.Completed);
+            repaired.EventCount.ShouldBe(0);
+            (await host.ActorEventsAsync("tenant-1", id.Value)).ShouldHaveSingleItem().MessageId.ShouldBe(recordedEvent.MessageId);
+            owner.CommittedState["idempotency:" + logical].ShouldBe(prior);
+        }
+
         host.LoseNextSubmitAck = loseReply;
-        // Run against both the pinned legacy packages/source and the v1 contract.
-        bool supportsRetry = typeof(CommandEnvelope).Assembly.GetType(
-            "Hexalith.EventStore.Contracts.Commands.WorkloadRetry") is not null;
-        bool eligible = supportsRetry && denial is TimesheetsDenialCategory.UnavailableSiblingAuthority
-            or TimesheetsDenialCategory.StaleProjection;
-        bool race = eligible && restart;
+        bool eligible = !legacyNoOp && denial is (TimesheetsDenialCategory.UnavailableSiblingAuthority
+            or TimesheetsDenialCategory.StaleProjection);
+        bool race = eligible && restart && !loseReply;
         if (race) host.RaceRetrySubmissions = true;
         Task<HttpResponseMessage> attemptTask = host.PostWorkloadAsync(next, route, command);
         if (race)
@@ -129,6 +165,7 @@ public sealed class ExternalContributionConfirmationPersistenceTests
         using HttpResponseMessage attempt = await attemptTask;
         attempt.StatusCode.ShouldBe(eligible && !loseReply ? HttpStatusCode.Accepted : HttpStatusCode.Forbidden);
         EventEnvelope[] after = await host.ActorEventsAsync("tenant-1", id.Value);
+        after[0].MessageId.ShouldBe(recordedEvent.MessageId);
         owner.CommittedState["idempotency:" + logical].ShouldBe(prior);
         if (!eligible)
         {
@@ -145,14 +182,79 @@ public sealed class ExternalContributionConfirmationPersistenceTests
         Rehydrate(after).ApprovalState.ShouldBe(TimeEntryApprovalState.Draft);
         string successor = host.ConfirmationReceipts.Last();
         successor.ShouldNotBe(logical);
-        ((IdempotencyRecord)owner.CommittedState["idempotency:" + successor]).CausationId.ShouldBe(logical);
-        using HttpResponseMessage replay = await host.PostWorkloadAsync(next, route, command);
-        replay.StatusCode.ShouldBe(HttpStatusCode.Accepted);
-        (await host.ActorEventsAsync("tenant-1", id.Value)).Select(e => e.MessageId)
-            .ShouldBe(after.Select(e => e.MessageId));
+        var execution = (IdempotencyRecord)owner.CommittedState["idempotency:" + successor];
+        execution.CausationId.ShouldBe(logical);
+        execution.CorrelationId.ShouldBe(logical);
+        execution.Disposition.ShouldBe(IdempotencyRecordDisposition.Terminal);
+        execution.EventCount.ShouldBe(1);
         host.ConfirmationReceipts.Count.ShouldBe(restart ? 1 : 2);
-        host.Logs.MessagesFor(typeof(TimeEntryConfirmationSubmissionService).FullName!)
-            .Last().ShouldContain("outcome=already-confirmed");
+        if (!race && !loseReply)
+        {
+            host.Logs.MessagesFor(category).Last().ShouldContain("outcome=committed");
+        }
+
+        using var recovery = loseReply ? new ComposedConfirmationHost(storage) { UseSubmitHandler = true } : null;
+        ComposedConfirmationHost replayHost = recovery ?? host;
+        using HttpClient replayClient = replayHost.CreateClient();
+        if (loseReply)
+        {
+            (await replayHost.ReadStatusAsync("tenant-1", logical)).ShouldBeNull();
+            (await replayHost.ReadStatusAsync("tenant-1", successor)).ShouldBeNull();
+        }
+
+        int beforeReplay = replayHost.BoundaryCalls.Submissions;
+        using HttpResponseMessage replay = await replayHost.PostWorkloadAsync(replayClient, route, command);
+        replay.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        replayHost.BoundaryCalls.Submissions.ShouldBe(beforeReplay);
+        (await replayHost.ActorEventsAsync("tenant-1", id.Value)).Select(e => e.MessageId)
+            .ShouldBe(after.Select(e => e.MessageId));
+        replayHost.Logs.MessagesFor(category).Last().ShouldContain("outcome=already-confirmed");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RepeatedAuthorityLossOrInterveningApprovalCannotExtendTheRetry(bool approve)
+    {
+        var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
+        var id = new TimeEntryId("closed-confirmation");
+        ConfirmExternalTimeEntry command = ConfirmCommand(id);
+        string route = $"/api/timesheets/external-contributions/{id.Value}/confirm";
+        using var host = new ComposedConfirmationHost(storage, new ExternalContributionPolicyOptions
+        {
+            InitialApprovalState = TimeEntryApprovalState.Submitted
+        }) { UseSubmitHandler = true };
+        using HttpClient client = host.CreateClient();
+        await host.SeedFreshCatalogAsync(client, "tenant-1");
+        using HttpResponseMessage recorded = await host.PostWorkloadAsync(
+            client, "/api/timesheets/external-contributions/", RecordCommand(id));
+        recorded.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        host.ReceiverDenial = TimesheetsDenialCategory.UnavailableSiblingAuthority;
+        using HttpResponseMessage denied = await host.PostWorkloadAsync(client, route, command);
+        denied.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        string original = host.ConfirmationReceipts.ShouldHaveSingleItem();
+        if (approve)
+        {
+            host.ReceiverDenial = null;
+            await host.AppendApprovedEventAsync("tenant-1", id);
+        }
+
+        EventEnvelope[] before = await host.ActorEventsAsync("tenant-1", id.Value);
+        host.Clock.UtcNow = BaseUtc.AddMinutes(5);
+        using HttpResponseMessage retry = await host.PostWorkloadAsync(client, route, command);
+        retry.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        host.ConfirmationReceipts.Count.ShouldBe(approve ? 1 : 2);
+        if (!approve) host.ConfirmationReceipts.Last().ShouldNotBe(original);
+        host.ReceiverDenial = null;
+        using HttpResponseMessage replay = await host.PostWorkloadAsync(client, route, command);
+        replay.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        host.ConfirmationReceipts.Count.ShouldBe(approve ? 1 : 2);
+        EventEnvelope[] after = await host.ActorEventsAsync("tenant-1", id.Value);
+        after.Select(e => e.MessageId).ShouldBe(before.Select(e => e.MessageId));
+        TimeEntryState state = Rehydrate(after);
+        state.ContributorConfirmationSource.ShouldBeNull();
+        state.ApprovalState.ShouldBe(approve ? TimeEntryApprovalState.Approved : TimeEntryApprovalState.Submitted);
+        if (approve) state.LockState.ShouldBe(TimeEntryLockState.LockedFromDirectEdit);
     }
 
     [Fact]
@@ -827,6 +929,8 @@ public sealed class ExternalContributionConfirmationPersistenceTests
 
         public TimesheetsDenialCategory? ReceiverDenial { get; set; }
 
+        public bool LegacyConfirmationReceiver { get; set; }
+
         private bool _inConfirmationReceiver;
 
         public bool AllowAuthorization { get; set; } = true;
@@ -1043,8 +1147,10 @@ public sealed class ExternalContributionConfirmationPersistenceTests
             await _actorTurn.WaitAsync(caller);
             try
             {
-                return await CreateActor(envelope.TenantId, envelope.AggregateId, invoker)
-                    .ProcessCommandAsync(envelope, caller);
+                AggregateActor actor = CreateActor(envelope.TenantId, envelope.AggregateId, invoker);
+                return envelope.Extensions?.ContainsKey(WorkloadRetry.ExtensionKey) == true
+                    ? await actor.RetryWorkloadCommandAsync(envelope)
+                    : await actor.ProcessCommandAsync(envelope, caller);
             }
             finally
             {
@@ -1201,6 +1307,13 @@ public sealed class ExternalContributionConfirmationPersistenceTests
                 JsonOptions, cancellationToken)).ShouldNotBeNull();
             if (wire.Events.Count == 0)
             {
+                // Older receivers returned a bare no-op even for temporary authority loss.
+                if (LegacyConfirmationReceiver && command.CommandType == typeof(CommitTimeEntryConfirmation).FullName)
+                {
+                    wire.ResultPayload.ShouldBe(WorkloadRetry.AuthorityUnavailable("confirmedAtUtc").ResultPayload);
+                    return DomainResult.NoOp();
+                }
+
                 return wire.ResultPayload is string payload ? new PayloadNoOp(payload) : DomainResult.NoOp();
             }
 
@@ -1300,9 +1413,10 @@ public sealed class ExternalContributionConfirmationPersistenceTests
 
                 if (request.Extensions is { Count: > 0 })
                 {
-                    request.Extensions.ShouldHaveSingleItem().Key.ShouldBe("eventstore:workload-retry");
-                    request.Extensions["eventstore:workload-retry"].ShouldBe("retry-v1");
-                    envelope.Extensions!.Add("eventstore:workload-retry", "retry-v1");
+                    KeyValuePair<string, string> retry = request.Extensions.ShouldHaveSingleItem();
+                    retry.Key.ShouldBe(WorkloadRetry.ExtensionKey);
+                    retry.Value.ShouldBe(WorkloadRetry.Retry);
+                    envelope.Extensions!.Add(retry.Key, retry.Value);
                     if (host.RaceRetrySubmissions)
                     {
                         if (Interlocked.Increment(ref host._retryRequests) == 2) host._bothRetries.SetResult();

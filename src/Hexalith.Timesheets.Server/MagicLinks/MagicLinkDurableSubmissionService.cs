@@ -5,7 +5,6 @@ using System.Text.Json;
 
 using Hexalith.EventStore.Client.Gateway;
 using Hexalith.EventStore.Contracts.Commands;
-using Hexalith.EventStore.Contracts.Identity;
 using Hexalith.EventStore.Contracts.Streams;
 using Hexalith.Timesheets.Contracts;
 using Hexalith.Timesheets.Contracts.Commands.MagicLinks;
@@ -813,7 +812,8 @@ public sealed class MagicLinkDurableSubmissionService(
 
         bool wasPresentAtPreflight = status is not null;
         bool wasCompletedAtPreflight = status?.Status == nameof(CommandStatus.Completed);
-        bool replayedNoOp = false;
+        SubmitCommandRequest? request = null;
+        SubmitCommandResponse? accepted = null;
         if (status is null)
         {
             if (beforeRecordingSubmit is not null && !await beforeRecordingSubmit(deadlineToken).ConfigureAwait(false))
@@ -828,18 +828,17 @@ public sealed class MagicLinkDurableSubmissionService(
                 return default;
             }
 
-            var request = new SubmitCommandRequest(
+            request = new SubmitCommandRequest(
                 messageId, tenant, TimesheetsEventStoreIntegration.DomainName, aggregateId,
                 commandType.FullName!, JsonSerializer.SerializeToElement(intent, commandType, _jsonOptions),
                 CorrelationId: scopedCorrelationId ?? messageId);
             deadlineToken.ThrowIfCancellationRequested();
             try
             {
-                SubmitCommandResponse accepted = await gateway.SubmitWorkloadCommandAsync(request, deadlineToken)
+                accepted = await gateway.SubmitWorkloadCommandAsync(request, deadlineToken)
                     .WaitAsync(deadlineToken).ConfigureAwait(false);
-                replayedNoOp = intent is CommitTimeEntryConfirmation && ConfirmationRetry.IsRetained(accepted, messageId);
                 if (accepted.MessageId != messageId
-                    || (enforceRecordingStatus
+                    || ((enforceRecordingStatus || intent is CommitTimeEntryConfirmation)
                         && (accepted.CorrelationId != messageId
                             || accepted.ResultPayloadOmissionReason == ResultPayloadOmissionReason.PublishFailed)))
                 {
@@ -892,6 +891,8 @@ public sealed class MagicLinkDurableSubmissionService(
             if (status?.Status is nameof(CommandStatus.Completed) or nameof(CommandStatus.Rejected) or nameof(CommandStatus.TimedOut)
                 || (status?.Status == nameof(CommandStatus.PublishFailed) && (!enforceRecordingStatus || status.Retryable is not true)))
             {
+                bool replayedNoOp = intent is CommitTimeEntryConfirmation && request is not null
+                    && accepted?.ClassifyWorkloadResult(request, status) == WorkloadRetryOutcome.Eligible;
                 return new(status, wasPresentAtPreflight, WasCompletedAtPreflight: wasCompletedAtPreflight, ReplayedNoOp: replayedNoOp);
             }
 
@@ -909,8 +910,8 @@ public sealed class MagicLinkDurableSubmissionService(
         }
     }
 
-    // The caller already owns the deadline. A lost reply never justifies another dispatch.
-    internal async Task<CommandStatusQueryResponse?> RetryConfirmationAsync(
+    /// <summary>Requests the actor's single successor under the original deadline, without redispatch on reply loss.</summary>
+    internal async Task<DurableSubmissionObservation> RetryConfirmationAsync(
         string original, CommitTimeEntryConfirmation intent, CancellationToken deadlineToken)
     {
         string tenant = intent.Tenant.TenantId;
@@ -918,15 +919,22 @@ public sealed class MagicLinkDurableSubmissionService(
         var request = new SubmitCommandRequest(
             original, tenant, TimesheetsEventStoreIntegration.DomainName, aggregate,
             typeof(CommitTimeEntryConfirmation).FullName!, JsonSerializer.SerializeToElement(intent, _jsonOptions),
-            CorrelationId: original, Extensions: ConfirmationRetry.Extensions());
-        deadlineToken.ThrowIfCancellationRequested();
-        SubmitCommandResponse receipt = await gateway.SubmitWorkloadCommandAsync(request, deadlineToken)
-            .WaitAsync(deadlineToken).ConfigureAwait(false);
-        if (!MessageIdGrammar.IsValid(receipt.MessageId, 2) || receipt.MessageId == original
-            || receipt.CorrelationId != original || receipt.ResultPayloadOmissionReason is not null
+            CorrelationId: original);
+        SubmitCommandResponse receipt;
+        try
+        {
+            receipt = await gateway.RetryWorkloadCommandAsync(request, deadlineToken).ConfigureAwait(false);
+        }
+        catch (EventStoreGatewayException exception) when (IsDefinitiveSubmitRefusal(exception))
+        {
+            deadlineToken.ThrowIfCancellationRequested();
+            return new(null, false, SubmitRefused: true);
+        }
+
+        if (receipt.MessageId is null || receipt.ResultPayloadOmissionReason is not null
             || receipt.ResultPayload is not null)
         {
-            return null;
+            return default;
         }
 
         while (true)
@@ -941,13 +949,13 @@ public sealed class MagicLinkDurableSubmissionService(
                     if (status.MessageId != receipt.MessageId || status.CorrelationId != original
                         || status.TenantId != tenant || status.Domain != request.Domain || status.AggregateId != aggregate)
                     {
-                        return null;
+                        return default;
                     }
 
                     if (status.Status is nameof(CommandStatus.Completed) or nameof(CommandStatus.Rejected)
                         or nameof(CommandStatus.TimedOut) or nameof(CommandStatus.PublishFailed))
                     {
-                        return status;
+                        return new(status, WasPresentAtPreflight: false);
                     }
                 }
             }

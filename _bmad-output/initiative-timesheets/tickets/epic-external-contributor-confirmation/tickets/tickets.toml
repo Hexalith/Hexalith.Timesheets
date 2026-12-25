@@ -136,13 +136,12 @@ refine = true
 id = 12
 type = "story"
 title = "Retry confirmation after a retained terminal decision"
-description = "DW-195 requires EventStore to resolve a prior terminal outcome before authorizing another attempt for the same confirmation."
-verify = "Restore authority after a retained zero-event decision. Race two retries across restart and inspect the single owner effect plus refusal controls."
+description = "DW-195 uses the EventStore 7.6.0 workload retry contract. Only the actor can authorize one successor for a retained temporary denial of the same logical confirmation."
+verify = "Run Debug/source and Release/package regressions. Race authorized retries after restart and status loss, lose duplicate and successor replies, and verify one owner event. Keep legacy no-ops and definitive denials closed."
 covers = ["R2", "R4", "R5"]
 after = []
 hitl = false
 risk = "high"
-unknown = "Which supported EventStore workload contract resolves a retained terminal decision and safely authorizes a successor for the same logical confirmation?"
 refine = true
 
 [[entry]]

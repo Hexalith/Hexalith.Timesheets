@@ -478,7 +478,8 @@ public sealed class MagicLinkEventStoreDomainProcessor(
             && envelope.MessageId == envelope.CorrelationId && envelope.MessageId == envelope.CausationId
             && envelope.MessageId == TimeEntryConfirmationSubmissionService.CreateMessageId(intent.Tenant, intent.Actor, proposed))
         {
-            return new ConfirmationRetry.AuthorityUnavailable();
+            // Only the server-assigned UTC audit instant may change on retry.
+            return WorkloadRetry.AuthorityUnavailable("confirmedAtUtc");
         }
 
         if (!decision.WasDispatched
