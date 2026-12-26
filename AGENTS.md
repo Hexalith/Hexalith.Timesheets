@@ -96,7 +96,7 @@ Hexalith Timesheets records tenant-scoped effort evidence for capture, approval,
 - Match restore and build modes. `Directory.Build.props` defaults to Release and `HXT0002` rejects mixed graphs. Keep `.github/workflows/` on Release with published packages. Let MSBuild forward the consuming EventStore version to Works source references automatically.
 - Prefix commands with `DOTNET_CLI_HOME=/tmp/dotnet-cli-home` in restricted environments. Run all six xUnit v3 executables individually at `tests/<Project>/bin/Debug/net11.0/<Project>`, including `Hexalith.Timesheets.Works.Tests`, or use Microsoft.Testing.Platform per project with `dotnet test --project <project.csproj> --configuration Debug --no-build -p:UseHexalithProjectReferences=true`.
 - After Debug/source builds run `DOTNET_CLI_HOME=/tmp/dotnet-cli-home python3 scripts/check_magic_link_apphost_guards.py --configuration-only`. CI adds `--configuration Release`.
-- Set `TIMESHEETS_PERF=1` for performance lanes. Run `python3 scripts/run_isolated_magic_link_dapr.py` with idle infrastructure and `TMPDIR` outside any Git tree. The runner sets `TIMESHEETS_LIVE_DAPR=1`. Default skips grant no runtime acceptance.
+- Set `TIMESHEETS_PERF=1` for performance lanes. Run `python3 scripts/run_isolated_magic_link_dapr.py --route-catalog` (or `--security-smoke` with `SSL_CERT_DIR="$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs"`) with idle infrastructure and `TMPDIR` outside any Git tree. The runner sets `TIMESHEETS_LIVE_DAPR=1`. Default skips grant no runtime acceptance.
 
 ## Conventions that differ from defaults
 

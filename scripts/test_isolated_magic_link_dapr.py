@@ -746,6 +746,27 @@ class IsolatedFixtureTests(unittest.TestCase):
             self.assertIn("Local public port is missing or unsafe", result.stderr)
             self.assertNotIn("Traceback", result.stderr)
 
+    def test_cli_requires_explicit_exclusive_mode_without_infrastructure(self):
+        help_result = subprocess.run(
+            [sys.executable, str(fixture.ROOT / "scripts/run_isolated_magic_link_dapr.py"), "--help"],
+            capture_output=True, text=True, timeout=5)
+        self.assertEqual(0, help_result.returncode)
+        normalized_help = " ".join(help_result.stdout.split())
+        self.assertIn("(--security-smoke | --route-catalog)", normalized_help)
+        self.assertIn("Bare non-catalog runs fail EventStore 7.6+ /ready", normalized_help)
+        for arguments, expected in (
+            ([], "one of the arguments --security-smoke --route-catalog is required"),
+            (["--public-port", "18080"], "one of the arguments --security-smoke --route-catalog is required"),
+            (["--route-catalog", "--security-smoke"], "not allowed with argument"),
+        ):
+            with self.subTest(arguments=arguments):
+                result = subprocess.run(
+                    [sys.executable, str(fixture.ROOT / "scripts/run_isolated_magic_link_dapr.py"), *arguments],
+                    capture_output=True, text=True, timeout=5)
+                self.assertEqual(2, result.returncode)
+                self.assertIn(expected, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+
     def test_both_runtime_drivers_refuse_contention_before_creating_infrastructure(self):
         commands = Commands()
         instance = fixture.IsolatedFixture(command=commands, log_directory=self.logs)

@@ -3914,14 +3914,19 @@ def dapr_manifests(directory):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog="Select exactly one mode: --route-catalog (split-owner catalog, persisted journey, and restart) "
+               "or --security-smoke (Keycloak, Aspire CLI bundle, and shared preservation). "
+               "Bare non-catalog runs fail EventStore 7.6+ /ready route-catalog checks.")
     parser.add_argument("--log-directory", type=Path)
     parser.add_argument("--public-port", type=public_port_argument, default=8080,
                         help="Local public listener (default: 8080); internal and gateway ports stay fixed")
-    parser.add_argument("--security-smoke", action="store_true",
-                        help="Explicitly qualify generated Keycloak credentials and current Aspire runtime ownership")
-    parser.add_argument("--route-catalog", action="store_true",
-                        help="Compose the SDK catalog over this run's fresh private Redis and receiver policies")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--security-smoke", action="store_true",
+                      help="Explicitly qualify generated Keycloak credentials and current Aspire runtime ownership")
+    mode.add_argument("--route-catalog", action="store_true",
+                      help="Compose the SDK catalog over this run's fresh private Redis and receiver policies")
     arguments = parser.parse_args()
 
     def interrupted(_signal, _frame):
