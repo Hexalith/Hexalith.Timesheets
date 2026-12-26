@@ -104,11 +104,12 @@
       "journey_failure_http_status": 503,
       "journey_failure_category": "empty_http_body",
       "journey_failure_boundary": "receiver-http",
-      "journey_failure_timesheets_sdk_categories": [
+      "journey_failure_wire_predicate": "unqualified",
+      "timesheets_tail_log_sdk_categories_unattributed": [
         "workload_credential_denied",
         "workload_operation_not_granted"
       ],
-      "journey_failure_root_cause": "DomainRouteCatalogGuard enforces schema v3 eventstore:surface == service and peer-binding headers (X-Hexalith-Route-Catalog-*), which local_aspire_magic_link_journey.py does not synthesize on direct Dapr invocations; SDK-supported producer/signed-service context remains unqualified.",
+      "journey_failure_static_code_diagnosis": "Static inspection of DomainRouteCatalogGuard and local_aspire_magic_link_journey.py confirms schema v3 requires eventstore:surface == service and peer-binding headers (X-Hexalith-Route-Catalog-*), which local_aspire_magic_link_journey.py does not synthesize on direct Dapr invocations; SDK-supported producer/signed-service context remains unqualified. The wire HTTP 503 empty body is opaque, and the tail-100 timesheets 403 log categories in catalog-failure-diagnostics.json are not attributed to DomainRouteCatalogFilter's HTTP 503 refusal.",
       "gateway_replacement": {
         "identity_replaced": false,
         "same_dcp_parent": true,
