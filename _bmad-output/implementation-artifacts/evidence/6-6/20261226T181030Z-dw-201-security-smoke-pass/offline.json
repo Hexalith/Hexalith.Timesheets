@@ -1,0 +1,31 @@
+{
+  "configuration": "Debug/source",
+  "build_exit": 0,
+  "build_warnings": 0,
+  "build_errors": 0,
+  "guards_exit": 0,
+  "guards_passed": 67,
+  "guards_breakdown": {
+    "configuration": 59,
+    "endpoint_model": 3,
+    "security_opt_in": 3,
+    "construction": 2
+  },
+  "architecture_xunit_exit": 0,
+  "architecture_xunit_cases_passed": 95,
+  "architecture_xunit_cases_failed": 0,
+  "architecture_xunit_cases_skipped": 0,
+  "focused_xunit_exit": 0,
+  "focused_xunit_cases_passed": 17,
+  "focused_xunit_cases_failed": 0,
+  "focused_xunit_cases_skipped": 0,
+  "runner_suite_exit": 0,
+  "runner_tests_passed": 281,
+  "runner_tests_failed": 0,
+  "runner_tests_skipped": 0,
+  "updated_runner_unit_tests": [
+    "IsolatedFixtureTests.test_security_smoke_runs_only_after_admission_and_requires_current_source_and_readiness",
+    "IsolatedFixtureTests.test_execute_captures_post_journey_dashboard_outcome_and_failure_preserves_owned_cleanup",
+    "IsolatedFixtureTests.test_execute_retains_real_ownership_failure_evidence_and_reaps_owned_processes"
+  ]
+}

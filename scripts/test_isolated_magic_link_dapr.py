@@ -1912,7 +1912,9 @@ foreach (var receiver in new[] { gateway, module })
                         "--no-restore", "-p:UseHexalithProjectReferences=true", "-warnaserror", "-m:1", "/nr:false"],
                         commands.calls[build][0])
                     self.assertEqual("1", commands.calls[start][1]["env"][fixture.SECURITY_SMOKE_SETTING])
-                    self.assertEqual("security", next(args[2] for args, _ in commands.calls if args[:2] == ["aspire", "wait"]))
+                    wait_resources = [args[2] for args, _ in commands.calls if args[:2] == ["aspire", "wait"]]
+                    self.assertEqual(["security"], wait_resources)
+                    self.assertFalse(any("-class" in args for args, _ in commands.calls))
                     self.assertTrue(commands.stopped)
                 self.assertFalse(commands.containers)
 
@@ -4204,21 +4206,19 @@ sys.stdin.read()
     def test_execute_captures_post_journey_dashboard_outcome_and_failure_preserves_owned_cleanup(self):
         with self.real_dashboard_process() as (_, identity, _):
             initial = fixture.verify_dashboard_ready(identity)
-            for status in (0, 42):
+            for source_changed in (False, True):
                 for capture_fails in (False, True):
-                    with self.subTest(status=status, capture_fails=capture_fails):
-                        commands = Commands(lambda args: subprocess.CompletedProcess(args, status,
-                            "Total: 1, Errors: 0, Failed: 0, Skipped: 0, Not Run: 0", "") if "-class" in args else None)
+                    with self.subTest(source_changed=source_changed, capture_fails=capture_fails):
+                        commands = Commands()
                         instance = fixture.IsolatedFixture(command=commands, port_check=lambda: None, log_directory=self.logs,
                             security_smoke=True, ownership_check=lambda: commands.started and not commands.stopped,
                             resource_check=lambda *_: [])
                         instance.injected_command = False
                         def security_runtime():
                             instance.dashboard_readiness = initial
-                        with patch.object(instance, "_journey_command", commands), \
-                                patch.object(instance, "capture_gateway_process", side_effect=self.gateway_identities()), \
-                                patch.object(fixture, "read_only_shared_snapshot", return_value=self.shared_snapshot()), \
-                                patch.object(instance, "capture_source_identity", return_value={"source": "unchanged"}), \
+                        sources = [{"source": "unchanged"}, {"source": "changed" if source_changed else "unchanged"}]
+                        with patch.object(fixture, "read_only_shared_snapshot", return_value=self.shared_snapshot()), \
+                                patch.object(instance, "capture_source_identity", side_effect=sources), \
                                 patch.object(instance, "verify_security_runtime", side_effect=security_runtime), \
                                 patch.object(fixture, "runtime_host_identity", return_value={"dashboard": identity}), \
                                 patch.object(fixture, "verify_dashboard_ready", wraps=fixture.verify_dashboard_ready,
@@ -4226,21 +4226,28 @@ sys.stdin.read()
                                 patch.object(fixture.time, "sleep"), patch.object(fixture, "verify_runtime_components"), \
                                 patch.object(instance, "capture_runtime_readiness"), patch.object(instance, "prepare_fixture_bootstrap"), \
                                 patch.object(instance, "bootstrap_fixture_protocol"), contextlib.redirect_stdout(io.StringIO()):
-                            self.assertEqual(status or int(capture_fails), instance.execute())
+                            self.assertEqual(int(source_changed or capture_fails), instance.execute())
                         filename = "dashboard-listener-lifecycle-failure.json" if capture_fails else "dashboard-listener-lifecycle.json"
                         proof = json.loads((instance.log_directory / filename).read_text())
-                        self.assertEqual(status, proof["journey_outcome"]["command_exit_code"])
-                        self.assertEqual(status == 0, proof["journey_outcome"]["journey_succeeded"])
-                        self.assertTrue(proof["journey_outcome"]["command_completed"])
-                        self.assertTrue(proof["journey_outcome"]["validation_completed"])
-                        self.assertEqual("after_journey_and_gateway_proof_before_cleanup", proof["observation_stage"])
+                        self.assertEqual("security-smoke", proof["journey_outcome"]["mode"])
+                        self.assertFalse(proof["journey_outcome"]["journey_executed"])
+                        self.assertFalse(proof["journey_outcome"]["command_completed"])
+                        self.assertIsNone(proof["journey_outcome"]["command_exit_code"])
+                        self.assertEqual(not source_changed, proof["journey_outcome"]["validation_completed"])
+                        self.assertEqual(not source_changed, proof["journey_outcome"]["smoke_succeeded"])
+                        self.assertEqual(int(source_changed), proof["journey_outcome"]["exit_code_before_listener_observation"])
+                        self.assertEqual("after_security_smoke_before_cleanup", proof["observation_stage"])
                         self.assertFalse(proof["fixture_qualification_complete"])
                         self.assertGreaterEqual(proof["recorded_at_unix_ns"],
-                            proof["journey_outcome"]["command_completed_unix_ns"])
+                            proof["journey_outcome"]["completed_unix_ns"])
                         if not capture_fails:
                             observation = proof["after_journey"]["ownership_observations"]["before_health"]
                             self.assertGreaterEqual(observation["observation_started_unix_ns"],
-                                proof["journey_outcome"]["command_completed_unix_ns"])
+                                proof["journey_outcome"]["completed_unix_ns"])
+                        healthy_waits = [args[2] for args, _ in commands.calls
+                                         if args[:2] == ["aspire", "wait"] and "--status" not in args]
+                        self.assertEqual(["security"], healthy_waits)
+                        self.assertFalse(any("-class" in args for args, _ in commands.calls))
                         self.assertTrue(commands.stopped)
                         self.assertFalse(commands.containers)
                         self.assertTrue(json.loads((instance.log_directory / "cleanup.json").read_text())["complete"])
@@ -4250,8 +4257,8 @@ sys.stdin.read()
         private = fixture.secrets.token_hex(24)
         for mode in ("share", "transfer"):
             for phase in ("initial", "post-journey"):
-                for status in ((0,) if phase == "initial" else (0, 42)):
-                    with self.subTest(mode=mode, phase=phase, status=status), \
+                for source_changed in ((False,) if phase == "initial" else (False, True)):
+                    with self.subTest(mode=mode, phase=phase, source_changed=source_changed), \
                             patch.dict(os.environ, {"PRIVATE_TEST_VALUE": private}), \
                             self.real_listener_handoff_processes() as (owner, recipient, identities, _):
                         initial = fixture.verify_dashboard_ready(identities[0])
@@ -4265,10 +4272,6 @@ sys.stdin.read()
                             if arguments[:2] == ["aspire", "stop"]:
                                 before_cleanup.append((instance.log_directory / ("dashboard-listener-" + phase + "-failure.json")).read_bytes())
                                 self.cleanup_dashboard_processes([owner, recipient])
-                            if "-class" in arguments:
-                                handoff()
-                                return subprocess.CompletedProcess(arguments, status,
-                                    "Total: 1, Errors: 0, Failed: 0, Skipped: 0, Not Run: 0", "")
                         commands = Commands(command)
                         instance = fixture.IsolatedFixture(command=commands, port_check=lambda: None, log_directory=self.logs,
                             security_smoke=True, ownership_check=lambda: commands.started and not commands.stopped,
@@ -4277,6 +4280,14 @@ sys.stdin.read()
                         def security_runtime():
                             instance.captured_processes = list(identities)
                             instance.dashboard_readiness = initial
+                        source_calls = 0
+                        def capture_source():
+                            nonlocal source_calls
+                            source_calls += 1
+                            if source_calls == 2 and phase == "post-journey":
+                                handoff()
+                                return {"source": "changed" if source_changed else "unchanged"}
+                            return {"source": "unchanged"}
                         if phase == "initial": handoff()
                         output = io.StringIO()
                         with contextlib.ExitStack() as stack:
@@ -4284,15 +4295,13 @@ sys.stdin.read()
                                 stack.enter_context(patch.object(instance, "verify_security_runtime", side_effect=security_runtime))
                             for name in ("capture_runtime_readiness", "prepare_fixture_bootstrap", "bootstrap_fixture_protocol"):
                                 stack.enter_context(patch.object(instance, name))
-                            stack.enter_context(patch.object(instance, "_journey_command", commands))
-                            stack.enter_context(patch.object(instance, "capture_gateway_process", side_effect=self.gateway_identities()))
-                            stack.enter_context(patch.object(instance, "capture_source_identity", return_value={"source": "unchanged"}))
+                            stack.enter_context(patch.object(instance, "capture_source_identity", side_effect=capture_source))
                             stack.enter_context(patch.object(fixture, "runtime_host_identity", return_value={"dashboard": identities[0]}))
                             stack.enter_context(patch.object(fixture, "read_only_shared_snapshot", return_value=self.shared_snapshot()))
                             stack.enter_context(patch.object(fixture.time, "sleep"))
                             stack.enter_context(patch.object(fixture, "verify_runtime_components"))
                             stack.enter_context(contextlib.redirect_stdout(output))
-                            self.assertEqual(status or 1, instance.execute())
+                            self.assertEqual(1, instance.execute())
                         receipt_path = instance.log_directory / ("dashboard-listener-" + phase + "-failure.json")
                         receipt_bytes = receipt_path.read_bytes()
                         proof = json.loads(receipt_bytes)
@@ -4312,7 +4321,8 @@ sys.stdin.read()
                         if phase == "post-journey":
                             lifecycle = json.loads((instance.log_directory / "dashboard-listener-lifecycle-failure.json").read_text())
                             self.assertEqual(diagnostic, lifecycle["ownership_failure"])
-                            self.assertEqual(status, lifecycle["journey_outcome"]["command_exit_code"])
+                            self.assertEqual("after_security_smoke_before_cleanup", lifecycle["observation_stage"])
+                            self.assertEqual(int(source_changed), lifecycle["journey_outcome"]["exit_code_before_listener_observation"])
                         self.assertEqual([receipt_bytes], before_cleanup)
 
     def test_gateway_replacement_requires_new_identity_same_dcp_and_exited_old_identity(self):

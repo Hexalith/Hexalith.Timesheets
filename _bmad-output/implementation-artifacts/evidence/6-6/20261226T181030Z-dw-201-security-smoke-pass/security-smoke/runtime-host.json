@@ -1,0 +1,315 @@
+{
+  "dcp": {
+    "pid": 2999288,
+    "start": "1873510",
+    "state": "S",
+    "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+    "parent": 1400,
+    "source": "aspire-cli-bundle",
+    "version": "17.0.2",
+    "sha256": "6c32c4f5335c61079b1aa282eb64a5dd4ad41fb3ae4430821beca0031cd422f1"
+  },
+  "dcp_controller": {
+    "pid": 2999325,
+    "start": "1873522",
+    "state": "S",
+    "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+    "parent": 2999288,
+    "source": "aspire-cli-bundle",
+    "version": "17.0.2",
+    "sha256": "6c32c4f5335c61079b1aa282eb64a5dd4ad41fb3ae4430821beca0031cd422f1"
+  },
+  "dashboard": {
+    "pid": 2999523,
+    "start": "1873577",
+    "state": "S",
+    "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dashboard/Aspire.Dashboard",
+    "parent": 2999325,
+    "source": "aspire-cli-bundle",
+    "version": "17.0.2",
+    "sha256": "2c336bea6b5d6515fbec1772c5c0e194b1ac730ee57b510c47c1c3a98dc74ab8"
+  },
+  "dcp_processes": [
+    {
+      "pid": 2999288,
+      "start": "1873510",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 1400,
+      "source": "aspire-cli-bundle",
+      "version": "17.0.2",
+      "sha256": "6c32c4f5335c61079b1aa282eb64a5dd4ad41fb3ae4430821beca0031cd422f1"
+    },
+    {
+      "pid": 2999325,
+      "start": "1873522",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 2999288,
+      "source": "aspire-cli-bundle",
+      "version": "17.0.2",
+      "sha256": "6c32c4f5335c61079b1aa282eb64a5dd4ad41fb3ae4430821beca0031cd422f1"
+    },
+    {
+      "pid": 2999458,
+      "start": "1873563",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 2999325,
+      "source": "aspire-cli-bundle",
+      "version": "17.0.2",
+      "sha256": "6c32c4f5335c61079b1aa282eb64a5dd4ad41fb3ae4430821beca0031cd422f1"
+    },
+    {
+      "pid": 2999525,
+      "start": "1873577",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 2999325,
+      "source": "aspire-cli-bundle",
+      "version": "17.0.2",
+      "sha256": "6c32c4f5335c61079b1aa282eb64a5dd4ad41fb3ae4430821beca0031cd422f1"
+    },
+    {
+      "pid": 2999527,
+      "start": "1873577",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 2999325,
+      "source": "aspire-cli-bundle",
+      "version": "17.0.2",
+      "sha256": "6c32c4f5335c61079b1aa282eb64a5dd4ad41fb3ae4430821beca0031cd422f1"
+    },
+    {
+      "pid": 2999528,
+      "start": "1873577",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 2999325,
+      "source": "aspire-cli-bundle",
+      "version": "17.0.2",
+      "sha256": "6c32c4f5335c61079b1aa282eb64a5dd4ad41fb3ae4430821beca0031cd422f1"
+    },
+    {
+      "pid": 2999708,
+      "start": "1873584",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 2999325,
+      "source": "aspire-cli-bundle",
+      "version": "17.0.2",
+      "sha256": "6c32c4f5335c61079b1aa282eb64a5dd4ad41fb3ae4430821beca0031cd422f1"
+    },
+    {
+      "pid": 2999710,
+      "start": "1873584",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 2999325,
+      "source": "aspire-cli-bundle",
+      "version": "17.0.2",
+      "sha256": "6c32c4f5335c61079b1aa282eb64a5dd4ad41fb3ae4430821beca0031cd422f1"
+    },
+    {
+      "pid": 3000403,
+      "start": "1873738",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 2999325,
+      "source": "aspire-cli-bundle",
+      "version": "17.0.2",
+      "sha256": "6c32c4f5335c61079b1aa282eb64a5dd4ad41fb3ae4430821beca0031cd422f1"
+    },
+    {
+      "pid": 3000526,
+      "start": "1873788",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 2999325,
+      "source": "aspire-cli-bundle",
+      "version": "17.0.2",
+      "sha256": "6c32c4f5335c61079b1aa282eb64a5dd4ad41fb3ae4430821beca0031cd422f1"
+    },
+    {
+      "pid": 3000802,
+      "start": "1873928",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 2999325,
+      "source": "aspire-cli-bundle",
+      "version": "17.0.2",
+      "sha256": "6c32c4f5335c61079b1aa282eb64a5dd4ad41fb3ae4430821beca0031cd422f1"
+    },
+    {
+      "pid": 3000803,
+      "start": "1873928",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 2999325,
+      "source": "aspire-cli-bundle",
+      "version": "17.0.2",
+      "sha256": "6c32c4f5335c61079b1aa282eb64a5dd4ad41fb3ae4430821beca0031cd422f1"
+    },
+    {
+      "pid": 3001602,
+      "start": "1874173",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 2999325,
+      "source": "aspire-cli-bundle",
+      "version": "17.0.2",
+      "sha256": "6c32c4f5335c61079b1aa282eb64a5dd4ad41fb3ae4430821beca0031cd422f1"
+    }
+  ],
+  "exited_workers": [],
+  "dashboard_readiness": {
+    "ready": true,
+    "scheme": "https",
+    "loopback": true,
+    "port": 14710,
+    "path": "/health",
+    "connect_host": "127.0.0.1",
+    "ownership": {
+      "pid": 2999523,
+      "start": "1873577",
+      "socket_inodes": [
+        "24164427",
+        "24164428"
+      ],
+      "loopback_hosts": [
+        "127.0.0.1",
+        "::1"
+      ]
+    },
+    "ownership_observations": {
+      "before_health": {
+        "verified": true,
+        "stage": "complete",
+        "expected_identity": {
+          "pid": 2999523,
+          "start": "1873577"
+        },
+        "socket_inodes": [
+          "24164427",
+          "24164428"
+        ],
+        "socket_owners": {
+          "24164427": [
+            2999523
+          ],
+          "24164428": [
+            2999523
+          ]
+        },
+        "owner_identities": [
+          {
+            "pid": 2999523,
+            "start": "1873577",
+            "identity_visibility": "observed"
+          }
+        ],
+        "expected_process_observations": {
+          "before_inventory": {
+            "pid": 2999523,
+            "start": "1873577",
+            "state": "S"
+          },
+          "after_inventory": {
+            "pid": 2999523,
+            "start": "1873577",
+            "state": "S"
+          }
+        },
+        "observation_started_unix_ns": 1798308754634084429,
+        "visibility": {
+          "scope": "observable_process_descriptors",
+          "inspected_processes": 271,
+          "inaccessible_processes": 35,
+          "inaccessible_descriptors": 46,
+          "disappeared_processes": 0,
+          "disappeared_descriptors": 1,
+          "socket_tables_complete": true,
+          "descriptor_scan_completed": true,
+          "exclusivity_established": false,
+          "unobserved_transfer_excluded": false
+        },
+        "pid": 2999523,
+        "start": "1873577",
+        "loopback_hosts": [
+          "127.0.0.1",
+          "::1"
+        ],
+        "observation_completed_unix_ns": 1798308754698902204
+      },
+      "after_health": {
+        "verified": true,
+        "stage": "complete",
+        "expected_identity": {
+          "pid": 2999523,
+          "start": "1873577"
+        },
+        "socket_inodes": [
+          "24164427",
+          "24164428"
+        ],
+        "socket_owners": {
+          "24164427": [
+            2999523
+          ],
+          "24164428": [
+            2999523
+          ]
+        },
+        "owner_identities": [
+          {
+            "pid": 2999523,
+            "start": "1873577",
+            "identity_visibility": "observed"
+          }
+        ],
+        "expected_process_observations": {
+          "before_inventory": {
+            "pid": 2999523,
+            "start": "1873577",
+            "state": "S"
+          },
+          "after_inventory": {
+            "pid": 2999523,
+            "start": "1873577",
+            "state": "S"
+          }
+        },
+        "observation_started_unix_ns": 1798308754707902058,
+        "visibility": {
+          "scope": "observable_process_descriptors",
+          "inspected_processes": 268,
+          "inaccessible_processes": 35,
+          "inaccessible_descriptors": 46,
+          "disappeared_processes": 3,
+          "disappeared_descriptors": 1,
+          "socket_tables_complete": true,
+          "descriptor_scan_completed": true,
+          "exclusivity_established": false,
+          "unobserved_transfer_excluded": false
+        },
+        "pid": 2999523,
+        "start": "1873577",
+        "loopback_hosts": [
+          "127.0.0.1",
+          "::1"
+        ],
+        "observation_completed_unix_ns": 1798308754773004900
+      }
+    },
+    "visibility": {
+      "scope": "observable_process_descriptors",
+      "exclusivity_established": false,
+      "unobserved_transfer_excluded": false,
+      "inspected_processes_observations": 539,
+      "inaccessible_processes_observations": 70,
+      "inaccessible_descriptors_observations": 92,
+      "disappeared_processes_observations": 3,
+      "disappeared_descriptors_observations": 2
+    }
+  }
+}

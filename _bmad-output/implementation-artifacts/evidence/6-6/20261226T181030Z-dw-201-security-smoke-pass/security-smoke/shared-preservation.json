@@ -1,0 +1,113 @@
+{
+  "matches": true,
+  "confirmed_natural_expirations": {
+    "0": 0,
+    "13": 0,
+    "14": 0
+  },
+  "redis_server": {
+    "identity_matches": true
+  },
+  "observation": {
+    "before": {
+      "started_unix_ns": 1798308633614401065,
+      "completed": true,
+      "phase": "complete",
+      "database": null,
+      "completed_unix_ns": 1798308633679786976
+    },
+    "after": {
+      "started_unix_ns": 1798308807827660631,
+      "completed": true,
+      "phase": "complete",
+      "database": null,
+      "completed_unix_ns": 1798308807878401433
+    }
+  },
+  "redis": {
+    "0": {
+      "captured_before_unix_ms": 1798308633618,
+      "captured_after_unix_ms": 1798308807831,
+      "persistent": {
+        "matches": true,
+        "keys_before": 195,
+        "keys_after": 195,
+        "added": 0,
+        "removed": 0,
+        "value_changes": 0
+      },
+      "ttl_transitions": {
+        "persistent_to_expiring": 0,
+        "expiring_to_persistent": 0
+      },
+      "expiring": {
+        "matches": true,
+        "added": 0,
+        "missing_unexpired": 0,
+        "value_changes": 0,
+        "deadline_changes": 0,
+        "confirmed_natural_expirations": 0
+      }
+    },
+    "13": {
+      "captured_before_unix_ms": 1798308633620,
+      "captured_after_unix_ms": 1798308807833,
+      "persistent": {
+        "matches": true,
+        "keys_before": 0,
+        "keys_after": 0,
+        "added": 0,
+        "removed": 0,
+        "value_changes": 0
+      },
+      "ttl_transitions": {
+        "persistent_to_expiring": 0,
+        "expiring_to_persistent": 0
+      },
+      "expiring": {
+        "matches": true,
+        "added": 0,
+        "missing_unexpired": 0,
+        "value_changes": 0,
+        "deadline_changes": 0,
+        "confirmed_natural_expirations": 0
+      }
+    },
+    "14": {
+      "captured_before_unix_ms": 1798308633621,
+      "captured_after_unix_ms": 1798308807835,
+      "persistent": {
+        "matches": true,
+        "keys_before": 0,
+        "keys_after": 0,
+        "added": 0,
+        "removed": 0,
+        "value_changes": 0
+      },
+      "ttl_transitions": {
+        "persistent_to_expiring": 0,
+        "expiring_to_persistent": 0
+      },
+      "expiring": {
+        "matches": true,
+        "added": 0,
+        "missing_unexpired": 0,
+        "value_changes": 0,
+        "deadline_changes": 0,
+        "confirmed_natural_expirations": 0
+      }
+    }
+  },
+  "scheduler": {
+    "identity_matches": true,
+    "contents_match": true,
+    "keys_before": 3141,
+    "keys_after": 3141,
+    "revision_before": "4036938",
+    "revision_after": "4036938"
+  },
+  "mismatches": [],
+  "method": "Redis INFO server identity; atomic read-only KEYS/DUMP/PTTL/TIME DB0/13/14; etcd v3 all-key range on loopback:2379",
+  "attribution": "Snapshot differences do not establish a writer or intervening mutation history",
+  "ttl_rule": "Retained expiring values and deadlines match; absent keys allowed only after their captured deadline"
+}

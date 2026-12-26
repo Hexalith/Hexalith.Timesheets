@@ -2950,8 +2950,8 @@ class IsolatedFixture:
             "verified": False, "observation_stage": phase, "fixture_qualification_complete": False,
             "diagnostic": diagnostic, "recorded_at_unix_ns": time.time_ns()}, indent=2) + "\n")
 
-    def capture_dashboard_after_journey(self, journey_outcome):
-        """Retain another actual native listener observation after the gateway restart journey."""
+    def capture_dashboard_after_journey(self, journey_outcome, observation_stage="after_journey_and_gateway_proof_before_cleanup"):
+        """Retain another actual native listener observation before cleanup."""
         require(self.dashboard_readiness is not None, "Initial dashboard observation is unavailable")
         diagnostic = {"ready": False, "stage": "resource_discovery", "ownership_observations": {},
                       "expected_identity": dashboard_diagnostic_identity(self.dashboard_readiness.get("ownership", {})),
@@ -2971,7 +2971,7 @@ class IsolatedFixture:
         after = self.observe_dashboard_readiness(host["dashboard"], "post-journey")
         proof = {"before_journey": self.dashboard_readiness, "after_journey": after,
                  "journey_outcome": journey_outcome, "recorded_at_unix_ns": time.time_ns(),
-                 "observation_stage": "after_journey_and_gateway_proof_before_cleanup",
+                 "observation_stage": observation_stage,
                  "fixture_qualification_complete": False,
                  "same_observed_listener_identity": self.dashboard_readiness["ownership"] == after["ownership"],
                  "scope": "observable_process_descriptors", "exclusivity_established": False,
@@ -3335,7 +3335,12 @@ class IsolatedFixture:
                     catalog_before = self.capture_route_catalog("before")
                     self.catalog_before = catalog_before
                 self.bootstrap_fixture_protocol()
-            for resource in (("security", "eventstore", "timesheets") if self.security_smoke else ("eventstore", "timesheets")):
+            # EventStore 7.6+ requires an activated route catalog for /ready and domain
+            # dispatch (qualified separately via --route-catalog). Security smoke waits on
+            # Keycloak readiness and verifies CLI-bundle ownership, dashboard socket health,
+            # generated credential/claim handoff, source immutability, cleanup, and shared
+            # preservation without waiting on non-catalog /ready or invoking MagicLinkLiveDaprTests.
+            for resource in (("security",) if self.security_smoke else ("eventstore", "timesheets")):
                 self.run_command(["aspire", "wait", resource, "--timeout", "60", "--apphost", str(APPHOST), "--non-interactive"], timeout=70)
             if not self.injected_command:
                 self.capture_runtime_readiness()
@@ -3351,65 +3356,82 @@ class IsolatedFixture:
                     "redis": self.environment["TIMESHEETS_LIVE_DAPR_REDIS_HOST"],
                     "placement": self.placement, "scheduler": self.scheduler,
                     "components": str(self.scratch), "bound_processes": self.captured_processes}, indent=2) + "\n")
-            before = self.capture_gateway_process("before") if not self.injected_command else None
-            executable = ROOT / "tests/Hexalith.Timesheets.IntegrationTests/bin/Debug/net11.0/Hexalith.Timesheets.IntegrationTests"
-            journey_outcome = {"command_completed": False, "command_exit_code": None,
-                               "validation_completed": False, "journey_succeeded": False,
-                               "command_started_unix_ns": time.time_ns()}
-            try:
-                result = self.run_command([str(executable), "-class", "*MagicLinkLiveDaprTests", "-noColor"], timeout=510, check=False, journey=True)
-                exit_code = result.returncode
-                if self.route_catalog and exit_code != 0:
-                    self.capture_catalog_failure_diagnostics("journey")
-                journey_outcome.update(command_completed=True, command_exit_code=exit_code,
-                                       command_completed_unix_ns=time.time_ns())
-                print(sanitized((result.stdout or "") + (result.stderr or "")), end="", flush=True)
-                if exit_code == 0:
-                    require_one_passing_test(result)
-                if self.security_smoke or self.route_catalog:
+            if self.security_smoke:
+                smoke_outcome = {"mode": "security-smoke", "journey_executed": False,
+                                 "command_completed": False, "command_exit_code": None,
+                                 "validation_completed": False, "journey_succeeded": False,
+                                 "smoke_succeeded": False, "started_unix_ns": time.time_ns()}
+                try:
                     source_after = self.capture_source_identity()
                     require(self.write_evidence("source-after.json", json.dumps(source_after, indent=2) + "\n"),
                             "Source identity evidence is incomplete")
                     require(source_after == source_before, "Source or built assets changed during runtime acceptance")
-                if self.route_catalog:
-                    sidecars_after = verify_runtime_components(self.environment["TIMESHEETS_LIVE_DAPR_REDIS_HOST"],
-                        self.scratch, self.placement, self.scheduler, catalog_profile=self.catalog_private)
-                    require({row["pid"] for row in running_dapr_processes()}
-                            == {row["pid"] for row in sidecars_after.values()},
-                            "Post-restart sidecars differ from the admitted private topology")
-                    catalog_after = self.capture_route_catalog("after")
-                    require(catalog_after["root_digest"] == catalog_before["root_digest"]
-                            and catalog_after["generation"] == catalog_before["generation"]
-                            and {app: row["epoch"] for app, row in catalog_after["receivers"].items()}
-                            == {app: row["epoch"] for app, row in catalog_before["receivers"].items()},
-                            "Catalog generation or committed readbacks changed across gateway restart")
-                journey_outcome["validation_completed"] = True
-                journey_outcome["journey_succeeded"] = exit_code == 0
-            finally:
-                if before is not None:
-                    try:
-                        self.verify_gateway_replacement(before, self.capture_gateway_process("after"))
-                    except (FixtureError, OSError, KeyboardInterrupt) as error:
-                        self.write_evidence("gateway-process-proof-failure.json", json.dumps({
-                            "verified": False, "message": "Gateway native PID/start replacement could not be verified"}) + "\n")
-                        print("Gateway native PID/start replacement could not be verified", flush=True)
-                        if exit_code == 0:
-                            exit_code = 130 if isinstance(error, KeyboardInterrupt) else 1
-                if self.security_smoke and self.dashboard_readiness is not None:
-                    journey_outcome["exit_code_before_listener_observation"] = exit_code
-                    try:
-                        self.capture_dashboard_after_journey(journey_outcome)
-                    except (FixtureError, OSError, KeyboardInterrupt) as error:
-                        self.write_evidence("dashboard-listener-lifecycle-failure.json", json.dumps({
-                            "verified": False, "message": "Post-journey dashboard listener could not be observed",
-                            "ownership_failure": self.dashboard_failure,
-                            "journey_outcome": journey_outcome, "recorded_at_unix_ns": time.time_ns(),
-                            "observation_stage": "after_journey_and_gateway_proof_before_cleanup",
-                            "fixture_qualification_complete": False,
-                            "exclusivity_established": False, "unobserved_transfer_excluded": False}) + "\n")
-                        print("Post-journey dashboard listener could not be observed", flush=True)
-                        if exit_code == 0:
-                            exit_code = 130 if isinstance(error, KeyboardInterrupt) else 1
+                    exit_code = 0
+                    smoke_outcome.update(validation_completed=True, smoke_succeeded=True,
+                                         completed_unix_ns=time.time_ns())
+                    print("security smoke passed: generated Keycloak credentials, Aspire bundle ownership, and dashboard health verified (journey/catalog covered separately by --route-catalog)", flush=True)
+                finally:
+                    smoke_outcome.setdefault("completed_unix_ns", time.time_ns())
+                    if self.dashboard_readiness is not None:
+                        smoke_outcome["exit_code_before_listener_observation"] = exit_code
+                        try:
+                            self.capture_dashboard_after_journey(
+                                smoke_outcome, observation_stage="after_security_smoke_before_cleanup")
+                        except (FixtureError, OSError, KeyboardInterrupt) as error:
+                            self.write_evidence("dashboard-listener-lifecycle-failure.json", json.dumps({
+                                "verified": False, "message": "Post-smoke dashboard listener could not be observed",
+                                "ownership_failure": self.dashboard_failure,
+                                "journey_outcome": smoke_outcome, "recorded_at_unix_ns": time.time_ns(),
+                                "observation_stage": "after_security_smoke_before_cleanup",
+                                "fixture_qualification_complete": False,
+                                "exclusivity_established": False, "unobserved_transfer_excluded": False}) + "\n")
+                            print("Post-smoke dashboard listener could not be observed", flush=True)
+                            if exit_code == 0:
+                                exit_code = 130 if isinstance(error, KeyboardInterrupt) else 1
+            else:
+                before = self.capture_gateway_process("before") if not self.injected_command else None
+                executable = ROOT / "tests/Hexalith.Timesheets.IntegrationTests/bin/Debug/net11.0/Hexalith.Timesheets.IntegrationTests"
+                journey_outcome = {"command_completed": False, "command_exit_code": None,
+                                   "validation_completed": False, "journey_succeeded": False,
+                                   "command_started_unix_ns": time.time_ns()}
+                try:
+                    result = self.run_command([str(executable), "-class", "*MagicLinkLiveDaprTests", "-noColor"], timeout=510, check=False, journey=True)
+                    exit_code = result.returncode
+                    if self.route_catalog and exit_code != 0:
+                        self.capture_catalog_failure_diagnostics("journey")
+                    journey_outcome.update(command_completed=True, command_exit_code=exit_code,
+                                           command_completed_unix_ns=time.time_ns())
+                    print(sanitized((result.stdout or "") + (result.stderr or "")), end="", flush=True)
+                    if exit_code == 0:
+                        require_one_passing_test(result)
+                    if self.route_catalog:
+                        source_after = self.capture_source_identity()
+                        require(self.write_evidence("source-after.json", json.dumps(source_after, indent=2) + "\n"),
+                                "Source identity evidence is incomplete")
+                        require(source_after == source_before, "Source or built assets changed during runtime acceptance")
+                        sidecars_after = verify_runtime_components(self.environment["TIMESHEETS_LIVE_DAPR_REDIS_HOST"],
+                            self.scratch, self.placement, self.scheduler, catalog_profile=self.catalog_private)
+                        require({row["pid"] for row in running_dapr_processes()}
+                                == {row["pid"] for row in sidecars_after.values()},
+                                "Post-restart sidecars differ from the admitted private topology")
+                        catalog_after = self.capture_route_catalog("after")
+                        require(catalog_after["root_digest"] == catalog_before["root_digest"]
+                                and catalog_after["generation"] == catalog_before["generation"]
+                                and {app: row["epoch"] for app, row in catalog_after["receivers"].items()}
+                                == {app: row["epoch"] for app, row in catalog_before["receivers"].items()},
+                                "Catalog generation or committed readbacks changed across gateway restart")
+                    journey_outcome["validation_completed"] = True
+                    journey_outcome["journey_succeeded"] = exit_code == 0
+                finally:
+                    if before is not None:
+                        try:
+                            self.verify_gateway_replacement(before, self.capture_gateway_process("after"))
+                        except (FixtureError, OSError, KeyboardInterrupt) as error:
+                            self.write_evidence("gateway-process-proof-failure.json", json.dumps({
+                                "verified": False, "message": "Gateway native PID/start replacement could not be verified"}) + "\n")
+                            print("Gateway native PID/start replacement could not be verified", flush=True)
+                            if exit_code == 0:
+                                exit_code = 130 if isinstance(error, KeyboardInterrupt) else 1
         except KeyboardInterrupt:
             exit_code = 130
             print("Isolated fixture interrupted; cleaning up owned resources", flush=True)
