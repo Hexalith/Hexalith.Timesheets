@@ -1,0 +1,119 @@
+{
+  "shared_redis_cleanup": {
+    "before_db0_keys": 97426,
+    "before_used_memory_bytes": 147410440,
+    "unlinked_stale_test_keys": 97227,
+    "unlinked_oversized_test_pubsub_streams": [
+      "tenant-gateway-001.conversation.events",
+      "tenant-gateway-002.conversation.events",
+      "tenant-oq8.counter.events",
+      "work-tree.events"
+    ],
+    "after_db0_keys": 195,
+    "after_db1_keys": 4,
+    "after_db13_keys": 0,
+    "after_db14_keys": 0,
+    "after_used_memory_bytes": 1177752,
+    "after_max_key_bytes": 50120,
+    "scheduler_keys": 3141,
+    "scheduler_range_bytes": 2816638,
+    "approved_by_human": true
+  },
+  "intermediate_diagnostic_runs": [
+    {
+      "run_id": "run-j1_dmxib",
+      "started_utc": "2026-12-26T17:50:36Z",
+      "finished_utc": "2026-12-26T17:53:41Z",
+      "exit": 17,
+      "finding": "Shared Redis/scheduler baseline and post-run preservation passed (matches=true, DB0 195/195, DB13 0/0, DB14 0/0, scheduler 3141/3141), Keycloak 26.8 reached healthy in 17.9s, writer-protocol bootstrap returned HTTP 200, and cleanup completed (containers_removed=3). Failed at 59-aspire-wait (aspire wait eventstore --timeout 60) because EventStore 7.6.0 (da3f8ac97) unconditionally registers RouteCatalogReadinessCheck on /ready (AddEventStoreServer -> AddEventStoreRouteCatalog) and fails /ready (503) without an activated route catalog, which legacy non-catalog --security-smoke excluded.",
+      "resolution": "With explicit human approval (Option 1), scoped --security-smoke in scripts/run_isolated_magic_link_dapr.py and scripts/test_isolated_magic_link_dapr.py (leaving src/Hexalith.Timesheets.AppHost/Program.cs and all production hosts/guards untouched) to wait on security healthy, capture runtime-readiness.json, run verify_security_runtime() (live Aspire 17.0.2 CLI-bundle DCP/dashboard ownership, kernel socket /health, Keycloak loopback-only ownership + generated credential/claim handoff), verify source-before == source-after, re-observe the dashboard listener before cleanup, complete owned cleanup, and prove shared preservation — keeping catalog/journey/gateway-restart coverage owned separately by --route-catalog (run-dindwddu)."
+    },
+    {
+      "run_id": "run-4otrxsn3",
+      "started_utc": "2026-12-26T18:07:08Z",
+      "finished_utc": "2026-12-26T18:09:13Z",
+      "exit": 1,
+      "finding": "Live Aspire 17.0.2 CLI-bundle DCP/dashboard ownership and initial kernel socket /health (200) passed (runtime-host.json), runtime-readiness.json confirmed all four Dapr/actor/statestore/token checks Healthy with expected non-catalog 503 /ready, cleanup completed (containers_removed=3, 21 recorded processes gone), and shared preservation passed (matches=true). security_credential_handoff failed at token_http with tls_verification_failed because Aspire 17.0.2 enables HTTPS (https://localhost:8180 -> container port 8443) on Keycloak 26.8 using the ASP.NET dev cert in $HOME/.aspnet/dev-certs/trust while SSL_CERT_DIR was unset in the runner shell.",
+      "resolution": "Exported Aspire's documented OpenSSL trust variable SSL_CERT_DIR=\"$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs\" when invoking --security-smoke, preserving full ssl.CERT_REQUIRED and check_hostname=True TLS verification without changing any TLS code."
+    }
+  ],
+  "runs": {
+    "security-smoke": {
+      "run": "run-6qrl6zij",
+      "started_utc": "2026-12-26T18:10:30Z",
+      "finished_utc": "2026-12-26T18:13:27Z",
+      "exit": 0,
+      "admitted": true,
+      "resources_started": true,
+      "aspire_bundle_version": "17.0.2",
+      "aspire_bundle_live_dcp_pid": 2999288,
+      "aspire_bundle_live_controller_pid": 2999325,
+      "aspire_bundle_live_dashboard_pid": 2999523,
+      "aspire_bundle_dcp_process_count": 13,
+      "aspire_bundle_exited_workers": 0,
+      "dashboard_initial_ready": true,
+      "dashboard_scheme": "https",
+      "dashboard_port": 14710,
+      "dashboard_socket_inodes": [
+        "24164427",
+        "24164428"
+      ],
+      "dashboard_post_smoke_stage": "after_security_smoke_before_cleanup",
+      "dashboard_same_observed_listener_identity": true,
+      "keycloak_healthy_seconds": 24.0,
+      "keycloak_container_id": "e5438cb61e4fad51e398749c245c23c24f152e2e630785cd55561acdbcb2d71b",
+      "keycloak_loopback_only": true,
+      "keycloak_scheme": "https",
+      "keycloak_published_port": 8180,
+      "keycloak_container_port": 8443,
+      "keycloak_tls_verified": true,
+      "generated_credentials_accepted": true,
+      "realm": "hexalith",
+      "audience": "hexalith-eventstore",
+      "tenant_claims_match": true,
+      "domain_claims_match": true,
+      "permission_claims_match": true,
+      "writer_protocol_activated": true,
+      "writer_protocol_http_status": 200,
+      "eventstore_sidecar_and_actor_checks_healthy": true,
+      "eventstore_non_catalog_ready_http_status": 503,
+      "journey_executed": false,
+      "source_before_sha256": "aa786ef688b8c4bb4c332e75a386bd57fa2b17d7e9a174be665e8e9fc8520098",
+      "source_after_sha256": "aa786ef688b8c4bb4c332e75a386bd57fa2b17d7e9a174be665e8e9fc8520098",
+      "source_before_equals_source_after": true,
+      "cleanup_complete": true,
+      "containers_removed": 3,
+      "components_removed": true,
+      "recorded_processes_all_gone": true,
+      "recorded_process_count": 21,
+      "remaining_bound_resources": 0,
+      "shared_preservation_matches": true,
+      "shared_redis_db0_keys_before": 195,
+      "shared_redis_db0_keys_after": 195,
+      "shared_redis_db13_keys": 0,
+      "shared_redis_db14_keys": 0,
+      "shared_scheduler_keys_before": 3141,
+      "shared_scheduler_keys_after": 3141,
+      "shared_scheduler_revision": "4036938"
+    },
+    "paired_route_catalog_reference": {
+      "run": "run-dindwddu",
+      "evidence": "../20261226T154751Z-dw-201-route-catalog-pass/README.md",
+      "exit": 0
+    }
+  },
+  "acceptance_status": {
+    "dw_201_status": "done 2026-12-26 (local)",
+    "live_initial_catalog_admission_and_sdk_binding": true,
+    "live_owned_dapr_1_18_7_mtls_transport": true,
+    "live_writer_protocol_activation_and_readiness": true,
+    "live_persisted_journey_and_metadata_producer": true,
+    "live_gateway_replacement_and_restart_continuity": true,
+    "live_serving_readbacks_matching_pre_and_post_restart": true,
+    "source_and_built_assets_unchanged_within_each_live_run": true,
+    "cross_run_provenance_note": "C# product/host/AppHost/submodule sources were unchanged between run-dindwddu and run-6qrl6zij; commit 2f86e99 updated assembly commit metadata and Option 1 updated scripts/run_isolated_magic_link_dapr.py and scripts/test_isolated_magic_link_dapr.py prior to run-6qrl6zij.",
+    "live_owned_runtime_cleanup": true,
+    "live_security_smoke_keycloak_and_bundle_ownership": true,
+    "shared_redis_and_scheduler_preservation": true
+  }
+}

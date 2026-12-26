@@ -1,0 +1,159 @@
+{
+  "all_gone": true,
+  "processes": [
+    {
+      "pid": 2998556,
+      "start": "1873345",
+      "state": "S",
+      "gone": true
+    },
+    {
+      "pid": 2998981,
+      "start": "1873443",
+      "state": "S",
+      "gone": true
+    },
+    {
+      "pid": 2999288,
+      "start": "1873510",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 1400,
+      "gone": true
+    },
+    {
+      "pid": 2999325,
+      "start": "1873522",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 2999288,
+      "gone": true
+    },
+    {
+      "pid": 2999458,
+      "start": "1873563",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 2999325,
+      "gone": true
+    },
+    {
+      "pid": 2999523,
+      "start": "1873577",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dashboard/Aspire.Dashboard",
+      "parent": 2999325,
+      "gone": true
+    },
+    {
+      "pid": 2999525,
+      "start": "1873577",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 2999325,
+      "gone": true
+    },
+    {
+      "pid": 2999526,
+      "start": "1873577",
+      "state": "S",
+      "gone": true
+    },
+    {
+      "pid": 2999527,
+      "start": "1873577",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 2999325,
+      "gone": true
+    },
+    {
+      "pid": 2999528,
+      "start": "1873577",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 2999325,
+      "gone": true
+    },
+    {
+      "pid": 2999708,
+      "start": "1873584",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 2999325,
+      "gone": true
+    },
+    {
+      "pid": 2999709,
+      "start": "1873584",
+      "state": "S",
+      "gone": true
+    },
+    {
+      "pid": 2999710,
+      "start": "1873584",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 2999325,
+      "gone": true
+    },
+    {
+      "pid": 2999866,
+      "start": "1873593",
+      "state": "S",
+      "gone": true
+    },
+    {
+      "pid": 2999991,
+      "start": "1873599",
+      "state": "S",
+      "gone": true
+    },
+    {
+      "pid": 3000240,
+      "start": "1873654",
+      "state": "S",
+      "gone": true
+    },
+    {
+      "pid": 3000403,
+      "start": "1873738",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 2999325,
+      "gone": true
+    },
+    {
+      "pid": 3000526,
+      "start": "1873788",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 2999325,
+      "gone": true
+    },
+    {
+      "pid": 3000802,
+      "start": "1873928",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 2999325,
+      "gone": true
+    },
+    {
+      "pid": 3000803,
+      "start": "1873928",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 2999325,
+      "gone": true
+    },
+    {
+      "pid": 3001602,
+      "start": "1874173",
+      "state": "S",
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp",
+      "parent": 2999325,
+      "gone": true
+    }
+  ]
+}

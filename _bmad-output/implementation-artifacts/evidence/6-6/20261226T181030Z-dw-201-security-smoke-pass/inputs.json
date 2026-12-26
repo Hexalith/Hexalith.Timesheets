@@ -1,0 +1,69 @@
+{
+  "timesheets_base": "2f86e9967764a3dc0966ac1ca79e34b64bec95ca",
+  "modified_files": [
+    "scripts/run_isolated_magic_link_dapr.py",
+    "scripts/test_isolated_magic_link_dapr.py"
+  ],
+  "production_hosts_apphost_and_guards_unchanged": [
+    "src/Hexalith.Timesheets",
+    "src/Hexalith.Timesheets.Server",
+    "src/Hexalith.Timesheets.Projections",
+    "src/Hexalith.Timesheets.ReadModels",
+    "src/Hexalith.Timesheets.ServiceDefaults",
+    "src/Hexalith.Timesheets.AppHost",
+    "references/Hexalith.EventStore"
+  ],
+  "direct_revisions": {
+    "Hexalith.AI.Tools": "16517eaa08ed849a033b22731ad651aaa5a34a4c",
+    "Hexalith.Builds": "62ebf2f5dee1d18e635d7d32b521728482bdb7f0",
+    "Hexalith.CiCd": "963ddc3a77616c1bd678b819c84168771df8ea60",
+    "Hexalith.Commons": "41647610002d402f0ea4b4a5aad5cf42f3fde266",
+    "Hexalith.Conversations": "1c54c5d0aaf8789a5999bbcf36ee823dbefc7e0e",
+    "Hexalith.EventStore": "da3f8ac975d63163b68ec90eb1a037c28b29cadc",
+    "Hexalith.FrontComposer": "c45e717a93b364b796b99968932e4fc38cae639b",
+    "Hexalith.McpCli": "07a2d3122aa9dec882934147629b096631d80212",
+    "Hexalith.Parties": "205316559c1527b1e679c745b4379cdee0a0856a",
+    "Hexalith.Platform": "3c0713a9f4550a32dd8f76f208faa1193cb8f2b7",
+    "Hexalith.PolymorphicSerializations": "67892737ec094325040cd919fa7366a7def430ae",
+    "Hexalith.Projects": "beb759b90b855f27c40e8040fe538438647ea544",
+    "Hexalith.Tenants": "a3b850cfaf24da5d15ac0619563b6ada1f58cb65",
+    "Hexalith.Works": "dede623a19a1cb41c357a9397a2305bfa33b93d2"
+  },
+  "configuration": "Debug/source",
+  "dotnet_sdk": "11.0.101",
+  "apphost_sdk": "Aspire.AppHost.Sdk/17.0.2",
+  "aspire_use_cli_bundle": "true",
+  "restored_apphost": [
+    "Aspire.Hosting.AppHost/17.0.2",
+    "Aspire.Hosting.Keycloak/17.0.2-preview.1.26615.6",
+    "Hexalith.EventStore.Aspire/7.6.0"
+  ],
+  "aspire_cli": "17.0.2+5c94a6324b8e4ad95af4397cbd16994715a9ece7",
+  "aspire_cli_sha256": "e59a6c9629ee0a3a1a35375c1df873b437b05cf17bbf4b7b77b31c9ff2d1461e",
+  "aspire_dcp_sha256": "6c32c4f5335c61079b1aa282eb64a5dd4ad41fb3ae4430821beca0031cd422f1",
+  "aspire_dashboard_sha256": "2c336bea6b5d6515fbec1772c5c0e194b1ac730ee57b510c47c1c3a98dc74ab8",
+  "keycloak_image": "quay.io/keycloak/keycloak:26.8",
+  "keycloak_image_id": "sha256:c68e286cacd87b942ac1939a0a1481461109d6acd3a57dc496969a319a76bbf0",
+  "tls_trust_environment": "SSL_CERT_DIR=$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs (CERT_REQUIRED and check_hostname=True preserved)",
+  "machine_default_dapr": {
+    "cli_version": "1.19.1",
+    "runtime_version": "1.19.3",
+    "dapr_cli_sha256": "b651f5fcfe0b261ca6b26058dde31927efc8e17b12267d6743bdbeddca09bafd",
+    "daprd_sha256": "eecfb131d22f815492a2e485bc07a2e90031d24dc73c99072d78686618c9ca85"
+  },
+  "machine_binary_checksums_unchanged": true,
+  "modified_files_sha256": {
+    "scripts/run_isolated_magic_link_dapr.py": "bafecccb5f80d4fcf27eb5621ad5f5dc04183e6a843cb076d56b1a2bcd1e4b34",
+    "scripts/test_isolated_magic_link_dapr.py": "013e2fb9bda39327af596f9c7314a2cd4878e0e8884e0eee0b881fea30459e47"
+  },
+  "built_assemblies_sha256": {
+    "Hexalith.Timesheets.AppHost.dll": "100dcf17b4e92f00f48057426ec846e99a2713401641eab596e89d19ae6c7ba2",
+    "Hexalith.Timesheets.dll": "e3d8c9313cdcec2f969b27dd394d83aa031a7180688654e52e6dcc7b8fe1ed85",
+    "Hexalith.Timesheets.Server.dll": "2c2c506dfcb103b1d208a6874a389a6e9449dc3b721014a27fdb9fdf6566694d",
+    "Hexalith.Timesheets.Projections.dll": "81da38b7e0c8d1e8cfaf990bab86f916aa900a135647a3b484f6ca44e498ce92",
+    "Hexalith.Timesheets.IntegrationTests.dll": "8471917f681ef767099d434414492ee1433747e3aaadb7701c8ba535b3487184"
+  },
+  "post_review_comment_only_edit_sha256": {
+    "scripts/run_isolated_magic_link_dapr.py": "8b00f0e4380c725eb7b31d9027f8193688d556b98416ad2dec345fbb2d436654"
+  }
+}

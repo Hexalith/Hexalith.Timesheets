@@ -1,0 +1,321 @@
+{
+  "before_journey": {
+    "ready": true,
+    "scheme": "https",
+    "loopback": true,
+    "port": 14710,
+    "path": "/health",
+    "connect_host": "127.0.0.1",
+    "ownership": {
+      "pid": 2999523,
+      "start": "1873577",
+      "socket_inodes": [
+        "24164427",
+        "24164428"
+      ],
+      "loopback_hosts": [
+        "127.0.0.1",
+        "::1"
+      ]
+    },
+    "ownership_observations": {
+      "before_health": {
+        "verified": true,
+        "stage": "complete",
+        "expected_identity": {
+          "pid": 2999523,
+          "start": "1873577"
+        },
+        "socket_inodes": [
+          "24164427",
+          "24164428"
+        ],
+        "socket_owners": {
+          "24164427": [
+            2999523
+          ],
+          "24164428": [
+            2999523
+          ]
+        },
+        "owner_identities": [
+          {
+            "pid": 2999523,
+            "start": "1873577",
+            "identity_visibility": "observed"
+          }
+        ],
+        "expected_process_observations": {
+          "before_inventory": {
+            "pid": 2999523,
+            "start": "1873577",
+            "state": "S"
+          },
+          "after_inventory": {
+            "pid": 2999523,
+            "start": "1873577",
+            "state": "S"
+          }
+        },
+        "observation_started_unix_ns": 1798308754634084429,
+        "visibility": {
+          "scope": "observable_process_descriptors",
+          "inspected_processes": 271,
+          "inaccessible_processes": 35,
+          "inaccessible_descriptors": 46,
+          "disappeared_processes": 0,
+          "disappeared_descriptors": 1,
+          "socket_tables_complete": true,
+          "descriptor_scan_completed": true,
+          "exclusivity_established": false,
+          "unobserved_transfer_excluded": false
+        },
+        "pid": 2999523,
+        "start": "1873577",
+        "loopback_hosts": [
+          "127.0.0.1",
+          "::1"
+        ],
+        "observation_completed_unix_ns": 1798308754698902204
+      },
+      "after_health": {
+        "verified": true,
+        "stage": "complete",
+        "expected_identity": {
+          "pid": 2999523,
+          "start": "1873577"
+        },
+        "socket_inodes": [
+          "24164427",
+          "24164428"
+        ],
+        "socket_owners": {
+          "24164427": [
+            2999523
+          ],
+          "24164428": [
+            2999523
+          ]
+        },
+        "owner_identities": [
+          {
+            "pid": 2999523,
+            "start": "1873577",
+            "identity_visibility": "observed"
+          }
+        ],
+        "expected_process_observations": {
+          "before_inventory": {
+            "pid": 2999523,
+            "start": "1873577",
+            "state": "S"
+          },
+          "after_inventory": {
+            "pid": 2999523,
+            "start": "1873577",
+            "state": "S"
+          }
+        },
+        "observation_started_unix_ns": 1798308754707902058,
+        "visibility": {
+          "scope": "observable_process_descriptors",
+          "inspected_processes": 268,
+          "inaccessible_processes": 35,
+          "inaccessible_descriptors": 46,
+          "disappeared_processes": 3,
+          "disappeared_descriptors": 1,
+          "socket_tables_complete": true,
+          "descriptor_scan_completed": true,
+          "exclusivity_established": false,
+          "unobserved_transfer_excluded": false
+        },
+        "pid": 2999523,
+        "start": "1873577",
+        "loopback_hosts": [
+          "127.0.0.1",
+          "::1"
+        ],
+        "observation_completed_unix_ns": 1798308754773004900
+      }
+    },
+    "visibility": {
+      "scope": "observable_process_descriptors",
+      "exclusivity_established": false,
+      "unobserved_transfer_excluded": false,
+      "inspected_processes_observations": 539,
+      "inaccessible_processes_observations": 70,
+      "inaccessible_descriptors_observations": 92,
+      "disappeared_processes_observations": 3,
+      "disappeared_descriptors_observations": 2
+    }
+  },
+  "after_journey": {
+    "ready": true,
+    "scheme": "https",
+    "loopback": true,
+    "port": 14710,
+    "path": "/health",
+    "connect_host": "127.0.0.1",
+    "ownership": {
+      "pid": 2999523,
+      "start": "1873577",
+      "socket_inodes": [
+        "24164427",
+        "24164428"
+      ],
+      "loopback_hosts": [
+        "127.0.0.1",
+        "::1"
+      ]
+    },
+    "ownership_observations": {
+      "before_health": {
+        "verified": true,
+        "stage": "complete",
+        "expected_identity": {
+          "pid": 2999523,
+          "start": "1873577"
+        },
+        "socket_inodes": [
+          "24164427",
+          "24164428"
+        ],
+        "socket_owners": {
+          "24164427": [
+            2999523
+          ],
+          "24164428": [
+            2999523
+          ]
+        },
+        "owner_identities": [
+          {
+            "pid": 2999523,
+            "start": "1873577",
+            "identity_visibility": "observed"
+          }
+        ],
+        "expected_process_observations": {
+          "before_inventory": {
+            "pid": 2999523,
+            "start": "1873577",
+            "state": "S"
+          },
+          "after_inventory": {
+            "pid": 2999523,
+            "start": "1873577",
+            "state": "S"
+          }
+        },
+        "observation_started_unix_ns": 1798308795705660849,
+        "visibility": {
+          "scope": "observable_process_descriptors",
+          "inspected_processes": 245,
+          "inaccessible_processes": 36,
+          "inaccessible_descriptors": 46,
+          "disappeared_processes": 0,
+          "disappeared_descriptors": 1,
+          "socket_tables_complete": true,
+          "descriptor_scan_completed": true,
+          "exclusivity_established": false,
+          "unobserved_transfer_excluded": false
+        },
+        "pid": 2999523,
+        "start": "1873577",
+        "loopback_hosts": [
+          "127.0.0.1",
+          "::1"
+        ],
+        "observation_completed_unix_ns": 1798308795737129554
+      },
+      "after_health": {
+        "verified": true,
+        "stage": "complete",
+        "expected_identity": {
+          "pid": 2999523,
+          "start": "1873577"
+        },
+        "socket_inodes": [
+          "24164427",
+          "24164428"
+        ],
+        "socket_owners": {
+          "24164427": [
+            2999523
+          ],
+          "24164428": [
+            2999523
+          ]
+        },
+        "owner_identities": [
+          {
+            "pid": 2999523,
+            "start": "1873577",
+            "identity_visibility": "observed"
+          }
+        ],
+        "expected_process_observations": {
+          "before_inventory": {
+            "pid": 2999523,
+            "start": "1873577",
+            "state": "S"
+          },
+          "after_inventory": {
+            "pid": 2999523,
+            "start": "1873577",
+            "state": "S"
+          }
+        },
+        "observation_started_unix_ns": 1798308795742669595,
+        "visibility": {
+          "scope": "observable_process_descriptors",
+          "inspected_processes": 245,
+          "inaccessible_processes": 36,
+          "inaccessible_descriptors": 46,
+          "disappeared_processes": 0,
+          "disappeared_descriptors": 1,
+          "socket_tables_complete": true,
+          "descriptor_scan_completed": true,
+          "exclusivity_established": false,
+          "unobserved_transfer_excluded": false
+        },
+        "pid": 2999523,
+        "start": "1873577",
+        "loopback_hosts": [
+          "127.0.0.1",
+          "::1"
+        ],
+        "observation_completed_unix_ns": 1798308795774502997
+      }
+    },
+    "visibility": {
+      "scope": "observable_process_descriptors",
+      "exclusivity_established": false,
+      "unobserved_transfer_excluded": false,
+      "inspected_processes_observations": 490,
+      "inaccessible_processes_observations": 72,
+      "inaccessible_descriptors_observations": 92,
+      "disappeared_processes_observations": 0,
+      "disappeared_descriptors_observations": 2
+    }
+  },
+  "journey_outcome": {
+    "mode": "security-smoke",
+    "journey_executed": false,
+    "command_completed": false,
+    "command_exit_code": null,
+    "validation_completed": true,
+    "journey_succeeded": false,
+    "smoke_succeeded": true,
+    "started_unix_ns": 1798308757788055644,
+    "completed_unix_ns": 1798308795607091851,
+    "exit_code_before_listener_observation": 0
+  },
+  "recorded_at_unix_ns": 1798308795774545959,
+  "observation_stage": "after_security_smoke_before_cleanup",
+  "fixture_qualification_complete": false,
+  "same_observed_listener_identity": true,
+  "scope": "observable_process_descriptors",
+  "exclusivity_established": false,
+  "unobserved_transfer_excluded": false
+}
