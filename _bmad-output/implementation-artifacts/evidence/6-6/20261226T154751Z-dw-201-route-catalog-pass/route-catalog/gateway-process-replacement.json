@@ -1,0 +1,37 @@
+{
+  "before": {
+    "pid": 2819595,
+    "start": "1019193",
+    "state": "S",
+    "parent": 2819361,
+    "executable": "/home/administrator/projects/hexalith/timesheets/references/Hexalith.EventStore/src/Hexalith.EventStore/bin/Debug/net11.0/Hexalith.EventStore",
+    "command": "/home/administrator/projects/hexalith/timesheets/references/Hexalith.EventStore/src/Hexalith.EventStore/bin/Debug/net11.0/Hexalith.EventStore",
+    "argument_count": 0,
+    "parent_identity": {
+      "pid": 2819361,
+      "start": "1019139",
+      "state": "S",
+      "parent": 2819263,
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp"
+    }
+  },
+  "after": {
+    "pid": 2830510,
+    "start": "1023939",
+    "state": "S",
+    "parent": 2819361,
+    "executable": "/home/administrator/projects/hexalith/timesheets/references/Hexalith.EventStore/src/Hexalith.EventStore/bin/Debug/net11.0/Hexalith.EventStore",
+    "command": "/home/administrator/projects/hexalith/timesheets/references/Hexalith.EventStore/src/Hexalith.EventStore/bin/Debug/net11.0/Hexalith.EventStore",
+    "argument_count": 0,
+    "parent_identity": {
+      "pid": 2819361,
+      "start": "1019139",
+      "state": "S",
+      "parent": 2819263,
+      "executable": "/home/administrator/.aspire/versions/17.0.2_5c94a6324b8e4ad95af4397cbd16994715a9ece7-44fb13fb65be54c9/dcp/dcp"
+    }
+  },
+  "identity_replaced": true,
+  "same_dcp_parent": true,
+  "old_identity_exited": true
+}

@@ -11,9 +11,12 @@ import hashlib
 import hmac
 import json
 import os
+from pathlib import Path
+import re
 import secrets
 import struct
 import subprocess
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -28,6 +31,89 @@ from run_isolated_magic_link_dapr import owned_http_open, validate_public_port, 
 def require(condition, message):
     if not condition:
         raise RuntimeError(message)
+
+
+def committed_catalog_peer_headers(host_environment, *, temp_root=None):
+    """Read committed peer-binding headers from the verified run-private catalog directory."""
+    directory_value = host_environment.get("EventStore__RouteCatalog__DevelopmentBootstrap__Directory")
+    expected_root = host_environment.get("EventStore__RouteCatalog__DevelopmentBootstrap__RootDigest")
+    require(isinstance(directory_value, str) and directory_value
+            and isinstance(expected_root, str) and re.fullmatch(r"[0-9a-f]{64}", expected_root) is not None,
+            "Committed catalog coordination environment is missing or unsafe")
+    expected_parent = Path(temp_root if temp_root is not None else tempfile.gettempdir()).resolve()
+    try:
+        directory = Path(directory_value)
+        require(directory.is_absolute() and not directory.is_symlink()
+                and directory.resolve(strict=True) == directory
+                and directory.parent == expected_parent
+                and directory.name.startswith("hexalith-route-catalog-")
+                and directory.is_dir()
+                and directory.stat().st_uid == os.getuid()
+                and directory.stat().st_mode & 0o077 == 0,
+                "Committed catalog coordination directory is missing or unsafe")
+
+        def unique_pairs(pairs):
+            result = {}
+            for name, value in pairs:
+                require(name not in result, "Committed catalog document contains duplicate JSON keys")
+                result[name] = value
+            return result
+
+        def read_private(name):
+            path = directory / name
+            require(path.is_file() and not path.is_symlink()
+                    and path.stat().st_uid == os.getuid()
+                    and path.stat().st_mode & 0o077 == 0
+                    and path.stat().st_size <= 4 * 1024 * 1024,
+                    f"Committed catalog document {name} is missing or unsafe")
+            return path.read_bytes()
+
+        root_digest = hashlib.sha256(read_private("catalog.json")).hexdigest()
+        require(root_digest == expected_root,
+                "Committed catalog root digest disagrees with host bootstrap environment")
+        activation = json.loads(read_private("activation.json"), object_pairs_hook=unique_pairs)
+        require(isinstance(activation, dict) and activation.get("RootDigest") == root_digest,
+                "Committed catalog activation differs from catalog root")
+        technical = activation.get("TechnicalHttpReceivers")
+        has_technical = isinstance(technical, list) and len(technical) > 0
+        require(technical is None or isinstance(technical, list),
+                "Committed catalog activation technical receivers are invalid")
+        expected_binding = activation.get("TrustProof") if has_technical else None
+        if has_technical:
+            require(isinstance(expected_binding, str)
+                    and re.fullmatch(r"[0-9a-f]{64}", expected_binding) is not None,
+                    "Committed catalog activation binding digest is missing or invalid")
+        epochs = set()
+        bindings = set()
+        for app in ("eventstore", "timesheets"):
+            readback = json.loads(read_private(f"{app}.committed.json"), object_pairs_hook=unique_pairs)
+            require(isinstance(readback, dict) and readback.get("Serving") is True
+                    and readback.get("RootDigest") == root_digest
+                    and type(readback.get("Epoch")) is int and readback["Epoch"] > 0,
+                    f"Committed catalog readback for {app} is incomplete")
+            binding = readback.get("ActivationBindingDigest")
+            if has_technical:
+                require(binding == expected_binding,
+                        f"Committed catalog binding digest for {app} disagrees with activation")
+            else:
+                require(binding is None,
+                        f"Unexpected catalog binding digest for {app} without technical receivers")
+            epochs.add(readback["Epoch"])
+            bindings.add(binding)
+        require(len(epochs) == 1 and len(bindings) == 1,
+                "Committed catalog receivers disagree on epoch or activation binding")
+        headers = {
+            "X-Hexalith-Route-Catalog-Root": root_digest,
+            "X-Hexalith-Route-Catalog-Epoch": str(epochs.pop()),
+        }
+        binding = bindings.pop()
+        if binding is not None:
+            headers["X-Hexalith-Route-Catalog-Binding"] = binding
+        return headers
+    except RuntimeError:
+        raise
+    except (OSError, ValueError, UnicodeError, TypeError, RecursionError):
+        raise RuntimeError("Committed catalog peer binding is unavailable or invalid") from None
 
 
 def await_success(operation, expected_status, label, diagnostics=None, retry_delays=(1, 1)):
@@ -91,6 +177,9 @@ verify_runtime_components(os.environ.get("TIMESHEETS_LIVE_DAPR_REDIS_HOST", ""),
                           catalog_profile=(os.path.dirname(os.environ["TIMESHEETS_LIVE_DAPR_CATALOG_PROFILE"])
                                            if catalog_mode else None))
 print("isolated actor/read-model/pubsub and placement/scheduler endpoints verified")
+catalog_peer_headers = committed_catalog_peer_headers(environment) if catalog_mode else {}
+if catalog_mode:
+    print("committed catalog peer binding verified")
 key = environment["Authentication__JwtBearer__SigningKey"].encode()
 app_token = environment["APP_API_TOKEN"]
 require(len(key) == 64 and all(character in b"0123456789ABCDEF" for character in key)
@@ -142,6 +231,7 @@ def sign(audience, caller, operation, bound_tenant=None, bound_actor=None):
         "jti": secrets.token_hex(16),
         "azp": caller,
         "eventstore:operation": operation,
+        "eventstore:surface": "service",
     }
     if bound_tenant:
         claims["eventstore:bound-tenant"] = bound_tenant
@@ -152,12 +242,15 @@ def sign(audience, caller, operation, bound_tenant=None, bound_actor=None):
     return unsigned + "." + b64(hmac.new(key, unsigned.encode(), hashlib.sha256).digest())
 
 
-def call(url, method="GET", body=None, assertion=None, channel_token=None):
+def call(url, method="GET", body=None, assertion=None, channel_token=None, peer_headers=None):
     headers = {"Content-Type": "application/json"}
     if assertion:
         headers["X-Hexalith-Workload-Assertion"] = assertion
     if channel_token:
         headers["dapr-api-token"] = channel_token
+    binding_headers = peer_headers if peer_headers is not None else globals().get("catalog_peer_headers")
+    if binding_headers and urllib.parse.urlsplit(url).path.startswith("/v1.0/invoke/"):
+        headers.update(binding_headers)
     request = urllib.request.Request(
         url, method=method, data=json.dumps(body, separators=(",", ":")).encode() if body is not None else None,
         headers=headers,
@@ -855,6 +948,18 @@ subprocess.run([
 eventstore_port = application("eventstore", 8082)
 application("timesheets", 8081)
 timesheets = f"http://127.0.0.1:{eventstore_port}/v1.0/invoke/timesheets/method"
+if catalog_mode:
+    eventstore_pids = subprocess.check_output(["pgrep", "-f", "/Hexalith.EventStore$"], text=True).splitlines()
+    require(len(eventstore_pids) == 1, f"Expected one EventStore process after restart; found {len(eventstore_pids)}")
+    with open(f"/proc/{eventstore_pids[0]}/environ", "rb") as gateway_environment:
+        eventstore_env = dict(
+            item.split("=", 1)
+            for item in gateway_environment.read().decode().split("\0")
+            if "=" in item
+        )
+    require(eventstore_env.get("TIMESHEETS_LIVE_DAPR_COMPONENTS") == environment.get("TIMESHEETS_LIVE_DAPR_COMPONENTS")
+            and committed_catalog_peer_headers(eventstore_env) == catalog_peer_headers,
+            "Restarted EventStore catalog peer binding differs from committed generation")
 with owned_http_open(timesheets_sidecar + "/v1.0/metadata", timeout=20) as response:
     require(json.load(response).get("id") == "timesheets", "Timesheets points to another Dapr app after restart")
 catalog_after = selected_catalog()

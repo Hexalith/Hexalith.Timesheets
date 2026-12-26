@@ -1,0 +1,290 @@
+{
+  "phase": "before",
+  "schema_version": 3,
+  "generation": 1,
+  "root_digest": "8f95679147611df3eda9abcac45820fff85571fb923340c0c98809180bc6cf96",
+  "route_ids": [
+    "timesheets-admit-timesheet-period-operation",
+    "timesheets-approved-time-ledger",
+    "timesheets-commit-approved-time-export",
+    "timesheets-commit-magic-link-issue",
+    "timesheets-commit-magic-link-transition",
+    "timesheets-commit-magic-link-use",
+    "timesheets-commit-project-time-entry-approve",
+    "timesheets-commit-project-time-entry-correct",
+    "timesheets-commit-project-time-entry-record",
+    "timesheets-commit-project-time-entry-submit",
+    "timesheets-commit-time-entry-confirmation",
+    "timesheets-commit-time-entry-record",
+    "timesheets-commit-timesheet-period-effect",
+    "timesheets-magic-link-confirmation-capabilities",
+    "timesheets-magic-link-token-hash-capability-index",
+    "timesheets-query-approved-time-ledger",
+    "timesheets-tenant-activity-type-catalog",
+    "timesheets-time-entry-evidence"
+  ],
+  "receivers": {
+    "eventstore": {
+      "host_id": "eventstore",
+      "app_id": "eventstore",
+      "declared_invocations": [
+        {
+          "CallerAppId": "timesheets",
+          "Method": "api/v1/commands/bound/workload",
+          "HttpMethods": [
+            "POST"
+          ]
+        },
+        {
+          "CallerAppId": "timesheets",
+          "Method": "api/v1/commands/workload",
+          "HttpMethods": [
+            "POST"
+          ]
+        },
+        {
+          "CallerAppId": "timesheets",
+          "Method": "api/v1/commands/status/workload/**",
+          "HttpMethods": [
+            "GET"
+          ]
+        },
+        {
+          "CallerAppId": "timesheets",
+          "Method": "api/v1/streams/read/workload",
+          "HttpMethods": [
+            "POST"
+          ]
+        }
+      ],
+      "declaration_route_ids": [
+        "timesheets-admit-timesheet-period-operation",
+        "timesheets-approved-time-ledger",
+        "timesheets-commit-approved-time-export",
+        "timesheets-commit-magic-link-issue",
+        "timesheets-commit-magic-link-transition",
+        "timesheets-commit-magic-link-use",
+        "timesheets-commit-project-time-entry-approve",
+        "timesheets-commit-project-time-entry-correct",
+        "timesheets-commit-project-time-entry-record",
+        "timesheets-commit-project-time-entry-submit",
+        "timesheets-commit-time-entry-confirmation",
+        "timesheets-commit-time-entry-record",
+        "timesheets-commit-timesheet-period-effect",
+        "timesheets-magic-link-confirmation-capabilities",
+        "timesheets-magic-link-token-hash-capability-index",
+        "timesheets-query-approved-time-ledger",
+        "timesheets-tenant-activity-type-catalog",
+        "timesheets-time-entry-evidence"
+      ],
+      "target_route_ids": [],
+      "operation_route_ids": [
+        "timesheets-admit-timesheet-period-operation",
+        "timesheets-approved-time-ledger",
+        "timesheets-commit-approved-time-export",
+        "timesheets-commit-magic-link-issue",
+        "timesheets-commit-magic-link-transition",
+        "timesheets-commit-magic-link-use",
+        "timesheets-commit-project-time-entry-approve",
+        "timesheets-commit-project-time-entry-correct",
+        "timesheets-commit-project-time-entry-record",
+        "timesheets-commit-project-time-entry-submit",
+        "timesheets-commit-time-entry-confirmation",
+        "timesheets-commit-time-entry-record",
+        "timesheets-commit-timesheet-period-effect",
+        "timesheets-magic-link-confirmation-capabilities",
+        "timesheets-magic-link-token-hash-capability-index",
+        "timesheets-query-approved-time-ledger",
+        "timesheets-tenant-activity-type-catalog",
+        "timesheets-time-entry-evidence"
+      ],
+      "admission_route_ids": [
+        "timesheets-admit-timesheet-period-operation",
+        "timesheets-commit-approved-time-export",
+        "timesheets-commit-magic-link-issue",
+        "timesheets-commit-magic-link-transition",
+        "timesheets-commit-magic-link-use",
+        "timesheets-commit-project-time-entry-approve",
+        "timesheets-commit-project-time-entry-correct",
+        "timesheets-commit-project-time-entry-record",
+        "timesheets-commit-project-time-entry-submit",
+        "timesheets-commit-time-entry-confirmation",
+        "timesheets-commit-time-entry-record",
+        "timesheets-commit-timesheet-period-effect"
+      ],
+      "executable_owners": null,
+      "serving": true,
+      "epoch": 1
+    },
+    "timesheets": {
+      "host_id": "timesheets",
+      "app_id": "timesheets",
+      "declared_invocations": [
+        {
+          "CallerAppId": "eventstore",
+          "Method": "process",
+          "HttpMethods": [
+            "POST"
+          ]
+        },
+        {
+          "CallerAppId": "eventstore",
+          "Method": "replay-state",
+          "HttpMethods": [
+            "POST"
+          ]
+        },
+        {
+          "CallerAppId": "eventstore",
+          "Method": "query",
+          "HttpMethods": [
+            "POST"
+          ]
+        },
+        {
+          "CallerAppId": "eventstore",
+          "Method": "project/v2",
+          "HttpMethods": [
+            "POST"
+          ]
+        },
+        {
+          "CallerAppId": "eventstore",
+          "Method": "project/rebuild/v1",
+          "HttpMethods": [
+            "POST"
+          ]
+        },
+        {
+          "CallerAppId": "eventstore",
+          "Method": "project/rebuild/shared/v1",
+          "HttpMethods": [
+            "POST"
+          ]
+        },
+        {
+          "CallerAppId": "eventstore",
+          "Method": "admin/operational-index-metadata",
+          "HttpMethods": [
+            "POST"
+          ]
+        }
+      ],
+      "declaration_route_ids": [
+        "timesheets-admit-timesheet-period-operation",
+        "timesheets-approved-time-ledger",
+        "timesheets-commit-approved-time-export",
+        "timesheets-commit-magic-link-issue",
+        "timesheets-commit-magic-link-transition",
+        "timesheets-commit-magic-link-use",
+        "timesheets-commit-project-time-entry-approve",
+        "timesheets-commit-project-time-entry-correct",
+        "timesheets-commit-project-time-entry-record",
+        "timesheets-commit-project-time-entry-submit",
+        "timesheets-commit-time-entry-confirmation",
+        "timesheets-commit-time-entry-record",
+        "timesheets-commit-timesheet-period-effect",
+        "timesheets-magic-link-confirmation-capabilities",
+        "timesheets-magic-link-token-hash-capability-index",
+        "timesheets-query-approved-time-ledger",
+        "timesheets-tenant-activity-type-catalog",
+        "timesheets-time-entry-evidence"
+      ],
+      "target_route_ids": [
+        "timesheets-admit-timesheet-period-operation",
+        "timesheets-approved-time-ledger",
+        "timesheets-commit-approved-time-export",
+        "timesheets-commit-magic-link-issue",
+        "timesheets-commit-magic-link-transition",
+        "timesheets-commit-magic-link-use",
+        "timesheets-commit-project-time-entry-approve",
+        "timesheets-commit-project-time-entry-correct",
+        "timesheets-commit-project-time-entry-record",
+        "timesheets-commit-project-time-entry-submit",
+        "timesheets-commit-time-entry-confirmation",
+        "timesheets-commit-time-entry-record",
+        "timesheets-commit-timesheet-period-effect",
+        "timesheets-magic-link-confirmation-capabilities",
+        "timesheets-magic-link-token-hash-capability-index",
+        "timesheets-query-approved-time-ledger",
+        "timesheets-tenant-activity-type-catalog",
+        "timesheets-time-entry-evidence"
+      ],
+      "operation_route_ids": [
+        "timesheets-admit-timesheet-period-operation",
+        "timesheets-approved-time-ledger",
+        "timesheets-commit-approved-time-export",
+        "timesheets-commit-magic-link-issue",
+        "timesheets-commit-magic-link-transition",
+        "timesheets-commit-magic-link-use",
+        "timesheets-commit-project-time-entry-approve",
+        "timesheets-commit-project-time-entry-correct",
+        "timesheets-commit-project-time-entry-record",
+        "timesheets-commit-project-time-entry-submit",
+        "timesheets-commit-time-entry-confirmation",
+        "timesheets-commit-time-entry-record",
+        "timesheets-commit-timesheet-period-effect",
+        "timesheets-magic-link-confirmation-capabilities",
+        "timesheets-magic-link-token-hash-capability-index",
+        "timesheets-query-approved-time-ledger",
+        "timesheets-tenant-activity-type-catalog",
+        "timesheets-time-entry-evidence"
+      ],
+      "admission_route_ids": [],
+      "executable_owners": {
+        "Dapr.Common, Version=1.0.0.0, Culture=neutral, PublicKeyToken=a686d5d635c0f0e6": "42ead0caec1046de7f504c4ae860652a41c7a62331563bc1580bfa0094646674",
+        "Hexalith.Commons.UniqueIds, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "6150b3c2f13e25d0974c4856a5baf4e6a7aff238990a17b9af95193def48cf2c",
+        "Hexalith.EventStore.Client, Version=7.6.0.0, Culture=neutral, PublicKeyToken=null": "64442fd4963b8950d5e34a20df233a40f4c3a67187b412d105d7f1cd99a8704a",
+        "Hexalith.EventStore.Contracts, Version=7.6.0.0, Culture=neutral, PublicKeyToken=null": "9c079f455faca4e63e23d8b91c68a1223194b8c4857c15b8c2623e695b371715",
+        "Hexalith.EventStore.DomainService, Version=7.6.0.0, Culture=neutral, PublicKeyToken=null": "f0a7a3765bdcdbeaf2b3a598de4be0dc852ab3d780247fffafacafab2046e838",
+        "Hexalith.Timesheets.Contracts, Version=3.0.0.0, Culture=neutral, PublicKeyToken=null": "75b9cce44ffe1f896edad61db7ac581f396b24c9400a6cf89561ec6daa342287",
+        "Hexalith.Timesheets.Projections, Version=3.0.0.0, Culture=neutral, PublicKeyToken=null": "3e7179ce7e77fdcd20d002ffe86c15fc433a435cc1016747c8f14432a6f5f24b",
+        "Hexalith.Timesheets.ReadModels, Version=3.0.0.0, Culture=neutral, PublicKeyToken=null": "b0a045ac39051ca8a204cad4a866dafc2b06fb15f004e71b4e219356a72cb7ab",
+        "Hexalith.Timesheets.Server, Version=3.0.0.0, Culture=neutral, PublicKeyToken=null": "600839285673c58f82a482a371027cf9bbacf67e64ab2c35338f98cb7413056a",
+        "Microsoft.AspNetCore.Http.Abstractions, Version=11.0.0.0, Culture=neutral, PublicKeyToken=adb9793829ddae60": "75972916b4d9a1cd67ba1a054650024c6dcacb33a1e9a5ba848e424fb014389e",
+        "Microsoft.Extensions.Configuration, Version=11.0.0.0, Culture=neutral, PublicKeyToken=adb9793829ddae60": "8a4209760006c0f750cb5d50f70762d2b071bc5fac7f77c343534906e3784961",
+        "Microsoft.Extensions.Configuration.Abstractions, Version=11.0.0.0, Culture=neutral, PublicKeyToken=adb9793829ddae60": "dce441d14ba0bfee99fa1e0126a259ad8cece9feda2db48c23aac27d3851b927",
+        "Microsoft.Extensions.Configuration.Binder, Version=11.0.0.0, Culture=neutral, PublicKeyToken=adb9793829ddae60": "cd900ec0c46ec8874aeb7ac8faab02a51f16108dc89df19293ac983f5b260f0f",
+        "Microsoft.Extensions.DependencyInjection.Abstractions, Version=11.0.0.0, Culture=neutral, PublicKeyToken=adb9793829ddae60": "609aea83f0de81591a470560034942d78736e91f29f905124a4d1d6a3e01c59b",
+        "Microsoft.Extensions.Http, Version=11.0.0.0, Culture=neutral, PublicKeyToken=adb9793829ddae60": "53d0d0f0b96d79428874921a1f968cb5d54768dac821922335bee91e213ff632",
+        "Microsoft.Extensions.Logging.Abstractions, Version=11.0.0.0, Culture=neutral, PublicKeyToken=adb9793829ddae60": "bff7f5b1965fc838ca1ad1d76f6d35d434886ad5195c5920c7f39264516d32ef",
+        "Microsoft.Extensions.Options, Version=11.0.0.0, Culture=neutral, PublicKeyToken=adb9793829ddae60": "182e79419c4344ab2ab08953201e9c4fff046c71133b9b3cc6fd156a8f6dc15c",
+        "Microsoft.Extensions.Options.ConfigurationExtensions, Version=11.0.0.0, Culture=neutral, PublicKeyToken=adb9793829ddae60": "633d4542ac19764aaac863dfc98dd10f13ed26e94e2d32dea19da1c5a4451c86",
+        "Microsoft.Extensions.Telemetry.Abstractions, Version=11.1.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35": "44bc0c800e6ba451f1038d0dedac49664c98ab1e76dd693bdee56350da5f1dcb",
+        "System.Collections, Version=11.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a": "240dddb4477306c7e25de56d199cdc09a95384e86b98fe970e917f9933ef1cd7",
+        "System.ComponentModel, Version=11.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a": "1b8fdde83442ee35d3ef9b80385ef626b92dea7cace034007ff7aae6eb704ed4",
+        "System.Diagnostics.DiagnosticSource, Version=11.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51": "419e956d9839d97cd6f206618b885e6340c0a6758127c79ad4a38aab07a7e8a0",
+        "System.Linq, Version=11.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a": "40adb37a5e350ce5c0a41a9fdcea9be22a5275f68d2e2c1d531f21ac0facf6ef",
+        "System.Memory, Version=11.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51": "8b2ca9b32a13a0e347a983bd17ee03edae5900007206e26206b6ee87e21595f9",
+        "System.Net.Http, Version=11.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a": "54e2e852aca53883ab82683dcdbc0c106e697dadc8fc2327b5f8fa861235d806",
+        "System.Runtime, Version=11.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a": "9e96d2e162bd93ec1a5abdb9f08c9e751aa6f3a36c6fe1ef8ab18655d808742a",
+        "System.Runtime.Numerics, Version=11.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a": "ce75208c7fa7ccbe1215941bdb422c2eacf610015373fec868bc0aa0e9d1186d",
+        "System.Security.Cryptography, Version=11.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a": "4d9ad2b09dcf5358381a08485e3621fbc1522057fb27ef096c1dabb4cfc1c1d5",
+        "System.Text.Json, Version=11.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51": "ddb075b8177343e3f999b21ba5202882e73a9562cbccfc98584eed25fe45a26c"
+      },
+      "serving": true,
+      "epoch": 1
+    }
+  },
+  "authority_component": "timesheets-route-authority",
+  "technical_receiver_app_ids": [
+    "eventstore"
+  ],
+  "technical_action_count": 36,
+  "metadata_receiver": {
+    "endpoint_count": 1,
+    "finite_profile_matches": true,
+    "post_method_matches": true,
+    "canonical_policy_present": true,
+    "canonical_operation_matches": true,
+    "policy_count": 1,
+    "admitted": true,
+    "anonymous": false,
+    "patterned": false,
+    "domain_sdk_code_matches": true,
+    "domain_sdk_sha256": "f0a7a3765bdcdbeaf2b3a598de4be0dc852ab3d780247fffafacafab2046e838"
+  },
+  "activation_binding_digest": "5948f16948d31a2540a6e6bcabb74dffb5a2b918a7be5c5d233bf25549c896bc",
+  "sdk_binding_verified": true,
+  "complete": true
+}

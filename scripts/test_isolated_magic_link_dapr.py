@@ -1112,9 +1112,12 @@ foreach (bool catalogEnabled in new[] { false, true })
         profile = root / "owner-profile.json"
         original_gateway, original_timesheets, original_profile = (
             gateway.read_text(), timesheets.read_text(), profile.read_text())
+        self.assertIn("name: api/v1/commands/status/workload/**\n", original_gateway)
         for label, path, changed in (
             ("open-default", gateway, original_gateway.replace("defaultAction: deny", "defaultAction: allow", 1)),
             ("wrong-verb", gateway, original_gateway.replace("httpVerb: [POST]", "httpVerb: [GET]", 1)),
+            ("single-wildcard-status", gateway, original_gateway.replace(
+                "api/v1/commands/status/workload/**", "api/v1/commands/status/workload/*", 1)),
             ("extra-grant", timesheets, original_timesheets + "          - name: admin/all\n            httpVerb: [POST]\n            action: allow\n"),
             ("wrong-owner-key", profile, original_profile.replace(instance.fixture_id, "b" * 32)),
             ("wrong-generation", profile, original_profile.replace("fixture-v1", "foreign-v1")),
@@ -7825,6 +7828,221 @@ class TransportVerificationTests(unittest.TestCase):
         data["complete"] = False
         cleanup.write_text(json.dumps(data))
         with self.assertRaises(fixture.FixtureError): fixture.verify_catalog_transport_cleanup(profile)
+
+
+class JourneyCatalogPeerBindingTests(unittest.TestCase):
+    @staticmethod
+    def journey_namespace():
+        tree = ast.parse((fixture.ROOT / "scripts/local_aspire_magic_link_journey.py").read_text())
+        names = {"require", "committed_catalog_peer_headers", "b64", "sign", "call"}
+        nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
+        namespace = {
+            "base64": fixture.base64, "hashlib": fixture.hashlib, "hmac": fixture.hmac, "json": json,
+            "os": os, "Path": Path, "re": fixture.re, "secrets": fixture.secrets, "tempfile": tempfile,
+            "time": fixture.time, "urllib": fixture.urllib, "owned_http_open": fixture.owned_http_open,
+            "key": b"A" * 64,
+        }
+        exec(compile(ast.Module(body=nodes, type_ignores=[]), "journey-catalog-binding", "exec"), namespace)
+        return namespace
+
+    def make_catalog_directory(self, root, *, technical=True, epoch=1, binding="b" * 64):
+        directory = Path(root) / "hexalith-route-catalog-fixture01"
+        directory.mkdir(mode=0o700)
+        catalog_bytes = b'{"schemaVersion":3,"generation":1,"profile":"Development"}'
+        root_digest = fixture.hashlib.sha256(catalog_bytes).hexdigest()
+
+        def write_private(name, payload):
+            path = directory / name
+            path.write_bytes(payload if isinstance(payload, bytes) else json.dumps(payload).encode())
+            path.chmod(0o600)
+            return path
+
+        write_private("catalog.json", catalog_bytes)
+        activation = {
+            "RootDigest": root_digest,
+            "TechnicalHttpReceivers": [{"AppId": "eventstore"}] if technical else [],
+            "TrustProof": binding if technical else "c" * 64,
+        }
+        write_private("activation.json", activation)
+        for app in ("eventstore", "timesheets"):
+            write_private(f"{app}.committed.json", {
+                "Serving": True,
+                "RootDigest": root_digest,
+                "Epoch": epoch,
+                "ActivationBindingDigest": binding if technical else None,
+            })
+        env = {
+            "EventStore__RouteCatalog__DevelopmentBootstrap__Directory": str(directory),
+            "EventStore__RouteCatalog__DevelopmentBootstrap__RootDigest": root_digest,
+        }
+        return directory, env, root_digest, binding
+
+    def test_sign_emits_service_surface_claim_and_valid_signature(self):
+        namespace = self.journey_namespace()
+        token = namespace["sign"]("timesheets", "eventstore", "domain-service:metadata")
+        header_b64, payload_b64, sig_b64 = token.split(".")
+        expected_sig = namespace["b64"](
+            fixture.hmac.new(namespace["key"], f"{header_b64}.{payload_b64}".encode(), fixture.hashlib.sha256).digest()
+        )
+        self.assertEqual(expected_sig, sig_b64)
+        claims = json.loads(fixture.base64.urlsafe_b64decode(payload_b64 + "=="))
+        self.assertEqual("hexalith-timesheets-dev", claims["iss"])
+        self.assertEqual("timesheets", claims["aud"])
+        self.assertEqual("eventstore", claims["azp"])
+        self.assertEqual("domain-service:metadata", claims["eventstore:operation"])
+        self.assertEqual("service", claims["eventstore:surface"])
+        self.assertNotIn("eventstore:bound-tenant", claims)
+
+        bound = namespace["sign"]("eventstore", "timesheets", "eventstore:stream-read", "live-dapr-1", "live-actor-1")
+        bound_claims = json.loads(fixture.base64.urlsafe_b64decode(bound.split(".")[1] + "=="))
+        self.assertEqual("service", bound_claims["eventstore:surface"])
+        self.assertEqual("live-dapr-1", bound_claims["eventstore:bound-tenant"])
+        self.assertEqual("timesheets", bound_claims["eventstore:bound-domain"])
+        self.assertEqual("live-actor-1", bound_claims["eventstore:bound-actor"])
+
+    def test_committed_catalog_peer_headers_accepts_technical_and_non_technical_bindings(self):
+        namespace = self.journey_namespace()
+        with tempfile.TemporaryDirectory() as root:
+            _, env, root_digest, binding = self.make_catalog_directory(root, technical=True, epoch=3, binding="d" * 64)
+            headers = namespace["committed_catalog_peer_headers"](env, temp_root=root)
+            self.assertEqual({
+                "X-Hexalith-Route-Catalog-Root": root_digest,
+                "X-Hexalith-Route-Catalog-Epoch": "3",
+                "X-Hexalith-Route-Catalog-Binding": binding,
+            }, headers)
+        with tempfile.TemporaryDirectory() as root:
+            _, env, root_digest, _ = self.make_catalog_directory(root, technical=False, epoch=2)
+            headers = namespace["committed_catalog_peer_headers"](env, temp_root=root)
+            self.assertEqual({
+                "X-Hexalith-Route-Catalog-Root": root_digest,
+                "X-Hexalith-Route-Catalog-Epoch": "2",
+            }, headers)
+
+    def test_committed_catalog_peer_headers_refuses_tampered_or_unsafe_coordination(self):
+        namespace = self.journey_namespace()
+        secret = "private-catalog-secret-sentinel"
+        cases = (
+            "missing-dir", "bad-root-shape", "foreign-parent", "bad-prefix", "world-readable-dir",
+            "symlink-dir", "world-readable-file", "symlink-file", "root-mismatch",
+            "activation-root-mismatch", "bad-trust-proof", "not-serving", "zero-epoch", "bool-epoch",
+            "epoch-mismatch", "binding-mismatch", "unexpected-binding-without-technical",
+            "duplicate-json-key", "malformed-json",
+        )
+        for defect in cases:
+            with self.subTest(defect=defect), tempfile.TemporaryDirectory() as root:
+                technical = defect != "unexpected-binding-without-technical"
+                directory, env, root_digest, binding = self.make_catalog_directory(root, technical=technical)
+                temp_root = root
+                if defect == "missing-dir":
+                    env.pop("EventStore__RouteCatalog__DevelopmentBootstrap__Directory")
+                elif defect == "bad-root-shape":
+                    env["EventStore__RouteCatalog__DevelopmentBootstrap__RootDigest"] = "Z" * 64
+                elif defect == "foreign-parent":
+                    temp_root = str(Path(root) / "other")
+                    Path(temp_root).mkdir()
+                elif defect == "bad-prefix":
+                    renamed = Path(root) / "other-prefix-01"
+                    directory.rename(renamed)
+                    env["EventStore__RouteCatalog__DevelopmentBootstrap__Directory"] = str(renamed)
+                elif defect == "world-readable-dir":
+                    directory.chmod(0o755)
+                elif defect == "symlink-dir":
+                    link = Path(root) / "hexalith-route-catalog-link"
+                    link.symlink_to(directory)
+                    env["EventStore__RouteCatalog__DevelopmentBootstrap__Directory"] = str(link)
+                elif defect == "world-readable-file":
+                    (directory / "timesheets.committed.json").chmod(0o644)
+                elif defect == "symlink-file":
+                    target = Path(root) / "outside.json"
+                    target.write_bytes((directory / "timesheets.committed.json").read_bytes())
+                    target.chmod(0o600)
+                    (directory / "timesheets.committed.json").unlink()
+                    (directory / "timesheets.committed.json").symlink_to(target)
+                elif defect == "root-mismatch":
+                    (directory / "catalog.json").write_bytes(b'{"tampered":true}')
+                elif defect == "activation-root-mismatch":
+                    data = json.loads((directory / "activation.json").read_text())
+                    data["RootDigest"] = "f" * 64
+                    (directory / "activation.json").write_text(json.dumps(data))
+                elif defect == "bad-trust-proof":
+                    data = json.loads((directory / "activation.json").read_text())
+                    data["TrustProof"] = "not-a-digest"
+                    (directory / "activation.json").write_text(json.dumps(data))
+                elif defect == "not-serving":
+                    data = json.loads((directory / "eventstore.committed.json").read_text())
+                    data["Serving"] = False
+                    (directory / "eventstore.committed.json").write_text(json.dumps(data))
+                elif defect == "zero-epoch":
+                    data = json.loads((directory / "eventstore.committed.json").read_text())
+                    data["Epoch"] = 0
+                    (directory / "eventstore.committed.json").write_text(json.dumps(data))
+                elif defect == "bool-epoch":
+                    data = json.loads((directory / "eventstore.committed.json").read_text())
+                    data["Epoch"] = True
+                    (directory / "eventstore.committed.json").write_text(json.dumps(data))
+                elif defect == "epoch-mismatch":
+                    data = json.loads((directory / "timesheets.committed.json").read_text())
+                    data["Epoch"] = 2
+                    (directory / "timesheets.committed.json").write_text(json.dumps(data))
+                elif defect == "binding-mismatch":
+                    data = json.loads((directory / "timesheets.committed.json").read_text())
+                    data["ActivationBindingDigest"] = "e" * 64
+                    (directory / "timesheets.committed.json").write_text(json.dumps(data))
+                elif defect == "unexpected-binding-without-technical":
+                    data = json.loads((directory / "timesheets.committed.json").read_text())
+                    data["ActivationBindingDigest"] = "e" * 64
+                    (directory / "timesheets.committed.json").write_text(json.dumps(data))
+                elif defect == "duplicate-json-key":
+                    (directory / "eventstore.committed.json").write_text(
+                        f'{{"Serving":true,"RootDigest":"{root_digest}","Epoch":1,"Epoch":2,"ActivationBindingDigest":"{binding}"}}'
+                    )
+                elif defect == "malformed-json":
+                    (directory / "activation.json").write_text("{" + secret)
+                with self.assertRaises(RuntimeError) as caught:
+                    namespace["committed_catalog_peer_headers"](env, temp_root=temp_root)
+                self.assertNotIn(secret, str(caught.exception))
+
+    def test_call_attaches_peer_headers_only_on_dapr_service_invocations(self):
+        namespace = self.journey_namespace()
+        peer_headers = {
+            "X-Hexalith-Route-Catalog-Root": "a" * 64,
+            "X-Hexalith-Route-Catalog-Epoch": "1",
+            "X-Hexalith-Route-Catalog-Binding": "b" * 64,
+        }
+        namespace["catalog_peer_headers"] = peer_headers
+        recorded = []
+
+        class Response:
+            status = 200
+            def __enter__(self): return self
+            def __exit__(self, *_): return False
+            def read(self): return b"{}"
+
+        def capture(request, timeout):
+            recorded.append((request.full_url, dict(request.header_items())))
+            return Response()
+
+        namespace["owned_http_open"] = capture
+        namespace["call"]("http://127.0.0.1:3501/v1.0/invoke/timesheets/method/admin/operational-index-metadata", "POST", {}, "tok")
+        namespace["call"]("http://127.0.0.1:3502/v1.0/invoke/eventstore/method/api/v1/streams/read/workload", "POST", {}, "tok")
+        namespace["call"]("http://127.0.0.1:3502/v1.0/state/timesheets-readmodels/key-1", "GET")
+        namespace["call"]("http://127.0.0.1:8080/api/timesheets/external-contributions/", "POST", {}, "tok", "chan")
+        namespace["call"]("http://127.0.0.1:8080/api/timesheets/magic-links/confirm?t=abc", "GET")
+
+        self.assertEqual(5, len(recorded))
+        for index in (0, 1):
+            headers = recorded[index][1]
+            self.assertEqual("a" * 64, headers["X-hexalith-route-catalog-root"])
+            self.assertEqual("1", headers["X-hexalith-route-catalog-epoch"])
+            self.assertEqual("b" * 64, headers["X-hexalith-route-catalog-binding"])
+        for index in (2, 3, 4):
+            headers = recorded[index][1]
+            self.assertFalse(any(name.lower().startswith("x-hexalith-route-catalog-") for name in headers))
+
+        recorded.clear()
+        namespace["catalog_peer_headers"] = {}
+        namespace["call"]("http://127.0.0.1:3501/v1.0/invoke/timesheets/method/admin/operational-index-metadata", "POST", {}, "tok")
+        self.assertFalse(any(name.lower().startswith("x-hexalith-route-catalog-") for name in recorded[0][1]))
 
 
 if __name__ == "__main__":

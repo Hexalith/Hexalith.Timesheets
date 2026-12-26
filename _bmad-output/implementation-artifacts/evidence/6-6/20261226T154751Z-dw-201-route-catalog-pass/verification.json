@@ -1,0 +1,137 @@
+{
+  "inventory_samples": [
+    {
+      "sample": "global-before-route-catalog",
+      "utc": "2026-12-26T15:47:38Z",
+      "dapr": 0,
+      "aspire": 0
+    },
+    {
+      "sample": "global-after-route-catalog-before-security-smoke",
+      "utc": "2026-12-26T15:52:00Z",
+      "dapr": 0,
+      "aspire": 0,
+      "ports_8080_8081_8082_free": true
+    },
+    {
+      "sample": "shared-redis-readonly-after-security-smoke",
+      "utc": "2026-12-26T15:54:00Z",
+      "shared_redis_db0_keys": 97426,
+      "shared_redis_db13_keys": 0,
+      "shared_redis_db14_keys": 0,
+      "shared_redis_used_memory_bytes": 147406536
+    }
+  ],
+  "sdk_inspection_and_fixes": {
+    "eventstore_sdk_version": "7.6.0",
+    "eventstore_commit": "da3f8ac975d63163b68ec90eb1a037c28b29cadc",
+    "upstream_sdk_change_required": false,
+    "service_surface_and_peer_binding": {
+      "sdk_support": "JwtWorkloadAssertionIssuer.Sign emits eventstore:surface=service; WorkloadAssertionEvaluator preserves it; DomainRouteCatalogGuard and TechnicalHttpRouteCatalogReceiver validate RouteCatalogPeerBinding (X-Hexalith-Route-Catalog-Root, X-Hexalith-Route-Catalog-Epoch, and X-Hexalith-Route-Catalog-Binding); DevelopmentRouteCatalogBootstrap.ActivateAsync persists those values in the run-private hexalith-route-catalog-* directory.",
+      "harness_fix": "scripts/local_aspire_magic_link_journey.py emits eventstore:surface=service in sign(), reads and verifies committed peer headers from the private hexalith-route-catalog-* directory via committed_catalog_peer_headers(), attaches them only to /v1.0/invoke/ calls, and re-verifies the restarted EventStore process binding after aspire wait eventstore."
+    },
+    "intermediate_diagnostic_runs": [
+      {
+        "run_id": "run-moldnxvh",
+        "exit": 1,
+        "finding": "After adding service-surface and peer-binding headers, POST /admin/operational-index-metadata (200), both tenant POST /project/v2 + POST /project/rebuild/shared/v1 deliveries, and non-fixture denial (403/404) all passed. POST /api/timesheets/external-contributions/ failed with RouteCatalogUnavailableException on GET api/v1/commands/status/workload/{tenant}/{messageId} because the local Development --route-catalog fixture policy declared single-wildcard api/v1/commands/status/workload/*, which EventStore 7.6.0's Dapr 1.18 trie model (RouteCatalogDaprGrant.Allows) rejects for two-segment paths.",
+        "fix": "With explicit human approval, updated the closed Development-only --route-catalog fixture grant from api/v1/commands/status/workload/* to api/v1/commands/status/workload/** in src/Hexalith.Timesheets.AppHost/Program.cs (ValidatePrivateCatalogInput), scripts/run_isolated_magic_link_dapr.py, and scripts/CatalogBindingVerifier.cs, with a single-wildcard refusal test in scripts/test_isolated_magic_link_dapr.py."
+      },
+      {
+        "run_id": "run-3to44cy9",
+        "exit": 1,
+        "finding": "MagicLinkLiveDaprTests passed 1/1 (58.136s) with gateway replacement verified (identity_replaced=true), then runner flagged Hexalith.Timesheets.AppHost.dll/.pdb drift (07-dotnet-build ran without AspireCliBundlePath while aspire start injected it) and DevelopmentRouteCatalogTransport.DisposeAsync() threw 137ms after DaprDistributedApplicationLifecycleHook started asynchronous daprd shutdown.",
+        "fix": "Exported AspireCliBundlePath aligned to the resolved 17.0.2 bundle target; verified clean source-before == source-after in run-c5htqrf4."
+      },
+      {
+        "run_id": "run-c5htqrf4",
+        "exit": 1,
+        "finding": "MagicLinkLiveDaprTests passed 1/1 (60.126s), gateway replacement passed (identity_replaced=true), route-catalog-before/after matched, and source-before == source-after passed; DevelopmentRouteCatalogTransport.DisposeAsync() threw 107ms after DCP signaled daprd asynchronously ('Owned native sidecars still run; retaining Development trust and control plane') before daprd finished draining.",
+        "fix": "Added a bounded 10s (200ms poll) sidecar-drain retry loop inside Timesheets' Debug/source-only src/Hexalith.Timesheets.AppHost/IsolatedCatalogTransport.cs DisposeAsync(), preserving fail-closed refusal if any sidecar remains running past the budget. Note for upstream EventStore 7.6.0: DevelopmentRouteCatalogTransport.DisposeAsync() currently checks ProcessStart once with zero drain wait after DistributedApplication.DisposeAsync()."
+      }
+    ]
+  },
+  "runs": {
+    "route-catalog": {
+      "run": "run-dindwddu",
+      "started_utc": "2026-12-26T15:47:51Z",
+      "finished_utc": "2026-12-26T15:51:28Z",
+      "exit": 0,
+      "admitted": true,
+      "resources_started": true,
+      "schema_version": 3,
+      "generation": 1,
+      "root_digest": "8f95679147611df3eda9abcac45820fff85571fb923340c0c98809180bc6cf96",
+      "activation_binding_digest": "5948f16948d31a2540a6e6bcabb74dffb5a2b918a7be5c5d233bf25549c896bc",
+      "sdk_binding_verified": true,
+      "eventstore_serving": true,
+      "eventstore_epoch_before": 1,
+      "eventstore_epoch_after": 1,
+      "eventstore_admission_policy_count": 12,
+      "timesheets_serving": true,
+      "timesheets_epoch_before": 1,
+      "timesheets_epoch_after": 1,
+      "timesheets_declaration_count": 18,
+      "timesheets_target_count": 18,
+      "timesheets_operation_count": 18,
+      "technical_action_count": 36,
+      "catalog_before_matches_after_except_phase": true,
+      "owned_transport_verified": true,
+      "writer_protocol_activated": true,
+      "writer_protocol_http_status": 200,
+      "gateway_ready_http_status": 200,
+      "aggregate_actor_registered": true,
+      "source_before_sha256": "c3e50cc6072a380ec487c459bca8d440320049b7470a804162c8cec64aca2cf9",
+      "source_after_sha256": "c3e50cc6072a380ec487c459bca8d440320049b7470a804162c8cec64aca2cf9",
+      "source_before_equals_source_after": true,
+      "journey_tests_total": 1,
+      "journey_tests_passed": 1,
+      "journey_tests_failed": 0,
+      "journey_tests_skipped": 0,
+      "journey_elapsed_seconds": 46.21,
+      "gateway_replacement": {
+        "before_pid": 2819595,
+        "before_start": "1019193",
+        "after_pid": 2830510,
+        "after_start": "1023939",
+        "identity_replaced": true,
+        "same_dcp_parent": true,
+        "old_identity_exited": true
+      },
+      "cleanup_complete": true,
+      "containers_removed": 1,
+      "components_removed": true,
+      "catalog_profile_removed": true,
+      "owned_transport_cleanup_complete": true,
+      "recorded_processes_all_gone": true,
+      "recorded_process_count": 19,
+      "remaining_bound_resources": 0
+    },
+    "security-smoke": {
+      "run": "run-wrnxibzv",
+      "started_utc": "2026-12-26T15:53:38Z",
+      "finished_utc": "2026-12-26T15:53:41Z",
+      "exit": 1,
+      "admitted": true,
+      "resources_started": false,
+      "refusal_phase": "redis_database",
+      "refusal_database": 0,
+      "refusal_reason": "Shared-service observation failed during redis_database; preservation is unproved (shared dapr_redis DB0 held 97,426 keys and 147,406,536 bytes used_memory vs runner limits of 1,024 keys and 33,554,432 bytes; DB13=0, DB14=0).",
+      "cleanup_complete": true,
+      "containers_removed": 0
+    }
+  },
+  "acceptance_status": {
+    "dw_201_status": "open",
+    "live_initial_catalog_admission_and_sdk_binding": true,
+    "live_owned_dapr_1_18_7_mtls_transport": true,
+    "live_writer_protocol_activation_and_readiness": true,
+    "live_persisted_journey_and_metadata_producer": true,
+    "live_gateway_replacement_and_restart_continuity": true,
+    "live_serving_readbacks_matching_pre_and_post_restart": true,
+    "source_and_built_assets_unchanged_across_live_run": true,
+    "live_owned_runtime_cleanup": true,
+    "live_security_smoke_keycloak_and_bundle_ownership": false,
+    "shared_redis_and_scheduler_preservation": false
+  }
+}

@@ -376,7 +376,7 @@ static DevelopmentRouteCatalogCompositionOptions ValidatePrivateCatalogInput(
 
     if (!string.Equals(File.ReadAllText(gatewayPolicy), ExpectedCatalogPolicy("gateway", "timesheets", [
         ("api/v1/commands/bound/workload", "POST"), ("api/v1/commands/workload", "POST"),
-        ("api/v1/commands/status/workload/*", "GET"), ("api/v1/streams/read/workload", "POST")]), StringComparison.Ordinal)
+        ("api/v1/commands/status/workload/**", "GET"), ("api/v1/streams/read/workload", "POST")]), StringComparison.Ordinal)
         || !string.Equals(File.ReadAllText(timesheetsPolicy), ExpectedCatalogPolicy("timesheets", "eventstore", [
             ("process", "POST"), ("replay-state", "POST"), ("query", "POST"),
             ("project/v2", "POST"), ("project/rebuild/v1", "POST"),

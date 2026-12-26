@@ -1,0 +1,77 @@
+{
+  "timesheets_base": "990658bab307dbbf6cfa16386eff62830fb841c8",
+  "modified_files": [
+    "scripts/CatalogBindingVerifier.cs",
+    "scripts/local_aspire_magic_link_journey.py",
+    "scripts/run_isolated_magic_link_dapr.py",
+    "scripts/test_isolated_magic_link_dapr.py",
+    "src/Hexalith.Timesheets.AppHost/IsolatedCatalogTransport.cs",
+    "src/Hexalith.Timesheets.AppHost/Program.cs"
+  ],
+  "production_hosts_and_guards_unchanged": [
+    "src/Hexalith.Timesheets",
+    "src/Hexalith.Timesheets.Server",
+    "src/Hexalith.Timesheets.Projections",
+    "src/Hexalith.Timesheets.ReadModels",
+    "src/Hexalith.Timesheets.ServiceDefaults",
+    "references/Hexalith.EventStore"
+  ],
+  "direct_revisions": {
+    "Hexalith.AI.Tools": "16517eaa08ed849a033b22731ad651aaa5a34a4c",
+    "Hexalith.Builds": "62ebf2f5dee1d18e635d7d32b521728482bdb7f0",
+    "Hexalith.CiCd": "963ddc3a77616c1bd678b819c84168771df8ea60",
+    "Hexalith.Commons": "41647610002d402f0ea4b4a5aad5cf42f3fde266",
+    "Hexalith.Conversations": "1c54c5d0aaf8789a5999bbcf36ee823dbefc7e0e",
+    "Hexalith.EventStore": "da3f8ac975d63163b68ec90eb1a037c28b29cadc",
+    "Hexalith.FrontComposer": "c45e717a93b364b796b99968932e4fc38cae639b",
+    "Hexalith.McpCli": "07a2d3122aa9dec882934147629b096631d80212",
+    "Hexalith.Parties": "205316559c1527b1e679c745b4379cdee0a0856a",
+    "Hexalith.Platform": "3c0713a9f4550a32dd8f76f208faa1193cb8f2b7",
+    "Hexalith.PolymorphicSerializations": "67892737ec094325040cd919fa7366a7def430ae",
+    "Hexalith.Projects": "beb759b90b855f27c40e8040fe538438647ea544",
+    "Hexalith.Tenants": "a3b850cfaf24da5d15ac0619563b6ada1f58cb65",
+    "Hexalith.Works": "dede623a19a1cb41c357a9397a2305bfa33b93d2"
+  },
+  "configuration": "Debug/source",
+  "dotnet_sdk": "11.0.101",
+  "apphost_sdk": "Aspire.AppHost.Sdk/17.0.2",
+  "aspire_use_cli_bundle": "true",
+  "restored_apphost": [
+    "Aspire.Hosting.AppHost/17.0.2",
+    "Hexalith.EventStore.Aspire/7.6.0"
+  ],
+  "aspire_cli": "17.0.2+5c94a6324b8e4ad95af4397cbd16994715a9ece7",
+  "aspire_cli_sha256": "e59a6c9629ee0a3a1a35375c1df873b437b05cf17bbf4b7b77b31c9ff2d1461e",
+  "aspire_dcp_sha256": "6c32c4f5335c61079b1aa282eb64a5dd4ad41fb3ae4430821beca0031cd422f1",
+  "aspire_dashboard_sha256": "2c336bea6b5d6515fbec1772c5c0e194b1ac730ee57b510c47c1c3a98dc74ab8",
+  "docker_server": "29.10.2",
+  "machine_default_dapr": {
+    "cli_version": "1.19.1",
+    "runtime_version": "1.19.3",
+    "dapr_cli_sha256": "b651f5fcfe0b261ca6b26058dde31927efc8e17b12267d6743bdbeddca09bafd",
+    "daprd_sha256": "eecfb131d22f815492a2e485bc07a2e90031d24dc73c99072d78686618c9ca85"
+  },
+  "route_catalog_pinned_dapr": {
+    "cli_version": "1.18.2",
+    "runtime_version": "1.18.7",
+    "dapr_cli_sha256": "43429557ff18a7230737b945699417ec391ad41bd431244c175b79ab3c904ce5",
+    "daprd_sha256": "e988a6f53abec017fc9ebcb4f89de9bed11bce005eb49bd8e85e8d3d6adbf488",
+    "original_profile_binary_hashes_match": true
+  },
+  "machine_binary_checksums_unchanged": true,
+  "modified_files_sha256": {
+    "scripts/CatalogBindingVerifier.cs": "cae237a7115957c7f9fc288c10f6e55fb5b86d3f41657e9065409a7d9d3e7e35",
+    "scripts/local_aspire_magic_link_journey.py": "876cc8eefc17e7fcb2ac009ff3991bb26f7818fa93c2a68a281dce9e5090a2e0",
+    "scripts/run_isolated_magic_link_dapr.py": "cd0221b18e94aa1348c0801e6521d4fc116cfd5de144e03a3191fe65a5b619b4",
+    "scripts/test_isolated_magic_link_dapr.py": "bcebb7c52bbca4854e053f2f7aeb6c36cce9d81b17f639079dfd94f88bd1d043",
+    "src/Hexalith.Timesheets.AppHost/IsolatedCatalogTransport.cs": "28c6acc4bd00d2972619c2f0c4fa2c4d604684ecaceaf018dd3fe08b738acc73",
+    "src/Hexalith.Timesheets.AppHost/Program.cs": "cfcc663933e244dd8481ff6fd386dd9711be63240dce9b15dc47768e6a299f72"
+  },
+  "built_assemblies_sha256": {
+    "Hexalith.Timesheets.AppHost.dll": "016c0bf41a4fc52a0e82e4d675d975c74eafc69ee001997b839bf1b6586dd04f",
+    "Hexalith.Timesheets.dll": "6319861b5176ba8e14afb7e0e628a15e8db6bf2dc6e0d96342f6d8ee69f92fe4",
+    "Hexalith.Timesheets.Server.dll": "600839285673c58f82a482a371027cf9bbacf67e64ab2c35338f98cb7413056a",
+    "Hexalith.Timesheets.Projections.dll": "3e7179ce7e77fdcd20d002ffe86c15fc433a435cc1016747c8f14432a6f5f24b",
+    "Hexalith.Timesheets.IntegrationTests.dll": "38693c1c27ea03e6dcb0ee144156cd052038a05a200b8352470b3cca506b9362"
+  }
+}

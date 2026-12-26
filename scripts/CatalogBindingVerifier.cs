@@ -51,7 +51,7 @@ internal static class CatalogBindingVerifier
             var grants = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["api/v1/commands/bound/workload"] = "POST", ["api/v1/commands/workload"] = "POST",
-                ["api/v1/commands/status/workload/*"] = "GET", ["api/v1/streams/read/workload"] = "POST",
+                ["api/v1/commands/status/workload/**"] = "GET", ["api/v1/streams/read/workload"] = "POST",
             };
             Require(gateway.DeclaredInvocations is { Count: 4 }
                 && gateway.DeclaredInvocations.Select(InvocationKey).Distinct(StringComparer.Ordinal).Count() == 4

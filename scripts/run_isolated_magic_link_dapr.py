@@ -51,7 +51,7 @@ CATALOG_RECEIVER_POLICIES = {
     "eventstore": ("gateway", "timesheets", (
         ("api/v1/commands/bound/workload", "POST"),
         ("api/v1/commands/workload", "POST"),
-        ("api/v1/commands/status/workload/*", "GET"),
+        ("api/v1/commands/status/workload/**", "GET"),
         ("api/v1/streams/read/workload", "POST"))),
     "timesheets": ("timesheets", "eventstore", (
         ("process", "POST"), ("replay-state", "POST"), ("query", "POST"),
@@ -2845,7 +2845,7 @@ class IsolatedFixture:
             "eventstore": {("timesheets", method, verb) for method, verb in [
                 ("api/v1/commands/bound/workload", "POST"),
                 ("api/v1/commands/workload", "POST"),
-                ("api/v1/commands/status/workload/*", "GET"),
+                ("api/v1/commands/status/workload/**", "GET"),
                 ("api/v1/streams/read/workload", "POST")]},
             "timesheets": {("eventstore", method, "POST") for method in [
                 "process", "replay-state", "query", "project/v2", "project/rebuild/v1",
