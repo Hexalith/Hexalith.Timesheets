@@ -1,0 +1,38 @@
+{
+  "admitted_without_old_writers_or_retry_workers": true,
+  "components_sha256": {
+    "Timesheets/timesheets-readmodels.yaml": "476628bcbdf184837108ebcebc7b8b2a462b326beb50b16a041f6e6621cd0cab",
+    "pubsub.yaml": "1823e3130979142699fdcfec54b21d1dd71bc6122d3ede38de52313d3438b956",
+    "statestore.yaml": "1d266f6fe07693a6996596079c0731565ae3c2dfd1d5ca5ae6afb9d02a4235d6"
+  },
+  "container_id": "cb81c608ccc078b1e1d3de3168684c795541c134444bda5921a58fdd58eda3a7",
+  "databases": {
+    "0": 0,
+    "1": 0,
+    "10": 0,
+    "11": 0,
+    "12": 0,
+    "13": 0,
+    "14": 0,
+    "15": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0
+  },
+  "downgrade_prohibited": true,
+  "fixture_id": "a189fed258b13b6355b6c263fcc0fec0",
+  "format": "empty-disposable-redis-backup-v1",
+  "image": "sha256:c35b83ce044bb6d148c484d36e059ad28e02d5714ba6731fb55b6421e2ed0ccf",
+  "scope": "fresh-private-local-fixture-only",
+  "source": {
+    "assembly_sha256": "3f3b6c5ac1251e82996e298dd99179ca7f4ddbc60a11fdd61563e2bd1c04d8dc",
+    "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "head": "da3f8ac975d63163b68ec90eb1a037c28b29cadc",
+    "native_sha256": "ebdde4423382f987316f745c739c845f5d24f7120040b2407a5f657cdc67b054"
+  }
+}

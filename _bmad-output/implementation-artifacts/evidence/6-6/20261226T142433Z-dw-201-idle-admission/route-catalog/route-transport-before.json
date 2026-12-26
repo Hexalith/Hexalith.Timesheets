@@ -1,0 +1,36 @@
+{
+  "configured_authenticated_transport": true,
+  "peer_delivery_requires_request_evidence": true,
+  "trust_anchor_sha256": "b7c269520a86297e1f0b468839a8bcde2aa4d47a76c6ce5ab93df5212e785f27",
+  "runtime_sha256": "e988a6f53abec017fc9ebcb4f89de9bed11bce005eb49bd8e85e8d3d6adbf488",
+  "sidecars": {
+    "eventstore": {
+      "pid": 379016,
+      "start": "519780",
+      "owned_trust_matches": true
+    },
+    "timesheets": {
+      "pid": 379015,
+      "start": "519780",
+      "owned_trust_matches": true
+    }
+  },
+  "control_plane": {
+    "sentry": {
+      "pid": 376867,
+      "start": "518698",
+      "owned_trust_matches": true
+    },
+    "placement": {
+      "pid": 376881,
+      "start": "518707",
+      "owned_trust_matches": true
+    },
+    "scheduler": {
+      "pid": 376896,
+      "start": "518723",
+      "owned_trust_matches": true
+    }
+  },
+  "ready_receipt_sha256": "8c08ec0a281f70ebc3e1490e9215939f42f8699e1fbd395481bf45769f521181"
+}

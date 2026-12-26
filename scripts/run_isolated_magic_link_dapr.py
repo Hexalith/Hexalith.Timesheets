@@ -3510,7 +3510,7 @@ def activate_fixture_writer_protocol(signing_key, body, diagnostic):
         diagnostic.update(stage="activation", attempts=attempt + 1, category="transport_unavailable")
         now = int(time.time())
         claims = {"iss": "hexalith-timesheets-dev", "aud": "hexalith-eventstore", "sub": "fixture-cutover-" + secrets.token_hex(12),
-                  "role": "GlobalAdministrator", "iat": now, "nbf": now, "exp": now + 60, "jti": secrets.token_hex(16)}
+                  "global_admin": True, "iat": now, "nbf": now, "exp": now + 60, "jti": secrets.token_hex(16)}
         def b64(value):
             return base64.urlsafe_b64encode(value).rstrip(b"=").decode()
         unsigned = b64(b'{"alg":"HS256","typ":"JWT"}') + "." + b64(json.dumps(claims, separators=(",", ":")).encode())

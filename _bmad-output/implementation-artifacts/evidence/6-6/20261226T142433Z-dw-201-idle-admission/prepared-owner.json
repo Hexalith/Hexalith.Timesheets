@@ -1,0 +1,203 @@
+{
+  "configuration": "Debug",
+  "sdk": "11.0.101",
+  "framework": "net11.0",
+  "declaration_assembly": "Hexalith.Timesheets.dll",
+  "declaration_sha256": "af8ee51bc5d2f0b4100eb2165e548dce62d4a86286e1152d069690502cd276d7",
+  "declaration_matches_local_build": true,
+  "adapter_assembly": "Hexalith.Timesheets.Server.dll",
+  "adapter_sha256": "a04a1f4d275e2e7a54a74ee7a1f5daafee1cc7723d5cb03c6c57cc3aec7fc01a",
+  "adapter_matches_local_build": true,
+  "commands": [
+    "timesheets-admit-timesheet-period-operation",
+    "timesheets-commit-approved-time-export",
+    "timesheets-commit-magic-link-issue",
+    "timesheets-commit-magic-link-transition",
+    "timesheets-commit-magic-link-use",
+    "timesheets-commit-project-time-entry-approve",
+    "timesheets-commit-project-time-entry-correct",
+    "timesheets-commit-project-time-entry-record",
+    "timesheets-commit-project-time-entry-submit",
+    "timesheets-commit-time-entry-confirmation",
+    "timesheets-commit-time-entry-record",
+    "timesheets-commit-timesheet-period-effect"
+  ],
+  "methods": 18,
+  "query_declaration": {
+    "route_id": "timesheets-query-approved-time-ledger",
+    "kind": "query",
+    "message_type": "QueryApprovedTimeLedger",
+    "projection_type": "approved-time-ledger",
+    "credential_kind": "workload",
+    "handler_type": "Hexalith.Timesheets.Server.ApprovedTimeLedger.ApprovedTimeLedgerQueryHandler",
+    "target_kind": "domain-service",
+    "query_kind": "projection",
+    "requires_delegated_context": true,
+    "declaration_digest": "cbe1debbfbb0fafa7cfd5ddad69ff365ce9ff52e29d0d3134da61ac32b988f8b",
+    "operation_digest": "6486ecacee63ce837abcfdb785fecf449faad65ba8d45f529c1f7e14923777bd"
+  },
+  "routes": [
+    {
+      "id": "timesheets-admit-timesheet-period-operation",
+      "kind": "command",
+      "method": "process",
+      "projection_type": null,
+      "query_kind": null,
+      "declaration_digest": "03e37eeafb25a3a5e2a4515b2196810f295a25c4bc4f9a7d479841efe078f9a7",
+      "operation": "93f7885ca337ac3b88da9822b96fbe5fbc079e80046a35169da120698c60f649"
+    },
+    {
+      "id": "timesheets-approved-time-ledger",
+      "kind": "projection",
+      "method": "project/v2",
+      "projection_type": "approved-time-ledger",
+      "query_kind": null,
+      "declaration_digest": "406bd53de529e621c728c85f0461b1ff34c59469443f2d9a14ca27e1bd28307d",
+      "operation": "fc1866326fc0740b16ede8e1603eaafb099df9e2ee898bae7cd1560158535fde"
+    },
+    {
+      "id": "timesheets-commit-approved-time-export",
+      "kind": "command",
+      "method": "process",
+      "projection_type": null,
+      "query_kind": null,
+      "declaration_digest": "cc4331ca2eb3ce80bf23f19901b1ba3715dfa2600b28b7632f6178b9fa3244d7",
+      "operation": "b83fea6ca45719e81450d997f752e62532af16c8bba295b9df611e6ef2d49459"
+    },
+    {
+      "id": "timesheets-commit-magic-link-issue",
+      "kind": "command",
+      "method": "process",
+      "projection_type": null,
+      "query_kind": null,
+      "declaration_digest": "9e3624a269eff4d4eb915189a315f77f8528c5d27fd4704b756a77b7ff7c2f2d",
+      "operation": "55d080a9f69b42892c4947d8083720a99a556a307493536e32cdf166cb803165"
+    },
+    {
+      "id": "timesheets-commit-magic-link-transition",
+      "kind": "command",
+      "method": "process",
+      "projection_type": null,
+      "query_kind": null,
+      "declaration_digest": "a6166aaa1205fc66d31d36dac755652e059c47d4624a1fb871a6f9ae13b24f26",
+      "operation": "d34eddc6890afbf56e020362e50b4e0a566143d2550303702eb8bbce5fe0073a"
+    },
+    {
+      "id": "timesheets-commit-magic-link-use",
+      "kind": "command",
+      "method": "process",
+      "projection_type": null,
+      "query_kind": null,
+      "declaration_digest": "361dcc712b0b2f3a9ad4d431f26124839e0643a11653121f7b1a8bdadbdcacb6",
+      "operation": "3742b38b2f08b33db48943f9ae479d0938688c05de0052e0941547bb94f32825"
+    },
+    {
+      "id": "timesheets-commit-project-time-entry-approve",
+      "kind": "command",
+      "method": "process",
+      "projection_type": null,
+      "query_kind": null,
+      "declaration_digest": "5716c2a4f538a475225294cd3a377c4f4572207c515b2f79cf3af0ade66fec67",
+      "operation": "8cfdac4594e8dfa4988be4779a2ed02a26ad62abf7ac1a256086aeeb31cec424"
+    },
+    {
+      "id": "timesheets-commit-project-time-entry-correct",
+      "kind": "command",
+      "method": "process",
+      "projection_type": null,
+      "query_kind": null,
+      "declaration_digest": "cac3b8ce6f287002e31b2587a2652098aec38e7c6bc9b7e806d3b11bc77216b8",
+      "operation": "3ee70d563fa417700d22a056d17231c8b0642b28c423724524daca4b75085ee9"
+    },
+    {
+      "id": "timesheets-commit-project-time-entry-record",
+      "kind": "command",
+      "method": "process",
+      "projection_type": null,
+      "query_kind": null,
+      "declaration_digest": "fbdf23bd9d1e1d60237155835fcc9314a99ea65a2b8e4034e6e0d4d683ff4700",
+      "operation": "6b93ef0330681a0b34ddb8ffa84b26d7ca1c09d3eef9326bd06586d578a91280"
+    },
+    {
+      "id": "timesheets-commit-project-time-entry-submit",
+      "kind": "command",
+      "method": "process",
+      "projection_type": null,
+      "query_kind": null,
+      "declaration_digest": "cdd41274ab1db7b1a33b43735a549cd2f596bec17cd6b52adb0e89877ffd2da1",
+      "operation": "863892f4e4b64bb8dc5541a8a3bcde57b73452bfdfc86d38330167460ab4bbff"
+    },
+    {
+      "id": "timesheets-commit-time-entry-confirmation",
+      "kind": "command",
+      "method": "process",
+      "projection_type": null,
+      "query_kind": null,
+      "declaration_digest": "6bb7bd352fd2c92d1cfcf083aea33343822f63a7180e038c17977547e0b154de",
+      "operation": "0560c6e09e55aef8e3639751613ea3c683b3ef1dabba86255ff40cb1753c584c"
+    },
+    {
+      "id": "timesheets-commit-time-entry-record",
+      "kind": "command",
+      "method": "process",
+      "projection_type": null,
+      "query_kind": null,
+      "declaration_digest": "baecdb2dbfd6128a03ff33a8f60df5bdd6dd6d39528b0ec185a57cbc9870a5f9",
+      "operation": "de06fb7a4e36f8030aa714b00857914aa37f0ce845fc68fbff80df6d1e2e3321"
+    },
+    {
+      "id": "timesheets-commit-timesheet-period-effect",
+      "kind": "command",
+      "method": "process",
+      "projection_type": null,
+      "query_kind": null,
+      "declaration_digest": "46737091182ad2a54a65b9e7a8322036b18689d3a2875404e27a770ad7505e26",
+      "operation": "9d2abcfd936bc21bcf95b83e02ded1552cce058d48e98b4edeca5e0122c146c9"
+    },
+    {
+      "id": "timesheets-magic-link-confirmation-capabilities",
+      "kind": "projection",
+      "method": "project/v2",
+      "projection_type": "magic-link-confirmation-capabilities",
+      "query_kind": null,
+      "declaration_digest": "58b71d703c3679f5bfef429e554c121bc4198f3d1a974de8b59098a7f8c9d4f5",
+      "operation": "2bb7ed776a25c71a3043dabfb32270696506fc7b60c031493a483ffab44ea2bb"
+    },
+    {
+      "id": "timesheets-magic-link-token-hash-capability-index",
+      "kind": "projection",
+      "method": "project/v2",
+      "projection_type": "magic-link-token-hash-capability-index",
+      "query_kind": null,
+      "declaration_digest": "56c3cc7831566916b3476a355b07f10e53914aa868906f2550e6173e0a9dd7a5",
+      "operation": "0f61c325a1e5d4d2a3aafa52a3d9adc7dbdeb6b3b58bcb7bedbef8be87647e54"
+    },
+    {
+      "id": "timesheets-query-approved-time-ledger",
+      "kind": "query",
+      "method": "query",
+      "projection_type": "approved-time-ledger",
+      "query_kind": "projection",
+      "declaration_digest": "cbe1debbfbb0fafa7cfd5ddad69ff365ce9ff52e29d0d3134da61ac32b988f8b",
+      "operation": "6486ecacee63ce837abcfdb785fecf449faad65ba8d45f529c1f7e14923777bd"
+    },
+    {
+      "id": "timesheets-tenant-activity-type-catalog",
+      "kind": "projection",
+      "method": "project/v2",
+      "projection_type": "tenant-activity-type-catalog",
+      "query_kind": null,
+      "declaration_digest": "2d07877151ef49f42887d370d2f4b95ca1177b4f243f703bdf28e815d137e7a6",
+      "operation": "29df0b1757e91dcabe3c84bca6e86069c1a382cc591540f7b8148c1feb5f0109"
+    },
+    {
+      "id": "timesheets-time-entry-evidence",
+      "kind": "projection",
+      "method": "project/v2",
+      "projection_type": "time-entry-evidence",
+      "query_kind": null,
+      "declaration_digest": "5cf1638492f81f3169d7a4e786c1ebee3922a703448335f4314025d9b25425ac",
+      "operation": "90f99830e37d5d8d2f5f86725b5c2d422ece4f641a85fd59b7e10123693041e2"
+    }
+  ]
+}

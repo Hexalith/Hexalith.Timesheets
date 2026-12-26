@@ -1,0 +1,15 @@
+{
+  "stage": "complete",
+  "activated": true,
+  "attempts": 1,
+  "http_status": 200,
+  "category": "activated",
+  "scope": "fresh-private-local-fixture-only",
+  "liveness": {
+    "attempts": 1,
+    "http_status": 200,
+    "category": "alive"
+  },
+  "backup_sha256": "02c18c94691ee3fafe8a945a1d2673394dd650d338f64a23a3df8d52249d40f0",
+  "cutover_commit": "da3f8ac975d63163b68ec90eb1a037c28b29cadc"
+}

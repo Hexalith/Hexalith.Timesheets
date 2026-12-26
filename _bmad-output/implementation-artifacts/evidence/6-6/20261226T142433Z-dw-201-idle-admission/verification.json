@@ -1,0 +1,140 @@
+{
+  "inventory_samples": [
+    {
+      "sample": "global-before-security-smoke",
+      "utc": "2026-12-26T14:24:31Z",
+      "dapr": 0,
+      "aspire": 0,
+      "sidecars": 0,
+      "shared_redis_db0_keys": 96297,
+      "shared_redis_used_memory_bytes": 145531128
+    },
+    {
+      "sample": "global-between-security-smoke-and-route-catalog",
+      "utc": "2026-12-26T14:24:35Z",
+      "dapr": 0,
+      "aspire": 0,
+      "sidecars": 0
+    },
+    {
+      "sample": "private-before-route-catalog",
+      "utc": "2026-12-26T14:24:37Z",
+      "dapr": 0,
+      "aspire": 0
+    },
+    {
+      "sample": "private-after-route-catalog",
+      "utc": "2026-12-26T14:27:36Z",
+      "dapr": 0,
+      "aspire": 0
+    },
+    {
+      "sample": "global-after-route-catalog",
+      "utc": "2026-12-26T14:27:39Z",
+      "dapr": 0,
+      "aspire": 0,
+      "sidecars": 0
+    }
+  ],
+  "pre_fix_diagnosis": {
+    "run_id": "run-3zee4o1w",
+    "observed_utc": "2026-12-26T14:11:57Z..2026-12-26T14:13:55Z",
+    "live_initial_admission_passed": true,
+    "root_digest": "8f95679147611df3eda9abcac45820fff85571fb923340c0c98809180bc6cf96",
+    "generation": 1,
+    "epoch": 1,
+    "failure_stage": "bootstrap_fixture_protocol",
+    "http_status": 403,
+    "category": "authorization_refused",
+    "root_cause": "EventStore 7.6.0 GlobalAdministratorHelper requires native JSON boolean global_admin=true via HumanClaimsNormalization and no longer honors role=GlobalAdministrator aliases.",
+    "fix_applied": "Updated activate_fixture_writer_protocol in scripts/run_isolated_magic_link_dapr.py to emit global_admin=true (without role alias) and updated its unit test in scripts/test_isolated_magic_link_dapr.py.",
+    "environment_findings": [
+      "/tmp/.git exists on this host, so DevelopmentRouteCatalogTransport refused custody under /tmp until TMPDIR=/var/tmp was used.",
+      "Aspire CLI 17.0.2 rejects symlinks on $HOME/.aspire/cli/bch, requiring a real job-local .aspire/cli/bch directory.",
+      "Aligning AspireCliBundlePath to the resolved Aspire CLI 17.0.2 bundle target and restoring inside the same job-local HOME prevented AppHost.dll and project.assets.json drift across aspire start."
+    ]
+  },
+  "runs": {
+    "security-smoke": {
+      "run": "run-ou0rtog6",
+      "started_utc": "2026-12-26T14:24:33Z",
+      "finished_utc": "2026-12-26T14:24:35Z",
+      "exit": 1,
+      "admitted": true,
+      "resources_started": false,
+      "refusal_phase": "redis_database",
+      "refusal_database": 0,
+      "refusal_reason": "Shared-service observation failed during redis_database; preservation is unproved (shared dapr_redis DB0 had 96,297 keys and 145,531,128 bytes used_memory vs runner limits of 1,024 keys and 33,554,432 bytes).",
+      "cleanup_complete": true,
+      "containers_removed": 0
+    },
+    "route-catalog": {
+      "run": "run-7bd3n3bd",
+      "started_utc": "2026-12-26T14:24:37Z",
+      "finished_utc": "2026-12-26T14:27:36Z",
+      "exit": 1,
+      "admitted": true,
+      "resources_started": true,
+      "schema_version": 3,
+      "generation": 1,
+      "root_digest": "8f95679147611df3eda9abcac45820fff85571fb923340c0c98809180bc6cf96",
+      "activation_binding_digest": "572900cf4c705a6087190f8a088628af12ac99b800de878464d196c8d63ca079",
+      "sdk_binding_verified": true,
+      "eventstore_serving": true,
+      "eventstore_epoch": 1,
+      "eventstore_admission_policy_count": 12,
+      "timesheets_serving": true,
+      "timesheets_epoch": 1,
+      "timesheets_declaration_count": 18,
+      "timesheets_target_count": 18,
+      "timesheets_operation_count": 18,
+      "technical_action_count": 36,
+      "catalog_before_matches_after_except_phase": true,
+      "owned_transport_verified": true,
+      "writer_protocol_activated": true,
+      "writer_protocol_http_status": 200,
+      "gateway_ready_http_status": 200,
+      "aggregate_actor_registered": true,
+      "source_before_sha256": "48ba8bc1897df12cf0986e94bbe5d1d89e57dc3575106cd39dce0390adad779d",
+      "source_after_sha256": "48ba8bc1897df12cf0986e94bbe5d1d89e57dc3575106cd39dce0390adad779d",
+      "source_before_equals_source_after": true,
+      "journey_tests_total": 1,
+      "journey_tests_failed": 1,
+      "journey_failure_stage": "POST /admin/operational-index-metadata",
+      "journey_failure_http_status": 503,
+      "journey_failure_category": "empty_http_body",
+      "journey_failure_boundary": "receiver-http",
+      "journey_failure_timesheets_sdk_categories": [
+        "workload_credential_denied",
+        "workload_operation_not_granted"
+      ],
+      "journey_failure_root_cause": "DomainRouteCatalogGuard enforces schema v3 eventstore:surface == service and peer-binding headers (X-Hexalith-Route-Catalog-*), which local_aspire_magic_link_journey.py does not synthesize on direct Dapr invocations; SDK-supported producer/signed-service context remains unqualified.",
+      "gateway_replacement": {
+        "identity_replaced": false,
+        "same_dcp_parent": true,
+        "old_identity_exited": false,
+        "note": "Journey exited at first metadata call before reaching aspire resource eventstore restart."
+      },
+      "cleanup_complete": true,
+      "containers_removed": 1,
+      "owned_transport_cleanup_complete": true,
+      "recorded_processes_all_gone": true,
+      "recorded_process_count": 18,
+      "remaining_bound_resources": 0
+    }
+  },
+  "acceptance_status": {
+    "dw_201_status": "open",
+    "split_owner_preparation_story_6_11": true,
+    "live_initial_catalog_admission_and_sdk_binding": true,
+    "live_serving_readbacks_initial_and_post_journey_without_restart": true,
+    "live_owned_dapr_1_18_7_mtls_transport": true,
+    "live_writer_protocol_activation_and_readiness": true,
+    "source_and_built_assets_unchanged_across_live_run": true,
+    "live_owned_runtime_cleanup": true,
+    "live_security_smoke_keycloak_and_bundle_ownership": false,
+    "shared_redis_and_scheduler_preservation": false,
+    "live_persisted_journey_and_metadata_producer": false,
+    "live_gateway_replacement_and_restart_continuity": false
+  }
+}

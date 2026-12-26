@@ -1,0 +1,8 @@
+{
+  "started_unix_ns": 1798295075762359148,
+  "completed": false,
+  "phase": "redis_database",
+  "database": 0,
+  "exception_category": "FixtureError",
+  "completed_unix_ns": 1798295075765319497
+}

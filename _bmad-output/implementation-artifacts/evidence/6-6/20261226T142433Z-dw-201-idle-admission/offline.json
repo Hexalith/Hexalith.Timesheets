@@ -1,0 +1,38 @@
+{
+  "configuration": "Debug/source",
+  "restore_exit": 0,
+  "build_exit": 0,
+  "build_warnings": 0,
+  "build_errors": 0,
+  "guards_exit": 0,
+  "guards_passed": 67,
+  "guards_breakdown": {
+    "configuration": 59,
+    "endpoint_model": 3,
+    "security_opt_in": 3,
+    "construction": 2
+  },
+  "focused_xunit_exit": 0,
+  "focused_xunit_cases_passed": 17,
+  "focused_xunit_cases_failed": 0,
+  "focused_xunit_cases_skipped": 0,
+  "runner_suite_exit": 0,
+  "runner_tests_passed": 277,
+  "runner_tests_failed": 0,
+  "runner_tests_skipped": 0,
+  "sdk_owner_preparation_exit": 0,
+  "command_ids_match": true,
+  "route_ids_match": true,
+  "receiver_method_count": 18,
+  "assembly_hashes_match_local_build": true,
+  "story_6_11_query_declaration": {
+    "route_id": "timesheets-query-approved-time-ledger",
+    "message_type": "QueryApprovedTimeLedger",
+    "query_kind": "projection",
+    "projection_type": "approved-time-ledger",
+    "requires_delegated_context": true,
+    "declaration_digest": "cbe1debbfbb0fafa7cfd5ddad69ff365ce9ff52e29d0d3134da61ac32b988f8b",
+    "operation_digest": "6486ecacee63ce837abcfdb785fecf449faad65ba8d45f529c1f7e14923777bd"
+  },
+  "operation_digests_match_previous": 18
+}
