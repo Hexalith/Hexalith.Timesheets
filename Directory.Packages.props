@@ -2,6 +2,8 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <_TimesheetsUsesStandaloneBuildCatalog Condition="'$(HexalithVersionsLoaded)' != 'true' and '$(Hexalith1BuildPackageProps)' == '' and '$(Hexalith2BuildPackageProps)' == '' and '$(Hexalith3BuildPackageProps)' == '' and Exists('$(MSBuildThisFileDirectory)references/Hexalith.Builds/Props/Directory.Packages.props')">true</_TimesheetsUsesStandaloneBuildCatalog>
+    <!-- Use the gateway HTTP status fix until Builds supplies EventStore 8.2.2 or newer. -->
+    <HexalithEventStoreVersion Condition="'$(_TimesheetsUsesStandaloneBuildCatalog)' == 'true' and '$(HexalithEventStoreVersion)' == ''">8.2.2</HexalithEventStoreVersion>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
     <Hexalith1BuildPackageProps>$(MSBuildThisFileDirectory)references/Hexalith.Builds/Props/Directory.Packages.props</Hexalith1BuildPackageProps>
     <Hexalith2BuildPackageProps>$(MSBuildThisFileDirectory)../Hexalith.Builds/Props/Directory.Packages.props</Hexalith2BuildPackageProps>
@@ -10,7 +12,6 @@
   <Import Project="$(Hexalith1BuildPackageProps)" Condition="Exists('$(Hexalith1BuildPackageProps)') And '$(HexalithVersionsLoaded)' != 'true'" />
   <Import Project="$(Hexalith2BuildPackageProps)" Condition="Exists('$(Hexalith2BuildPackageProps)') And '$(HexalithVersionsLoaded)' != 'true'" />
   <Import Project="$(Hexalith3BuildPackageProps)" Condition="'$(HexalithVersionsLoaded)' != 'true'" />
-  <!-- Compatible dependency versions are supplied by the current shared Builds catalog. -->
   <!-- Supply the published Works contract only when the imported catalog omits it. -->
   <ItemGroup>
     <PackageVersion Include="Hexalith.Works.Contracts" Version="2.2.1"

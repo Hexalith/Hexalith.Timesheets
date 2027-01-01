@@ -21,6 +21,7 @@ using Hexalith.Timesheets.Server.MagicLinks;
 using Hexalith.Timesheets.Server.MagicLinks.Commands;
 using Hexalith.Timesheets.Server.Policies;
 using Hexalith.Timesheets.Runtime;
+using Hexalith.Timesheets.Tests;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,12 +36,18 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
 {
     /// <summary>Proves definitive gateway submit refusals return opaque 403 parity without extra polling or sensitive logs.</summary>
     [Theory]
-    [InlineData("issue")]
-    [InlineData("confirm")]
-    [InlineData("adjust")]
-    public async Task DefinitiveSubmitRefusalReturnsOpaqueForbiddenWithoutPollingOrDisclosure(string operation)
+    [InlineData("issue", 403)]
+    [InlineData("confirm", 403)]
+    [InlineData("adjust", 403)]
+    [InlineData("issue", 503)]
+    [InlineData("confirm", 503)]
+    [InlineData("adjust", 503)]
+    public async Task DefinitiveSubmitRefusalReturnsOpaqueForbiddenWithoutPollingOrDisclosure(
+        string operation, int problemStatus)
     {
         const string GatewayReason = "gateway-internal-policy-refusal-detail";
+        using var failure = new GatewaySubmitFailure(HttpStatusCode.Forbidden,
+            JsonSerializer.Serialize(new { status = problemStatus, title = GatewayReason, retryable = false }));
         const string IssuedToken = "issued-refusal-secret-token";
         IMagicLinkTokenGenerator? tokenGenerator = null;
         if (operation == "issue")
@@ -101,11 +108,10 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         int submitsBefore = factory.Gateway.SubmissionCount;
         int logsBefore = factory.Logs.Records.Count;
         int readsAtSubmit = -1;
-        factory.Gateway.ScriptSubmitAsync = (_, _) =>
+        factory.Gateway.ScriptSubmitAsync = (request, cancellationToken) =>
         {
             readsAtSubmit = factory.Gateway.Requests.Count;
-            return Task.FromException<SubmitCommandResponse>(
-                new EventStoreGatewayException(403, GatewayReason, retryable: false));
+            return failure.SubmitAsync(request, cancellationToken);
         };
 
         using HttpResponseMessage response = operation switch
@@ -136,6 +142,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
 
         CapturedFailure refusal = await CaptureFailureAsync(response, $"refusal:{operation}", token);
         CapturedFailure expectedBaseline = operation == "issue" ? issueBaseline : invalidLinkBaseline;
+        failure.Error.ShouldNotBeNull().StatusCode.ShouldBe(403);
         refusal.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         refusal.ContentType.ShouldBe(invalidLinkBaseline.ContentType);
         refusal.NormalizedBody.ShouldBe(invalidLinkBaseline.NormalizedBody);

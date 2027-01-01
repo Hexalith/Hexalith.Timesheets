@@ -38,11 +38,10 @@ As of 2026-12-25, all four replay tickets passed local acceptance.
 
 ### Other open findings on 2026-12-25
 
-Of 214 numbered findings, 201 are done and 13 remain open. **[DW-205 · 6.11 SDK ledger freshness and paging](#dw-205-carry-approved-ledger-lifecycle-and-paging-through-the-sdk-gateway) is done locally** (PR #6, merged as `78b5ef7`, with standalone code review patches in `f7ad804` and zero deferred findings) and **[DW-201 · AppHost admission](#dw-201-verify-split-owner-apphost-admission-for-the-current-catalog) is done locally** (`run-dindwddu` + `run-6qrl6zij`, both exit 0). The four completed replay tickets stay closed. No remaining Timesheets story is ready independently of staging or external prerequisites.
+As of 2027-01-01, 202 of 214 numbered findings are done and 12 remain open. [DW-211 · Gateway HTTP status](#dw-211-preserve-authoritative-http-status-on-eventstore-submit-exceptions) passed with EventStore 8.2.2. **[DW-205 · 6.11 SDK ledger freshness and paging](#dw-205-carry-approved-ledger-lifecycle-and-paging-through-the-sdk-gateway) is done locally** (PR #6, merged as `78b5ef7`, with standalone code review patches in `f7ad804` and zero deferred findings) and **[DW-201 · AppHost admission](#dw-201-verify-split-owner-apphost-admission-for-the-current-catalog) is done locally** (`run-dindwddu` + `run-6qrl6zij`, both exit 0). The four completed replay tickets stay closed. No remaining Timesheets story is ready independently of staging or external prerequisites.
 
 | Finding | Owner and next step | What still prevents closure |
 | --- | --- | --- |
-| [DW-211 · Submit status](#dw-211-preserve-authoritative-http-status-on-eventstore-submit-exceptions) | EventStore can reproduce and correct the client independently. | Timesheets needs a verified SDK that preserves the HTTP status before rechecking refusal and uncertainty handling. |
 | [DW-199 · Historical actor](#dw-199-verify-historical-actor-identity-on-completed-external-recording-receipts) | Timesheets and EventStore can prepare the receipt comparison below. | An authorized history owner must establish supported subject mappings before tightening acceptance. |
 | DW-19 · Historical commit | Keep the governance context recorded against `ee76a92`. | Historical discrepancy only. Leave Git history intact. |
 
@@ -2243,12 +2242,10 @@ resolution: Commit 8c7a7c4401ff87b0b8b3581db584d7ac9ceae9b5 adds the direct rece
 origin: Epic 6 deferred batch edge-case review, 2026-11-29
 location: references/Hexalith.EventStore/src/Hexalith.EventStore.Client/Gateway/EventStoreGatewayClient.cs
 severity: medium
-reason: The pinned gateway client uses ProblemDetails status in place of the wire status. A conflicting 4xx body on a 5xx transport response can obscure the distinction between a definitive refusal and an unknown submission.
-status: open
+reason: Earlier clients replaced the HTTP status with a conflicting ProblemDetails status. This could make Timesheets treat an uncertain submission as a definitive refusal or keep polling after a refusal.
+status: done 2027-01-01
 
-disposition: The SDK exception does not expose both values. Qualify conflicts and require wire status at the platform boundary before applying an independent check in Timesheets.
-
-2026-12-25 EventStore handoff. The [gateway client](../../references/Hexalith.EventStore/src/Hexalith.EventStore.Client/Gateway/EventStoreGatewayClient.cs#L958) replaces the HTTP status with a numeric ProblemDetails status. Exercise the real client against controlled responses in both directions (HTTP 503 with body 403 and HTTP 403 with body 503), plus matching, absent and malformed bodies. Preserve wire status and retry hints. Once the corrected SDK is available, check [Timesheets submission handling](../../src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkDurableSubmissionService.cs#L561) for prompt definitive refusal without retry hints, bounded observation on uncertainty and unchanged opaque responses. Keep transport parsing in EventStore.
+resolution: [EventStore 8.2.2](https://github.com/Hexalith/Hexalith.EventStore/releases/tag/v8.2.2) preserves the HTTP status and retry hints. Timesheets uses the release source and published packages in standalone builds. [Verification](dw-211-result.md) covers both conflict directions for issue, confirm and adjust. The existing [submission service](../../src/Hexalith.Timesheets.Server/MagicLinks/MagicLinkDurableSubmissionService.cs#L561) needs no transport parsing changes. This closes the SDK dependency only. Platform staging and deployed qualification remain blocked.
 
 ### DW-212: Qualify completeness and metadata of proposed capability owner replay
 

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Text.Json;
 
 using Hexalith.EventStore.Client.Gateway;
@@ -14,6 +15,7 @@ using Hexalith.Timesheets.Contracts.References;
 using Hexalith.Timesheets.Contracts.ValueObjects;
 using Hexalith.Timesheets.Server.MagicLinks;
 using Hexalith.Timesheets.Server.MagicLinks.Commands;
+using Hexalith.Timesheets.Tests;
 
 using Microsoft.Extensions.Options;
 
@@ -471,17 +473,23 @@ public sealed class MagicLinkDurableSubmissionServiceTests
 
     /// <summary>Stops at the original deadline when an ambiguous submit fault never reaches terminal status.</summary>
     [Theory]
-    [InlineData("issue")]
-    [InlineData("confirm")]
-    [InlineData("adjust")]
-    public async Task AmbiguousSubmitFaultExpiresAtOriginalDeadline(string operation)
+    [InlineData("issue", HttpStatusCode.ServiceUnavailable, """{"status":403}""", false)]
+    [InlineData("confirm", HttpStatusCode.ServiceUnavailable, """{"status":403}""", false)]
+    [InlineData("adjust", HttpStatusCode.ServiceUnavailable, """{"status":403}""", false)]
+    [InlineData("issue", HttpStatusCode.Conflict, """{"status":409,"retryable":true}""", false)]
+    [InlineData("confirm", HttpStatusCode.Conflict, """{"status":409,"retryable":true}""", false)]
+    [InlineData("adjust", HttpStatusCode.Conflict, """{"status":409,"retryable":true}""", false)]
+    [InlineData("confirm", HttpStatusCode.Forbidden, """{"status":403}""", true)]
+    [InlineData("adjust", HttpStatusCode.Forbidden, "{", true)]
+    public async Task AmbiguousSubmitFaultExpiresAtOriginalDeadline(
+        string operation, HttpStatusCode status, string problem, bool retryAfter)
     {
+        using var failure = new GatewaySubmitFailure(status, problem, retryAfter);
         IEventStoreGatewayClient gateway = Substitute.For<IEventStoreGatewayClient>();
         gateway.GetWorkloadCommandStatusAsync("tenant-1", Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<CommandStatusQueryResponse?>(null));
         gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromException<SubmitCommandResponse>(
-                new EventStoreGatewayException(409, "retry-guided", retryable: true)));
+            .Returns(call => failure.SubmitAsync(call.Arg<SubmitCommandRequest>(), call.Arg<CancellationToken>()));
         var clock = new PollingTestTimeProvider();
         long started = clock.GetTimestamp();
         var service = new MagicLinkDurableSubmissionService(gateway, Options.Create(new MagicLinkSubmissionPollingOptions
@@ -492,6 +500,7 @@ public sealed class MagicLinkDurableSubmissionServiceTests
         CancellationToken testToken = TestContext.Current.CancellationToken;
         Task<bool> submitted = SubmitObservedOperationAsync(service, operation, testToken);
 
+        submitted.IsCompleted.ShouldBeFalse();
         for (int poll = 0; poll < 3; poll++)
         {
             await clock.WaitForPollAsync(testToken);
@@ -504,6 +513,9 @@ public sealed class MagicLinkDurableSubmissionServiceTests
         clock.Advance(TimeSpan.FromMilliseconds(10));
 
         (await submitted.WaitAsync(TimeSpan.FromSeconds(2), testToken)).ShouldBeFalse();
+        failure.Error.ShouldNotBeNull().StatusCode.ShouldBe((int)status);
+        failure.Error.RetryAfter.ShouldBe(retryAfter ? "60" : null);
+        failure.Error.Retryable.ShouldBe(status == HttpStatusCode.Conflict ? true : (bool?)null);
         clock.GetElapsedTime(started).ShouldBe(TimeSpan.FromMilliseconds(40));
         await gateway.Received(1).SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
         await gateway.DidNotReceive().ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>());
