@@ -549,6 +549,77 @@ public sealed class TimeEntryRecordSubmissionServiceTests
         logger.Messages.ShouldHaveSingleItem().ShouldContain("outcome=indeterminate-commit");
     }
 
+    /// <summary>Compares both Completed read paths with identical event lineage and payloads.</summary>
+    [Theory]
+    [InlineData(TimeEntryApprovalState.Draft, "contributor-1", null, true)]
+    [InlineData(TimeEntryApprovalState.Draft, null, null, false)]
+    [InlineData(TimeEntryApprovalState.Draft, "other-party", null, false)]
+    [InlineData(TimeEntryApprovalState.Submitted, "contributor-1", "contributor-1", true)]
+    [InlineData(TimeEntryApprovalState.Submitted, null, "contributor-1", false)]
+    [InlineData(TimeEntryApprovalState.Submitted, "other-party", "contributor-1", false)]
+    [InlineData(TimeEntryApprovalState.Submitted, "contributor-1", null, false)]
+    [InlineData(TimeEntryApprovalState.Submitted, "contributor-1", "other-party", false)]
+    [InlineData(TimeEntryApprovalState.Submitted, null, null, false)]
+    [InlineData(TimeEntryApprovalState.Submitted, null, "other-party", false)]
+    [InlineData(TimeEntryApprovalState.Submitted, "other-party", null, false)]
+    [InlineData(TimeEntryApprovalState.Submitted, "other-party", "other-party", false)]
+    public async Task CompletedRecordingComparesEnvelopeActorsWithAndWithoutSequenceAsync(
+        TimeEntryApprovalState initialState, string? recordedUserId, string? submittedUserId, bool ownerScanAccepts)
+    {
+        // Keep the intended actor distinct from the contributor, even when the latter appears in UserId.
+        SubmitExternalTimeEntry command = Command() with { Contributor = new PartyReference("other-party") };
+        IEventStoreGatewayClient gateway = GatewayWithCompletedStatus(out string messageId);
+        StreamReadPage page = RecoveryPage(command, messageId, initialState);
+        page = page with
+        {
+            Events = [.. page.Events.Select((item, index) => item with { UserId = index == 0 ? recordedUserId : submittedUserId })]
+        };
+
+        await AssertCompletedReadbackAsync(gateway, command, page, messageId, initialState, sequencedAccepts: true, ownerScanAccepts);
+    }
+
+    /// <summary>Matching envelope actors cannot compensate for a different submitter in the payload.</summary>
+    [Fact]
+    public async Task CompletedRecordingRejectsWrongSubmitterWithAndWithoutSequenceAsync()
+    {
+        SubmitExternalTimeEntry command = Command();
+        IEventStoreGatewayClient gateway = GatewayWithCompletedStatus(out string messageId);
+        TimeEntrySubmitted submitted = Submitted(command, DateTimeOffset.UnixEpoch) with { Submitter = new PartyReference("other-party") };
+        StreamReadPage page = Page(Recorded(command), messageId, submitted);
+        page = page with { Events = [.. page.Events.Select(item => item with { UserId = Context().Actor!.PartyId })] };
+
+        await AssertCompletedReadbackAsync(gateway, command, page, messageId, TimeEntryApprovalState.Submitted,
+            sequencedAccepts: false, ownerScanAccepts: false);
+    }
+
+    private static async Task AssertCompletedReadbackAsync(
+        IEventStoreGatewayClient gateway, SubmitExternalTimeEntry command, StreamReadPage page, string messageId,
+        TimeEntryApprovalState initialState, bool sequencedAccepts, bool ownerScanAccepts)
+    {
+        int count = page.Events.Count;
+        var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
+        gateway.ReadWorkloadStreamAsync(Arg.Any<StreamReadRequest>(), Arg.Any<CancellationToken>()).Returns(page);
+
+        await VerifyAsync(count, sequencedAccepts);
+        await VerifyAsync(null, ownerScanAccepts);
+
+        async Task VerifyAsync(long? sequence, bool expected)
+        {
+            gateway.GetWorkloadCommandStatusAsync("tenant-1", messageId, Arg.Any<CancellationToken>())
+                .Returns(Status(messageId) with { EventCount = count, CommittedEventSequence = sequence });
+            var logger = new RecordingOutcomeTestLogger();
+            bool accepted = await Service(gateway, policy, logger: logger).SubmitAsync(
+                Context(), command, DateTimeOffset.UnixEpoch, TestContext.Current.CancellationToken);
+
+            accepted.ShouldBe(expected);
+            logger.Messages.ShouldHaveSingleItem().ShouldContain(expected ? "outcome=already-recorded" : "outcome=indeterminate-commit");
+            await gateway.Received(1).ReadWorkloadStreamAsync(
+                new StreamReadRequest("tenant-1", "timesheets", "entry-1", PageSize: sequence.HasValue ? count : 100),
+                Arg.Any<CancellationToken>());
+            await gateway.DidNotReceive().SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>());
+        }
+    }
+
     [Theory]
     [InlineData("", "event-message-2")]
     [InlineData("event-message-1", "event-message-1")]
