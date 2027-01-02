@@ -27,7 +27,8 @@ using Shouldly;
 
 namespace Hexalith.Timesheets.IntegrationTests;
 
-public sealed partial class MagicLinkConfirmationHttpBoundaryTests
+public sealed class MagicLinkConfirmationHttpBoundaryAuthenticationReviewTests(MagicLinkHttpBoundaryHostPool hostPool)
+    : MagicLinkHttpBoundaryTestBase(hostPool), IClassFixture<MagicLinkHttpBoundaryHostPool>
 {
     [Theory]
     [InlineData(false, false, false)]
@@ -42,7 +43,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         bool adjust, bool upperCase, bool trailingSlash)
     {
         IMagicLinkConfirmationCapabilityStateLoader loader = Substitute.For<IMagicLinkConfirmationCapabilityStateLoader>();
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true, stateLoader: loader);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true, stateLoader: loader);
         async Task<MagicLinkEndpointTokenState> LoadAsync(string token, CancellationToken cancellationToken)
         {
             using IServiceScope scope = factory.Services.CreateScope();
@@ -85,7 +86,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     public async Task BodylessSubmitIsBadRequestBeforeMediaValidationOrCapabilityLookup(bool adjust, string? contentType)
     {
         IMagicLinkConfirmationCapabilityStateLoader loader = Substitute.For<IMagicLinkConfirmationCapabilityStateLoader>();
-        using MagicLinkHttpBoundaryFactory factory = new(stateLoader: loader);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(stateLoader: loader);
         using HttpClient client = factory.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Post,
             $"/api/timesheets/magic-links/{(adjust ? "adjust" : "confirm")}/submit?t=query-secret-probe");
@@ -107,7 +108,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     public async Task SubmitBodySizeFailureRetainsPlatformStatusWithoutCapabilityLookup(bool adjust)
     {
         IMagicLinkConfirmationCapabilityStateLoader loader = Substitute.For<IMagicLinkConfirmationCapabilityStateLoader>();
-        using MagicLinkHttpBoundaryFactory factory = new(stateLoader: loader);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(stateLoader: loader);
         using var body = new HttpBoundaryReadFailureStream(new BadHttpRequestException("private-body-material", 413));
         HttpContext context = await factory.Server.SendAsync(context =>
         {
@@ -165,7 +166,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         IMagicLinkConfirmationCapabilityStateLoader loader = Substitute.For<IMagicLinkConfirmationCapabilityStateLoader>();
         loader.LoadTokenStateAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(ValueTask.FromException<MagicLinkEndpointTokenState>(new IOException("private-fault-material")));
-        using MagicLinkHttpBoundaryFactory factory = new(stateLoader: loader);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(stateLoader: loader);
         using HttpClient client = factory.CreateClient();
         string path = ("/api/timesheets/magic-links/" + route).ToUpperInvariant() + "/?t=query-secret-probe";
         using HttpResponseMessage response = post

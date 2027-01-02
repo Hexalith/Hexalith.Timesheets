@@ -1,3 +1,6 @@
+using System.Buffers;
+using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -12,6 +15,13 @@ public sealed class MagicLinkTokenHashCapabilityIndexTreeReader(
     SharedProjectionScope scope)
 {
     private const string Prefix = "timesheets:magic-links:token-hash-capability-index:v7:";
+    private const int MaxRetainedDigestBufferCapacity = 1024 * 1024;
+
+    [ThreadStatic]
+    private static ArrayBufferWriter<byte>? s_digestBuffer;
+
+    private readonly ConcurrentDictionary<(long Generation, long NodeId, string Digest), MagicLinkTokenHashCapabilityIndexTreeNode> _verifiedNodes = new();
+    private readonly ConcurrentDictionary<(long Generation, long NodeId, string Digest, string FirstPathPrefix), MagicLinkTokenHashCapabilityIndexTenantRosterPage> _verifiedPages = new();
 
     /// <summary>Selected root key; the SDK's generation selection is its only visibility point.</summary>
     public const string RootKey = Prefix + "root";
@@ -130,6 +140,13 @@ public sealed class MagicLinkTokenHashCapabilityIndexTreeReader(
         if (reference?.Page is null || reference.FirstPathPrefix is null)
             throw new SharedProjectionReadUnavailableException(
                 new InvalidOperationException("A selected tenant roster page reference is invalid."));
+        (long Generation, long NodeId, string Digest, string FirstPathPrefix) cacheKey =
+            (reference.Page.Generation, reference.Page.NodeId, reference.Page.Digest, reference.FirstPathPrefix);
+        if (reference.Page.Generation >= 0 && reference.Page.NodeId >= 0 && reference.Page.Digest is { Length: 64 }
+            && _verifiedPages.TryGetValue(cacheKey, out MagicLinkTokenHashCapabilityIndexTenantRosterPage? cached))
+        {
+            return cached;
+        }
         ReadModelEntry<MagicLinkTokenHashCapabilityIndexTenantRosterPage> entry = await coordinator
             .ReadGenerationAsync<MagicLinkTokenHashCapabilityIndexTenantRosterPage>(scope,
                 reference.Page.Generation, RosterPageKey(reference.Page.NodeId), cancellationToken)
@@ -155,6 +172,7 @@ public sealed class MagicLinkTokenHashCapabilityIndexTreeReader(
                     new InvalidOperationException("A selected tenant roster page is not ordered."));
             previous = path;
         }
+        _verifiedPages.TryAdd(cacheKey, page);
         return page;
     }
 
@@ -205,6 +223,12 @@ public sealed class MagicLinkTokenHashCapabilityIndexTreeReader(
         if (reference.Generation < 0 || reference.NodeId < 0 || reference.Digest is not { Length: 64 })
             throw new SharedProjectionReadUnavailableException(
                 new InvalidOperationException("A selected index node reference is invalid."));
+        (long Generation, long NodeId, string Digest) cacheKey =
+            (reference.Generation, reference.NodeId, reference.Digest);
+        if (_verifiedNodes.TryGetValue(cacheKey, out MagicLinkTokenHashCapabilityIndexTreeNode? cached))
+        {
+            return cached;
+        }
         ReadModelEntry<MagicLinkTokenHashCapabilityIndexTreeNode> entry = await coordinator
             .ReadGenerationAsync<MagicLinkTokenHashCapabilityIndexTreeNode>(scope,
                 reference.Generation, NodeKey(reference.NodeId), cancellationToken).ConfigureAwait(false);
@@ -219,28 +243,250 @@ public sealed class MagicLinkTokenHashCapabilityIndexTreeReader(
             || !string.Equals(reference.Digest, NodeDigest(node), StringComparison.Ordinal))
             throw new SharedProjectionReadUnavailableException(
                 new InvalidOperationException("A selected index node is invalid."));
+        _verifiedNodes.TryAdd(cacheKey, node);
         return node;
     }
 
     /// <summary>Canonical digest of one immutable node.</summary>
     public static string NodeDigest(MagicLinkTokenHashCapabilityIndexTreeNode node)
-        => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
+    {
+        ArrayBufferWriter<byte> buffer = RentDigestBuffer();
+        try
         {
-            node.Prefix,
-            node.Row,
-            node.Roster,
-            Children = node.Children.OrderBy(pair => pair.Key).Select(pair => new
+            using (var writer = new Utf8JsonWriter(buffer))
             {
-                Edge = pair.Key,
-                pair.Value.Generation,
-                pair.Value.NodeId,
-                pair.Value.Digest
-            }).ToArray()
-        })));
+                writer.WriteStartObject();
+                writer.WriteString("Prefix", node.Prefix);
+                writer.WritePropertyName("Row");
+                WriteDirectoryEntry(writer, node.Row);
+                writer.WritePropertyName("Roster");
+                WriteTenantRoster(writer, node.Roster);
+                writer.WritePropertyName("Children");
+                WriteSortedChildren(writer, node.Children);
+                writer.WriteEndObject();
+            }
+
+            return Convert.ToHexString(SHA256.HashData(buffer.WrittenSpan));
+        }
+        finally
+        {
+            ReleaseDigestBuffer(buffer);
+        }
+    }
 
     /// <summary>Canonical digest of one bounded tenant roster page.</summary>
     public static string RosterPageDigest(MagicLinkTokenHashCapabilityIndexTenantRosterPage page)
-        => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(page.Rows)));
+    {
+        ArrayBufferWriter<byte> buffer = RentDigestBuffer();
+        try
+        {
+            using (var writer = new Utf8JsonWriter(buffer))
+            {
+                if (page.Rows is null)
+                {
+                    writer.WriteNullValue();
+                }
+                else
+                {
+                    writer.WriteStartArray();
+                    for (int index = 0; index < page.Rows.Count; index++)
+                    {
+                        WriteDirectoryEntry(writer, page.Rows[index]);
+                    }
+
+                    writer.WriteEndArray();
+                }
+            }
+
+            return Convert.ToHexString(SHA256.HashData(buffer.WrittenSpan));
+        }
+        finally
+        {
+            ReleaseDigestBuffer(buffer);
+        }
+    }
+
+    private static ArrayBufferWriter<byte> RentDigestBuffer()
+    {
+        ArrayBufferWriter<byte>? buffer = s_digestBuffer;
+        if (buffer is null)
+        {
+            buffer = new ArrayBufferWriter<byte>(1024);
+            s_digestBuffer = buffer;
+        }
+        else
+        {
+            buffer.ResetWrittenCount();
+        }
+
+        return buffer;
+    }
+
+    private static void ReleaseDigestBuffer(ArrayBufferWriter<byte> buffer)
+    {
+        if (buffer.Capacity > MaxRetainedDigestBufferCapacity)
+        {
+            s_digestBuffer = null;
+        }
+        else
+        {
+            buffer.ResetWrittenCount();
+        }
+    }
+
+    private static void WriteDirectoryEntry(Utf8JsonWriter writer, MagicLinkTokenHashCapabilityIndexDirectoryEntry? row)
+    {
+        if (row is null)
+        {
+            writer.WriteNullValue();
+            return;
+        }
+
+        writer.WriteStartObject();
+        writer.WriteString("TokenHash", row.TokenHash);
+        writer.WritePropertyName("Candidate");
+        if (row.Candidate is null)
+        {
+            writer.WriteNullValue();
+        }
+        else
+        {
+            writer.WriteStartObject();
+            writer.WritePropertyName("Tenant");
+            if (row.Candidate.Tenant is null)
+            {
+                writer.WriteNullValue();
+            }
+            else
+            {
+                writer.WriteStartObject();
+                writer.WriteString("TenantId", row.Candidate.Tenant.TenantId);
+                writer.WriteEndObject();
+            }
+
+            writer.WritePropertyName("CapabilityId");
+            if (row.Candidate.CapabilityId is null)
+            {
+                writer.WriteNullValue();
+            }
+            else
+            {
+                writer.WriteStartObject();
+                writer.WriteString("Value", row.Candidate.CapabilityId.Value);
+                writer.WriteEndObject();
+            }
+
+            writer.WriteEndObject();
+        }
+
+        writer.WriteEndObject();
+    }
+
+    private static void WriteTenantRoster(Utf8JsonWriter writer, MagicLinkTokenHashCapabilityIndexTenantRoster? roster)
+    {
+        if (roster is null)
+        {
+            writer.WriteNullValue();
+            return;
+        }
+
+        writer.WriteStartObject();
+        writer.WriteString("TenantId", roster.TenantId);
+        writer.WriteNumber("ContributionCount", roster.ContributionCount);
+        writer.WritePropertyName("Pages");
+        if (roster.Pages is null)
+        {
+            writer.WriteNullValue();
+        }
+        else
+        {
+            writer.WriteStartArray();
+            for (int index = 0; index < roster.Pages.Count; index++)
+            {
+                MagicLinkTokenHashCapabilityIndexTenantRosterPageReference? pageRef = roster.Pages[index];
+                if (pageRef is null)
+                {
+                    writer.WriteNullValue();
+                    continue;
+                }
+
+                writer.WriteStartObject();
+                writer.WritePropertyName("Page");
+                if (pageRef.Page is null)
+                {
+                    writer.WriteNullValue();
+                }
+                else
+                {
+                    writer.WriteStartObject();
+                    writer.WriteNumber("Generation", pageRef.Page.Generation);
+                    writer.WriteNumber("NodeId", pageRef.Page.NodeId);
+                    writer.WriteString("Digest", pageRef.Page.Digest);
+                    writer.WriteEndObject();
+                }
+
+                writer.WriteString("FirstPathPrefix", pageRef.FirstPathPrefix);
+                writer.WriteEndObject();
+            }
+
+            writer.WriteEndArray();
+        }
+
+        writer.WriteEndObject();
+    }
+
+    private static void WriteSortedChildren(
+        Utf8JsonWriter writer,
+        IReadOnlyDictionary<char, MagicLinkTokenHashCapabilityIndexNodeReference> children)
+    {
+        writer.WriteStartArray();
+        int count = children.Count;
+        if (count == 1)
+        {
+            foreach (KeyValuePair<char, MagicLinkTokenHashCapabilityIndexNodeReference> pair in children)
+            {
+                WriteChildEntry(writer, pair.Key, pair.Value);
+            }
+        }
+        else if (count > 1)
+        {
+            KeyValuePair<char, MagicLinkTokenHashCapabilityIndexNodeReference>[] rented =
+                ArrayPool<KeyValuePair<char, MagicLinkTokenHashCapabilityIndexNodeReference>>.Shared.Rent(count);
+            try
+            {
+                int index = 0;
+                foreach (KeyValuePair<char, MagicLinkTokenHashCapabilityIndexNodeReference> pair in children)
+                {
+                    rented[index++] = pair;
+                }
+
+                rented.AsSpan(0, count).Sort(static (left, right) => left.Key.CompareTo(right.Key));
+                for (int i = 0; i < count; i++)
+                {
+                    WriteChildEntry(writer, rented[i].Key, rented[i].Value);
+                }
+            }
+            finally
+            {
+                ArrayPool<KeyValuePair<char, MagicLinkTokenHashCapabilityIndexNodeReference>>.Shared.Return(rented, clearArray: true);
+            }
+        }
+
+        writer.WriteEndArray();
+    }
+
+    private static void WriteChildEntry(
+        Utf8JsonWriter writer,
+        char edge,
+        MagicLinkTokenHashCapabilityIndexNodeReference value)
+    {
+        writer.WriteStartObject();
+        writer.WriteString("Edge", MemoryMarshal.CreateReadOnlySpan(ref edge, 1));
+        writer.WriteNumber("Generation", value.Generation);
+        writer.WriteNumber("NodeId", value.NodeId);
+        writer.WriteString("Digest", value.Digest);
+        writer.WriteEndObject();
+    }
 
     private static string Encode(string value)
     {

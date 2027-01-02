@@ -39,7 +39,7 @@ using Shouldly;
 
 namespace Hexalith.Timesheets.IntegrationTests;
 
-public sealed partial class MagicLinkConfirmationHttpBoundaryTests
+public sealed class MagicLinkConfirmationHttpBoundaryRouteCatalogTests : MagicLinkHttpBoundaryTestBase
 {
     /// <summary>Rejects missing owner routes and changed operation schemas during fixture activation.</summary>
     /// <param name="scenario">The owner fact changed before catalog sealing.</param>

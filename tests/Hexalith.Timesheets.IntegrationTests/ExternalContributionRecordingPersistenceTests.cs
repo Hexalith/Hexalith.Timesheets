@@ -34,7 +34,8 @@ using EventEnvelope = Hexalith.EventStore.Server.Events.EventEnvelope;
 
 namespace Hexalith.Timesheets.IntegrationTests;
 
-public sealed class ExternalContributionRecordingPersistenceTests
+public sealed class ExternalContributionRecordingPersistenceTests(ComposedConfirmationHostPool hostPool)
+    : IClassFixture<ComposedConfirmationHostPool>
 {
     private const string Route = "/api/timesheets/external-contributions/";
     private const string Tenant = "tenant-1";
@@ -54,7 +55,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
         string messageId = CreateMessageId(command);
         ExternalContributionPolicyOptions policy = ExternalContributionPolicyOptions.Default;
         EventEnvelope[] original = await SeedHistoricalBatchAsync(storage, policy, command, messageId);
-        using var restarted = new ComposedConfirmationHost(storage, policy) { UseSubmitHandler = true };
+        using var restarted = new ComposedConfirmationHost(storage, policy, pool: hostPool) { UseSubmitHandler = true };
         restarted.Clock.UtcNow = _firstUtc.AddDays(1);
         using HttpClient client = restarted.CreateClient();
         if (cached)
@@ -98,7 +99,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
         var bothPreflights = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var dispatches = new ConcurrentQueue<ActivitySpanId>();
         int queries = 0;
-        using var restarted = new ComposedConfirmationHost(storage, policy)
+        using var restarted = new ComposedConfirmationHost(storage, policy, pool: hostPool)
         {
             UseSubmitHandler = true,
             OnDispatch = dispatches.Enqueue,
@@ -178,7 +179,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
         string messageId = CreateMessageId(command);
         var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
         EventEnvelope[] original = await SeedHistoricalBatchAsync(storage, policy, command, messageId);
-        using var restarted = new ComposedConfirmationHost(storage, policy) { UseSubmitHandler = true };
+        using var restarted = new ComposedConfirmationHost(storage, policy, pool: hostPool) { UseSubmitHandler = true };
         restarted.Clock.UtcNow = _firstUtc.AddDays(1);
         restarted.BeforeStreamReadAsync = _ => restarted.BoundaryCalls.Submissions == 0
             ? throw new EventStoreGatewayException(404, "Not Found", reasonCode: StreamReplayReasonCodes.MissingStream)
@@ -195,11 +196,11 @@ public sealed class ExternalContributionRecordingPersistenceTests
         AssertOutcomes(restarted, command, messageId, "indeterminate-commit");
     }
 
-    private static async Task<EventEnvelope[]> SeedHistoricalBatchAsync(
+    private async Task<EventEnvelope[]> SeedHistoricalBatchAsync(
         ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager> storage,
         ExternalContributionPolicyOptions policy, SubmitExternalTimeEntry command, string messageId)
     {
-        using var seed = new ComposedConfirmationHost(storage, policy);
+        using var seed = new ComposedConfirmationHost(storage, policy, pool: hostPool);
         seed.Clock.UtcNow = _firstUtc;
         var intent = new CommitTimeEntryRecord(command, new(Tenant), new(Actor), _firstUtc);
         var envelope = new CommandEnvelope(messageId, Tenant, "timesheets", command.TimeEntryId.Value,
@@ -276,7 +277,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
         // The stopwatch includes TestServer request dispatch, authentication, and response serialization.
         TimeSpan transportTolerance = TimeSpan.FromMilliseconds(750);
         EventEnvelope[] original;
-        using (var host = new ComposedConfirmationHost(storage, policy, polling))
+        using (var host = new ComposedConfirmationHost(storage, policy, polling, hostPool))
         using (HttpClient client = host.CreateClient())
         {
             host.Clock.UtcNow = _firstUtc;
@@ -333,7 +334,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
             }
         }
 
-        using var restarted = new ComposedConfirmationHost(storage, policy) { UseSubmitHandler = true };
+        using var restarted = new ComposedConfirmationHost(storage, policy, pool: hostPool) { UseSubmitHandler = true };
         using HttpClient restartedClient = restarted.CreateClient();
         restarted.Clock.UtcNow = _firstUtc.AddHours(3);
         restarted.EmitMissingStatusPlaceholder = emitPlaceholder;
@@ -370,7 +371,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
         string messageId = CreateMessageId(command);
         var policy = new ExternalContributionPolicyOptions { InitialApprovalState = initialState };
         EventEnvelope[] original;
-        using (var seed = new ComposedConfirmationHost(storage, policy))
+        using (var seed = new ComposedConfirmationHost(storage, policy, pool: hostPool))
         using (HttpClient client = seed.CreateClient())
         {
             seed.Clock.UtcNow = _firstUtc;
@@ -388,7 +389,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
         unavailable.TryWriteStatusAsync(Tenant, messageId, Arg.Any<CommandStatusRecord>(), null, Arg.Any<CancellationToken>())
             .Returns(false);
         var polling = new MagicLinkSubmissionPollingOptions { Timeout = TimeSpan.FromSeconds(1) };
-        using var restarted = new ComposedConfirmationHost(storage, policy, polling)
+        using var restarted = new ComposedConfirmationHost(storage, policy, polling, hostPool)
         {
             UseSubmitHandler = true, ActorStatusOverride = unavailable
         };
@@ -451,9 +452,9 @@ public sealed class ExternalContributionRecordingPersistenceTests
             ReadbackTimeout = TimeSpan.FromMilliseconds(150),
             PollInterval = TimeSpan.FromMilliseconds(20)
         };
-        var (storage, original) = await SeedUnpublishedBatchAsync(initialState, command, messageId, policy);
+        var (storage, original) = await SeedUnpublishedBatchAsync(initialState, command, messageId, policy, polling);
         int statusReads = 0;
-        using var restarted = new ComposedConfirmationHost(storage, policy, polling)
+        using var restarted = new ComposedConfirmationHost(storage, policy, polling, hostPool)
         {
             EmitMissingStatusPlaceholder = emitPlaceholder,
             ScriptCommandStatusAsync = (_, _, status, _) =>
@@ -531,7 +532,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
         SubmitExternalTimeEntry command = RecordCommand("canceled-recording");
         string messageId = CreateMessageId(command);
         var requestCompleted = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var host = new ComposedConfirmationHost(storage)
+        using var host = new ComposedConfirmationHost(storage, pool: hostPool)
         {
             RecordingRequestCompleted = failure => requestCompleted.TrySetResult(failure)
         };
@@ -608,7 +609,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
             case "unknown-billable-state": body["billableState"] = "unknown"; break;
             case "undefined-billable-state": body["billableState"] = 99; break;
         }
-        using var host = new ComposedConfirmationHost(storage);
+        using var host = new ComposedConfirmationHost(storage, pool: hostPool);
         using HttpClient client = host.CreateClient();
 
         using HttpResponseMessage refusal = await host.PostWorkloadRawJsonAsync(client, Route, body.ToJsonString());
@@ -632,7 +633,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
         var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
         SubmitExternalTimeEntry command = RecordCommand("invalid-recording");
         string messageId = CreateMessageId(command);
-        using var host = new ComposedConfirmationHost(storage);
+        using var host = new ComposedConfirmationHost(storage, pool: hostPool);
         using HttpClient client = host.CreateClient();
 
         using HttpResponseMessage response = await host.PostWorkloadRawJsonAsync(client, Route, body, mediaType);
@@ -650,7 +651,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
         var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
         SubmitExternalTimeEntry command = RecordCommand("invalid-recording");
         string messageId = CreateMessageId(command);
-        using var host = new ComposedConfirmationHost(storage);
+        using var host = new ComposedConfirmationHost(storage, pool: hostPool);
         using HttpClient client = host.CreateClient();
 
         using HttpResponseMessage bodyless = await host.PostWorkloadWithoutBodyAsync(client, Route);
@@ -675,7 +676,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
         var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
         SubmitExternalTimeEntry command = RecordCommand("invalid-recording");
         string messageId = CreateMessageId(command);
-        using var host = new ComposedConfirmationHost(storage);
+        using var host = new ComposedConfirmationHost(storage, pool: hostPool);
         using HttpClient client = host.CreateClient();
         host.SetSignedBindings("timesheets", actor: null);
 
@@ -710,7 +711,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
         };
         int statusReads = 0;
         int streamReads = 0;
-        using var host = new ComposedConfirmationHost(storage, policy, polling)
+        using var host = new ComposedConfirmationHost(storage, policy, polling, hostPool)
         {
             LoseNextSubmitAck = acknowledgement == "lost",
             ScriptSubmitResponse = (_, response) => response with
@@ -802,7 +803,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
             Domain = "timesheets",
             AggregateId = command.TimeEntryId.Value
         };
-        using var host = new ComposedConfirmationHost(storage, policy, polling)
+        using var host = new ComposedConfirmationHost(storage, policy, polling, hostPool)
         {
             ScriptSubmitResponse = (_, response) => scenario switch
             {
@@ -858,7 +859,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
             ReadbackTimeout = TimeSpan.FromMilliseconds(80),
             PollInterval = TimeSpan.FromMilliseconds(20)
         };
-        using var host = new ComposedConfirmationHost(storage, policy, polling)
+        using var host = new ComposedConfirmationHost(storage, policy, polling, hostPool)
         {
             ScriptSubmitResponse = (_, response) => response with
             {
@@ -901,7 +902,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
             PollInterval = TimeSpan.FromMilliseconds(20)
         };
         int statusReads = 0;
-        using var host = new ComposedConfirmationHost(storage, policy, polling)
+        using var host = new ComposedConfirmationHost(storage, policy, polling, hostPool)
         {
             ScriptSubmitResponse = (_, response) => response with
             {
@@ -966,7 +967,7 @@ public sealed class ExternalContributionRecordingPersistenceTests
         var readEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var readTokens = new ConcurrentQueue<CancellationToken>();
         int streamReads = 0;
-        using var host = new ComposedConfirmationHost(storage, policy, polling)
+        using var host = new ComposedConfirmationHost(storage, policy, polling, hostPool)
         {
             RecordingRequestCompleted = failure => requestCompleted.TrySetResult(failure),
             ScriptSubmitResponse = (_, response) => response with
@@ -1029,15 +1030,16 @@ public sealed class ExternalContributionRecordingPersistenceTests
         }
     }
 
-    private static async Task<(ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager> Storage, EventEnvelope[] Original)>
+    private async Task<(ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager> Storage, EventEnvelope[] Original)>
         SeedUnpublishedBatchAsync(
             TimeEntryApprovalState initialState,
             SubmitExternalTimeEntry command,
             string messageId,
-            ExternalContributionPolicyOptions policy)
+            ExternalContributionPolicyOptions policy,
+            MagicLinkSubmissionPollingOptions? polling = null)
     {
         var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
-        using var seedHost = new ComposedConfirmationHost(storage, policy);
+        using var seedHost = new ComposedConfirmationHost(storage, policy, polling, hostPool);
         using HttpClient seedClient = seedHost.CreateClient();
         seedHost.Clock.UtcNow = _firstUtc;
         await seedHost.SeedFreshCatalogAsync(seedClient, Tenant);

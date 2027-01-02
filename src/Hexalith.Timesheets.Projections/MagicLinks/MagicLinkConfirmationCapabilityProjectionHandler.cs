@@ -473,18 +473,40 @@ public sealed class MagicLinkConfirmationCapabilityProjectionHandler :
             if (observed.Issuance is not null && index.Issuance != contribution.Location
                 || HasTerminal(observed) && index.Terminal != contribution.Location)
                 throw new InvalidOperationException("A capability contribution index failed readback verification.");
+            MagicLinkCapabilityProjectionView? issuedView = null;
             if (index.Issuance is { } issueLocation)
             {
-                MagicLinkCapabilityProjectionView issuedView = await RestoreContributionAsync(partitions, issueLocation,
-                    contribution.CapabilityId, cancellationToken).ConfigureAwait(false);
-                ValidateViewIdentity(identity.TenantId, contribution.CapabilityId, issuedView);
+                if (issueLocation == contribution.Location)
+                {
+                    issuedView = observed;
+                }
+                else
+                {
+                    issuedView = await RestoreContributionAsync(partitions, issueLocation,
+                        contribution.CapabilityId, cancellationToken).ConfigureAwait(false);
+                    ValidateViewIdentity(identity.TenantId, contribution.CapabilityId, issuedView);
+                }
+
                 if (issuedView.Issuance is null) throw new InvalidOperationException("An indexed issuance is missing.");
             }
+            MagicLinkCapabilityProjectionView? terminalView = null;
             if (index.Terminal is { } terminalLocation)
             {
-                MagicLinkCapabilityProjectionView terminalView = await RestoreContributionAsync(partitions, terminalLocation,
-                    contribution.CapabilityId, cancellationToken).ConfigureAwait(false);
-                ValidateViewIdentity(identity.TenantId, contribution.CapabilityId, terminalView);
+                if (terminalLocation == contribution.Location)
+                {
+                    terminalView = observed;
+                }
+                else if (terminalLocation == index.Issuance)
+                {
+                    terminalView = issuedView!;
+                }
+                else
+                {
+                    terminalView = await RestoreContributionAsync(partitions, terminalLocation,
+                        contribution.CapabilityId, cancellationToken).ConfigureAwait(false);
+                    ValidateViewIdentity(identity.TenantId, contribution.CapabilityId, terminalView);
+                }
+
                 if (!HasTerminal(terminalView)) throw new InvalidOperationException("An indexed terminal fact is missing.");
             }
             ContributionLocation first = Earlier(index.Issuance, index.Terminal)
@@ -493,16 +515,12 @@ public sealed class MagicLinkConfirmationCapabilityProjectionHandler :
             MagicLinkCapabilityProjectionView view = observed;
             if (index.Issuance is { } issued && issued != contribution.Location)
             {
-                MagicLinkCapabilityProjectionView other = await RestoreContributionAsync(partitions, issued,
-                    contribution.CapabilityId, cancellationToken).ConfigureAwait(false);
-                view = Merge(view, other, identity.TenantId);
+                view = Merge(view, issuedView!, identity.TenantId);
             }
             if (index.Terminal is { } terminal && terminal != contribution.Location
                 && terminal != index.Issuance)
             {
-                MagicLinkCapabilityProjectionView other = await RestoreContributionAsync(partitions, terminal,
-                    contribution.CapabilityId, cancellationToken).ConfigureAwait(false);
-                view = Merge(view, other, identity.TenantId);
+                view = Merge(view, terminalView!, identity.TenantId);
             }
 
             ValidateViewIdentity(identity.TenantId, contribution.CapabilityId, view);

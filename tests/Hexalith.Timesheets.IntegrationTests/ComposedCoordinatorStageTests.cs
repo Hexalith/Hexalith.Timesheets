@@ -31,7 +31,8 @@ using Shouldly;
 
 namespace Hexalith.Timesheets.IntegrationTests;
 
-public sealed partial class MagicLinkConfirmationHttpBoundaryTests
+public sealed class ComposedCoordinatorStageTests(MagicLinkHttpBoundaryHostPool hostPool)
+    : MagicLinkHttpBoundaryTestBase(hostPool), IClassFixture<MagicLinkHttpBoundaryHostPool>
 {
     [Fact]
     public async Task CoordinatorProducedTimeEntryCommitRetriesAfterHostRestartWithoutPartialPublication()
@@ -53,7 +54,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         string serviceVersion;
         string fingerprint;
 
-        using (MagicLinkHttpBoundaryFactory firstFactory = new(batchStore: store))
+        using (MagicLinkHttpBoundaryFactory firstFactory = CreateFactory(batchStore: store))
         using (HttpClient firstHost = firstFactory.CreateClient())
         using (IServiceScope firstScope = firstFactory.Services.CreateScope())
         {
@@ -96,7 +97,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
                 TestContext.Current.CancellationToken)).Value.ShouldBeNull();
         }
 
-        using (MagicLinkHttpBoundaryFactory restartedFactory = new(batchStore: store))
+        using (MagicLinkHttpBoundaryFactory restartedFactory = CreateFactory(batchStore: store))
         using (HttpClient restartedHost = restartedFactory.CreateClient())
         using (IServiceScope restartedScope = restartedFactory.Services.CreateScope())
         {
@@ -168,7 +169,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     public async Task CoordinatorProducedStreamedStageCommitsThroughComposedHost()
     {
         var store = new InMemoryReadModelStore();
-        using MagicLinkHttpBoundaryFactory factory = new(batchStore: store);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(batchStore: store);
         using HttpClient host = factory.CreateClient();
         using IServiceScope serviceScope = factory.Services.CreateScope();
         IServiceProvider services = serviceScope.ServiceProvider;
@@ -278,11 +279,4 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
             Hexalith.Timesheets.Contracts.ValueObjects.MagicLinkCapabilityState.Issued);
     }
 
-    private sealed class CoordinatorHostForwarder(MagicLinkHttpBoundaryFactory factory,
-        HttpClient host) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
-            CancellationToken cancellationToken)
-            => factory.ForwardCoordinatorProjectionAsync(host, request, cancellationToken);
-    }
 }

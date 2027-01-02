@@ -45,6 +45,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http;
+using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -56,7 +57,8 @@ using Shouldly;
 namespace Hexalith.Timesheets.IntegrationTests;
 
 /// <summary>Exercises the release composition, mapped SDK endpoints and owner event store together.</summary>
-public sealed class ProjectWorkflowHostTests
+public sealed class ProjectWorkflowHostTests(ProjectWorkflowHostPool hostPool)
+    : IClassFixture<ProjectWorkflowHostPool>
 {
     /// <summary>Gets the enrolled tenant identifier for Project workflow fixtures.</summary>
     internal const string Tenant = "workflow-tenant";
@@ -159,10 +161,10 @@ public sealed class ProjectWorkflowHostTests
     [InlineData("project-partial")]
     public async Task AdmittedSiblingAuthorityVariantsAllowCaptureAndLedgerReads(string variant)
     {
-        using var root = new WebApplicationFactory<Program>();
-        var catalog = new HttpRouteCatalogFixture();
         var gateway = Substitute.For<IEventStoreGatewayClient>();
-        using WebApplicationFactory<Program> host = CreateHost(root, catalog, new(), gateway, variant);
+        using ProjectWorkflowHostPool.HostLease hostLease = hostPool.Rent(new(), gateway, variant);
+        WebApplicationFactory<Program> host = hostLease.Host;
+        HttpRouteCatalogFixture catalog = hostLease.Catalog;
         using HttpClient client = host.CreateClient();
         AggregateActor actor = ConnectOwner(host, client, catalog, gateway);
         await SeedCatalogAsync(host);
@@ -195,10 +197,10 @@ public sealed class ProjectWorkflowHostTests
     [InlineData("domain-rejected", CommandStatus.Rejected, HttpStatusCode.NotFound)]
     public async Task CommandStatusReturnsTheMatchingRetryContract(string scenario, CommandStatus observed, HttpStatusCode expected)
     {
-        using var root = new WebApplicationFactory<Program>();
-        var catalog = new HttpRouteCatalogFixture();
         var gateway = Substitute.For<IEventStoreGatewayClient>();
-        using WebApplicationFactory<Program> host = CreateHost(root, catalog, new(), gateway, unavailable: null);
+        using ProjectWorkflowHostPool.HostLease hostLease = hostPool.Rent(new(), gateway, unavailable: null);
+        WebApplicationFactory<Program> host = hostLease.Host;
+        HttpRouteCatalogFixture catalog = hostLease.Catalog;
         using HttpClient client = host.CreateClient();
         var publisher = new FakeEventPublisher();
         if (observed == CommandStatus.PublishFailed)
@@ -248,10 +250,10 @@ public sealed class ProjectWorkflowHostTests
     [Fact]
     public async Task GatewaySubmitRefusalReturnsOpaqueNotFoundWithoutPollingOrOwnerEffects()
     {
-        using var root = new WebApplicationFactory<Program>();
-        var catalog = new HttpRouteCatalogFixture();
         var gateway = Substitute.For<IEventStoreGatewayClient>();
-        using WebApplicationFactory<Program> host = CreateHost(root, catalog, new(), gateway, unavailable: null);
+        using ProjectWorkflowHostPool.HostLease hostLease = hostPool.Rent(new(), gateway, unavailable: null);
+        WebApplicationFactory<Program> host = hostLease.Host;
+        HttpRouteCatalogFixture catalog = hostLease.Catalog;
         using HttpClient client = host.CreateClient();
         AggregateActor actor = ConnectOwner(host, client, catalog, gateway);
         gateway.SubmitWorkloadCommandAsync(Arg.Any<SubmitCommandRequest>(), Arg.Any<CancellationToken>())
@@ -278,10 +280,10 @@ public sealed class ProjectWorkflowHostTests
     [Fact]
     public async Task LedgerIncompatibleCaptureAndCorrectionValuesLeaveOwnerHistoryUnchanged()
     {
-        using var root = new WebApplicationFactory<Program>();
-        var catalog = new HttpRouteCatalogFixture();
         var gateway = Substitute.For<IEventStoreGatewayClient>();
-        using WebApplicationFactory<Program> host = CreateHost(root, catalog, new(), gateway, unavailable: null);
+        using ProjectWorkflowHostPool.HostLease hostLease = hostPool.Rent(new(), gateway, unavailable: null);
+        WebApplicationFactory<Program> host = hostLease.Host;
+        HttpRouteCatalogFixture catalog = hostLease.Catalog;
         using HttpClient client = host.CreateClient();
         AggregateActor actor = ConnectOwner(host, client, catalog, gateway, ownerSeed: ApprovedOwnerEvents(Entry, "contributor"));
         await SeedCatalogAsync(host);
@@ -390,10 +392,10 @@ public sealed class ProjectWorkflowHostTests
     [InlineData(null)]
     public async Task InvalidOwnerIsRefusedBeforeDispatch(string? owner)
     {
-        using var root = new WebApplicationFactory<Program>();
-        var catalog = new HttpRouteCatalogFixture();
         var gateway = Substitute.For<IEventStoreGatewayClient>();
-        using WebApplicationFactory<Program> host = CreateHost(root, catalog, new(), gateway, unavailable: null);
+        using ProjectWorkflowHostPool.HostLease hostLease = hostPool.Rent(new(), gateway, unavailable: null);
+        WebApplicationFactory<Program> host = hostLease.Host;
+        HttpRouteCatalogFixture catalog = hostLease.Catalog;
         using HttpClient client = host.CreateClient();
         AggregateActor actor = ConnectOwner(host, client, catalog, gateway);
         await SeedCatalogAsync(host);
@@ -409,10 +411,10 @@ public sealed class ProjectWorkflowHostTests
     [Fact]
     public async Task InvalidNestedIdentifierIsRefusedWithoutDispatchOrDisclosure()
     {
-        using var root = new WebApplicationFactory<Program>();
-        var catalog = new HttpRouteCatalogFixture();
         var gateway = Substitute.For<IEventStoreGatewayClient>();
-        using WebApplicationFactory<Program> host = CreateHost(root, catalog, new(), gateway, unavailable: null);
+        using ProjectWorkflowHostPool.HostLease hostLease = hostPool.Rent(new(), gateway, unavailable: null);
+        WebApplicationFactory<Program> host = hostLease.Host;
+        HttpRouteCatalogFixture catalog = hostLease.Catalog;
         using HttpClient client = host.CreateClient();
         AggregateActor actor = ConnectOwner(host, client, catalog, gateway);
         await SeedCatalogAsync(host);
@@ -445,10 +447,10 @@ public sealed class ProjectWorkflowHostTests
     public async Task WorkloadSubjectCannotSubmitOrReadThroughTheHumanWorkflow()
     {
         const string workload = "workload:eventstore";
-        using var root = new WebApplicationFactory<Program>();
-        var catalog = new HttpRouteCatalogFixture();
         var gateway = Substitute.For<IEventStoreGatewayClient>();
-        using WebApplicationFactory<Program> host = CreateHost(root, catalog, new(), gateway, unavailable: null);
+        using ProjectWorkflowHostPool.HostLease hostLease = hostPool.Rent(new(), gateway, unavailable: null);
+        WebApplicationFactory<Program> host = hostLease.Host;
+        HttpRouteCatalogFixture catalog = hostLease.Catalog;
         using HttpClient client = host.CreateClient();
         AggregateActor actor = ConnectOwner(host, client, catalog, gateway);
         await SeedCatalogAsync(host);
@@ -465,10 +467,10 @@ public sealed class ProjectWorkflowHostTests
     [Fact]
     public async Task TenantReaderCanReadOwnLedgerButCannotWrite()
     {
-        using var root = new WebApplicationFactory<Program>();
-        var catalog = new HttpRouteCatalogFixture();
         var gateway = Substitute.For<IEventStoreGatewayClient>();
-        using WebApplicationFactory<Program> host = CreateHost(root, catalog, new(), gateway, "tenant-reader");
+        using ProjectWorkflowHostPool.HostLease hostLease = hostPool.Rent(new(), gateway, "tenant-reader");
+        WebApplicationFactory<Program> host = hostLease.Host;
+        HttpRouteCatalogFixture catalog = hostLease.Catalog;
         using HttpClient client = host.CreateClient();
         AggregateActor actor = ConnectOwner(host, client, catalog, gateway);
         await SeedCatalogAsync(host);
@@ -487,11 +489,11 @@ public sealed class ProjectWorkflowHostTests
     [Fact]
     public async Task SubmittedEntryCanBeApprovedAfterItsActivityTypeIsDeactivated()
     {
-        using var root = new WebApplicationFactory<Program>();
-        var catalog = new HttpRouteCatalogFixture();
         var gateway = Substitute.For<IEventStoreGatewayClient>();
-        using WebApplicationFactory<Program> host = CreateHost(root, catalog, new(), gateway, unavailable: null,
+        using ProjectWorkflowHostPool.HostLease hostLease = hostPool.Rent(new(), gateway, unavailable: null,
             contributorIsApprover: true);
+        WebApplicationFactory<Program> host = hostLease.Host;
+        HttpRouteCatalogFixture catalog = hostLease.Catalog;
         using HttpClient client = host.CreateClient();
         AggregateActor actor = ConnectOwner(host, client, catalog, gateway);
         await SeedCatalogAsync(host);
@@ -515,11 +517,11 @@ public sealed class ProjectWorkflowHostTests
     [Fact]
     public async Task SubmissionRefusesAnActiveActivityTypeExcludedByCurrentProjectPolicy()
     {
-        using var root = new WebApplicationFactory<Program>();
-        var catalog = new HttpRouteCatalogFixture();
         var gateway = Substitute.For<IEventStoreGatewayClient>();
         using var logs = new ExternalContributionConfirmationPersistenceTests.TestLoggerProvider();
-        using WebApplicationFactory<Program> host = CreateHost(root, catalog, new(), gateway, unavailable: null, logger: logs);
+        using ProjectWorkflowHostPool.HostLease hostLease = hostPool.Rent(new(), gateway, unavailable: null, logger: logs);
+        WebApplicationFactory<Program> host = hostLease.Host;
+        HttpRouteCatalogFixture catalog = hostLease.Catalog;
         using HttpClient client = host.CreateClient();
         AggregateActor actor = ConnectOwner(host, client, catalog, gateway);
         await SeedCatalogAsync(host);
@@ -541,10 +543,10 @@ public sealed class ProjectWorkflowHostTests
     [Fact]
     public async Task CaptureAndCorrectionRefuseAnActiveActivityTypeExcludedByCurrentProjectPolicy()
     {
-        using var root = new WebApplicationFactory<Program>();
-        var catalog = new HttpRouteCatalogFixture();
         var gateway = Substitute.For<IEventStoreGatewayClient>();
-        using WebApplicationFactory<Program> host = CreateHost(root, catalog, new(), gateway, unavailable: null);
+        using ProjectWorkflowHostPool.HostLease hostLease = hostPool.Rent(new(), gateway, unavailable: null);
+        WebApplicationFactory<Program> host = hostLease.Host;
+        HttpRouteCatalogFixture catalog = hostLease.Catalog;
         using HttpClient client = host.CreateClient();
         AggregateActor actor = ConnectOwner(host, client, catalog, gateway, ownerSeed: ApprovedOwnerEvents(Entry, "contributor"));
         await SeedCatalogAsync(host);
@@ -573,11 +575,11 @@ public sealed class ProjectWorkflowHostTests
     [Fact]
     public async Task HumanCommandsCommitOneOwnerHistoryAndSdkDeliverySuppliesLedgerAsync()
     {
-        using var root = new WebApplicationFactory<Program>();
-        var catalog = new HttpRouteCatalogFixture();
         var store = new InMemoryReadModelStore();
         var gateway = Substitute.For<IEventStoreGatewayClient>();
-        using WebApplicationFactory<Program> host = CreateHost(root, catalog, store, gateway, unavailable: null);
+        using ProjectWorkflowHostPool.HostLease hostLease = hostPool.Rent(store, gateway, unavailable: null);
+        WebApplicationFactory<Program> host = hostLease.Host;
+        HttpRouteCatalogFixture catalog = hostLease.Catalog;
         using HttpClient client = host.CreateClient();
         bool observeTimeout = false;
         AggregateActor actor = ConnectOwner(host, client, catalog, gateway, observeStatus: status => observeTimeout ? null : status);
@@ -824,9 +826,9 @@ public sealed class ProjectWorkflowHostTests
     [Fact]
     public async Task SdkLedgerReportsAdmittedPageSizeAsync()
     {
-        using var root = new WebApplicationFactory<Program>();
-        var catalog = new HttpRouteCatalogFixture();
-        using WebApplicationFactory<Program> host = CreateHost(root, catalog, new(), Substitute.For<IEventStoreGatewayClient>(), null);
+        using ProjectWorkflowHostPool.HostLease hostLease = hostPool.Rent(new(), Substitute.For<IEventStoreGatewayClient>(), null);
+        WebApplicationFactory<Program> host = hostLease.Host;
+        HttpRouteCatalogFixture catalog = hostLease.Catalog;
         using HttpClient client = host.CreateClient();
         await SeedCatalogAsync(host);
         await SeedLedgerAsync(host, requireOwnerHandoff: false);
@@ -878,10 +880,10 @@ public sealed class ProjectWorkflowHostTests
     [Fact]
     public async Task ReassignedLedgerRetainsBothContributorsOnlyForAuthorizedApprover()
     {
-        using var root = new WebApplicationFactory<Program>();
-        var catalog = new HttpRouteCatalogFixture();
         var gateway = Substitute.For<IEventStoreGatewayClient>();
-        using WebApplicationFactory<Program> host = CreateHost(root, catalog, new(), gateway, unavailable: null);
+        using ProjectWorkflowHostPool.HostLease hostLease = hostPool.Rent(new(), gateway, unavailable: null);
+        WebApplicationFactory<Program> host = hostLease.Host;
+        HttpRouteCatalogFixture catalog = hostLease.Catalog;
         using HttpClient client = host.CreateClient();
         AggregateActor actor = ConnectOwner(host, client, catalog, gateway, ownerSeed: ApprovedOwnerEvents(Entry, "contributor"));
         await SeedCatalogAsync(host);
@@ -992,18 +994,20 @@ public sealed class ProjectWorkflowHostTests
         repeated.ExportSnapshotId.ShouldBe(page.ExportSnapshotId);
         AssertComments(repeated, allowOriginal ? Original : null, allowCorrection ? Corrected : null);
 
-        var restrictedCatalog = new HttpRouteCatalogFixture();
-        using var restricted = CreateHost(root, restrictedCatalog, store, Substitute.For<IEventStoreGatewayClient>(), null,
+        using ProjectWorkflowHostPool.HostLease restrictedLease = hostPool.Rent(store, Substitute.For<IEventStoreGatewayClient>(), null,
             kernelOptions: policy with { ProjectionCommentsAllowed = false });
+        WebApplicationFactory<Program> restricted = restrictedLease.Host;
+        HttpRouteCatalogFixture restrictedCatalog = restrictedLease.Catalog;
         using HttpClient restrictedClient = restricted.CreateClient();
         restrictedClient.DefaultRequestHeaders.IfNoneMatch.Add(priorValidator);
         var redacted = ReadSuccessfulPage(await QuerySdkAsync(restricted, restrictedClient, restrictedCatalog, envelope));
         redacted.ExportSnapshotId.ShouldBe(page.ExportSnapshotId);
         AssertComments(redacted, null, null);
 
-        var withdrawnCatalog = new HttpRouteCatalogFixture();
-        using var withdrawn = CreateHost(root, withdrawnCatalog, store, Substitute.For<IEventStoreGatewayClient>(),
+        using ProjectWorkflowHostPool.HostLease withdrawnLease = hostPool.Rent(store, Substitute.For<IEventStoreGatewayClient>(),
             "tenant-membership-disabled", kernelOptions: policy);
+        WebApplicationFactory<Program> withdrawn = withdrawnLease.Host;
+        HttpRouteCatalogFixture withdrawnCatalog = withdrawnLease.Catalog;
         using HttpClient withdrawnClient = withdrawn.CreateClient();
         withdrawnClient.DefaultRequestHeaders.IfNoneMatch.Add(priorValidator);
         AssertSdkRefusal(await QuerySdkAsync(withdrawn, withdrawnClient, withdrawnCatalog, envelope));
@@ -1069,11 +1073,11 @@ public sealed class ProjectWorkflowHostTests
     [InlineData("cross-tenant")]
     public async Task RefusedWorkflowDoesNotCommitOrDiscloseAsync(string unavailable)
     {
-        using var root = new WebApplicationFactory<Program>();
-        var catalog = new HttpRouteCatalogFixture();
         var store = new InMemoryReadModelStore();
         var gateway = Substitute.For<IEventStoreGatewayClient>();
-        using WebApplicationFactory<Program> host = CreateHost(root, catalog, store, gateway, unavailable);
+        using ProjectWorkflowHostPool.HostLease hostLease = hostPool.Rent(store, gateway, unavailable);
+        WebApplicationFactory<Program> host = hostLease.Host;
+        HttpRouteCatalogFixture catalog = hostLease.Catalog;
         using HttpClient client = host.CreateClient();
         IEventPayload[] seed = ApprovedOwnerEvents(Entry, "contributor");
         AggregateActor actor = ConnectOwner(host, client, catalog, gateway, ownerSeed: seed);
@@ -1441,6 +1445,18 @@ public sealed class ProjectWorkflowHostTests
                 {
                     services.RemoveAll<IApprovalAuthoritySourceProvider>();
                 }
+
+                services.ConfigureAll<HttpStandardResilienceOptions>(options =>
+                {
+                    options.Retry.Delay = TimeSpan.FromMilliseconds(1);
+                    options.Retry.UseJitter = false;
+                });
+                services.PostConfigure<MagicLinkSubmissionPollingOptions>(options =>
+                {
+                    options.Timeout = TimeSpan.FromSeconds(5);
+                    options.PollInterval = TimeSpan.FromMilliseconds(10);
+                    options.ReadbackTimeout = TimeSpan.FromSeconds(2);
+                });
 
                 services.AddHttpClient("EventStoreGatewayAuthorityToken")
                     .ConfigurePrimaryHttpMessageHandler(() => new ProjectWorkflowSiblingTransport(unavailable));

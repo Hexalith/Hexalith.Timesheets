@@ -36,13 +36,14 @@ using Shouldly;
 
 namespace Hexalith.Timesheets.IntegrationTests;
 
-public sealed partial class MagicLinkConfirmationHttpBoundaryTests
+public sealed class ComposedOrchestratorDeliveryTests(MagicLinkHttpBoundaryHostPool hostPool)
+    : MagicLinkHttpBoundaryTestBase(hostPool), IClassFixture<MagicLinkHttpBoundaryHostPool>
 {
     [Fact]
     public async Task OrchestratorDeliversAllMappedHandlersThroughComposedHostAfterRestart()
     {
         var store = new InMemoryReadModelStore();
-        using MagicLinkHttpBoundaryFactory factory = new(batchStore: store);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(batchStore: store);
         using HttpClient host = factory.CreateClient();
         using IServiceScope scope = factory.Services.CreateScope();
         IServiceProvider services = scope.ServiceProvider;
@@ -209,31 +210,6 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
             .State.LastDeliveredSequence.ShouldBe(1);
         states[entryOwner.ActorId + ":" + TimeEntryEvidenceProjection.ProjectionName]
             .State.LastDeliveredSequence.ShouldBe(2);
-    }
-
-    private sealed class FailFirstCommitForwarder(MagicLinkHttpBoundaryFactory factory,
-        HttpClient host) : HttpMessageHandler
-    {
-        public int FailedCommits { get; private set; }
-
-        public int ProjectionCalls { get; private set; }
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
-            CancellationToken cancellationToken)
-        {
-            if (request.RequestUri?.AbsolutePath.EndsWith("/project/v2", StringComparison.Ordinal) == true)
-                ProjectionCalls++;
-            if (FailedCommits == 0 && request.RequestUri?.AbsolutePath.EndsWith(
-                    "/project/rebuild/commit/v1", StringComparison.Ordinal) == true)
-            {
-                FailedCommits++;
-                return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
-                {
-                    Content = new StringContent("{}", Encoding.UTF8, "application/json")
-                };
-            }
-            return await factory.ForwardCoordinatorProjectionAsync(host, request, cancellationToken);
-        }
     }
 
     private sealed class ComposedRetryScheduler : IProjectionDeliveryRetryScheduler

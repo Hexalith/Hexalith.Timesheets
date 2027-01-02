@@ -26,7 +26,8 @@ using Shouldly;
 
 namespace Hexalith.Timesheets.IntegrationTests;
 
-public sealed partial class MagicLinkConfirmationHttpBoundaryTests
+public sealed class MagicLinkConfirmationHttpBoundaryDeadlineTests(MagicLinkHttpBoundaryHostPool hostPool)
+    : MagicLinkHttpBoundaryTestBase(hostPool), IClassFixture<MagicLinkHttpBoundaryHostPool>
 {
     [Fact]
     public async Task GatewayDefaultHttpDeadlineCancelsMappedBootstrapAndColdRetryDrainsPersistedPendingWork()
@@ -42,7 +43,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
             JsonSerializer.SerializeToUtf8Bytes(new StoredMagicLinkIssued(issued), JsonOptions), "json", 1,
             ObservedAtUtc, "http-deadline-correlation", "http-deadline-message", Operator().PartyId, 1);
         SharedProjectionCheckpoint? acceptedCheckpoint = null;
-        using (MagicLinkHttpBoundaryFactory factory = new(batchStore: inner, readModelStore: blocking))
+        using (MagicLinkHttpBoundaryFactory factory = CreateFactory(batchStore: inner, readModelStore: blocking))
         using (HttpClient host = factory.CreateClient())
         {
             ProjectionDispatchRequest delivery = DeadlineDelivery(factory, capabilityId, projectionEvent);
@@ -71,7 +72,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
                 MagicLinkTokenHashCapabilityIndexProjection.GlobalScope(), 0,
                 MagicLinkTokenHashCapabilityIndexTreeReader.RootKey, TestContext.Current.CancellationToken)).Value.ShouldBeNull();
         }
-        using (MagicLinkHttpBoundaryFactory cold = new(batchStore: inner))
+        using (MagicLinkHttpBoundaryFactory cold = CreateFactory(batchStore: inner))
         using (HttpClient host = cold.CreateClient())
         {
             using HttpResponseMessage retry = await cold.PostProjectionAsync(host, "/project/v2", DeadlineDelivery(cold, capabilityId, projectionEvent));
@@ -93,20 +94,6 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
             (await reader.FindCandidatesAsync(root.TokenRoot, issued.TokenHash.Value, TestContext.Current.CancellationToken))
                 .ShouldHaveSingleItem().ShouldBe(new MagicLinkTokenHashCapabilityIndexEntry(Tenant(), capabilityId));
         }
-    }
-
-    private static ProjectionDispatchRequest DeadlineDelivery(MagicLinkHttpBoundaryFactory factory,
-        MagicLinkCapabilityId capabilityId, ProjectionEventDto projectionEvent)
-    {
-        using IServiceScope serviceScope = factory.Services.CreateScope();
-        IServiceProvider services = serviceScope.ServiceProvider;
-        DomainProjectionIdentityOptions identity = services.GetRequiredService<IOptions<DomainProjectionIdentityOptions>>().Value;
-        ProjectionDispatchRoute[] routes = services.GetServices<IAsyncDomainProjectionHandler>()
-            .Where(handler => handler.Domain == "timesheets")
-            .Select(handler => new ProjectionDispatchRoute(handler.Domain, handler.ProjectionType)).ToArray();
-        return new(new ProjectionRequest(Tenant().TenantId, "timesheets", capabilityId.Value, [projectionEvent]),
-            [MagicLinkTokenHashCapabilityIndexProjection.ProjectionName], "http-deadline-delivery",
-            ProjectionRouteCatalogFingerprint.Compute(identity.AppId, identity.ServiceVersion, routes));
     }
 
 }

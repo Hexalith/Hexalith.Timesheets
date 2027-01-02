@@ -18,7 +18,8 @@ using Shouldly;
 
 namespace Hexalith.Timesheets.IntegrationTests;
 
-public sealed partial class MagicLinkConfirmationHttpBoundaryTests
+public sealed class MagicLinkConfirmationHttpBoundaryPrivacyTests(MagicLinkHttpBoundaryHostPool hostPool)
+    : MagicLinkHttpBoundaryTestBase(hostPool), IClassFixture<MagicLinkHttpBoundaryHostPool>
 {
     /// <summary>Proves scopes and complete exception chains reach the privacy assertions.</summary>
     /// <param name="field">The sole captured field carrying the protected value.</param>
@@ -290,7 +291,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         IMagicLinkConfirmationCapabilityStateLoader loader = Substitute.For<IMagicLinkConfirmationCapabilityStateLoader>();
         loader.LoadTokenStateAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(ValueTask.FromException<MagicLinkEndpointTokenState>(dependencyCancellation ? new OperationCanceledException("dependency-failure-probe") : new InvalidOperationException("dependency-failure-probe")));
-        using MagicLinkHttpBoundaryFactory factory = new(stateLoader: loader);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(stateLoader: loader);
         using HttpClient client = factory.CreateClient();
         List<string> tokens = [];
         foreach (ExternalRoute route in ExternalRoutes())
@@ -333,7 +334,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [Fact]
     public async Task CommandServiceAuthorizationFaultsAfterSuccessfulLoadingStayOpaqueForEveryRoute()
     {
-        using MagicLinkHttpBoundaryFactory factory = new();
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory();
         using HttpClient client = factory.CreateClient();
         factory.AccessGuard.OnAuthorizeAsync = _ => ValueTask.FromException(new InvalidOperationException("private-service-fault-material"));
         foreach (ExternalRoute route in ExternalRoutes())
@@ -367,7 +368,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         loader.LoadTokenStateAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(_ => dependencyFaults
             ? ValueTask.FromException<MagicLinkEndpointTokenState>(new IOException("private-fault-material"))
             : ValueTask.FromResult(new MagicLinkEndpointTokenState(null, null, UnavailableCatalog())));
-        using MagicLinkHttpBoundaryFactory factory = new(stateLoader: loader);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(stateLoader: loader);
         using HttpClient client = factory.CreateClient();
         factory.Logs.ThrowBoundaryDiagnostics = true;
         foreach (ExternalRoute route in ExternalRoutes())
@@ -398,7 +399,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
             }
             loader.LoadTokenStateAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(call => new ValueTask<MagicLinkEndpointTokenState>(WaitAsync(call.Arg<CancellationToken>())));
-            using MagicLinkHttpBoundaryFactory factory = new(stateLoader: loader);
+            using MagicLinkHttpBoundaryFactory factory = CreateFactory(stateLoader: loader);
             using HttpClient client = factory.CreateClient();
             using var caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
             using var request = new HttpRequestMessage(route.Method, route.Path + "?t=query-secret-probe");
@@ -425,127 +426,4 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
             }), System.Text.Encoding.UTF8, "application/problem+json")
         };
 
-    private static void AssertSensitiveResponseHeadersAbsent(HttpResponseMessage response, string token)
-    {
-        foreach ((string name, IEnumerable<string> values) in response.Headers.Concat(response.Content.Headers))
-        {
-            foreach (string content in values.Prepend(name))
-            {
-                AssertProtectedResponseMaterialAbsent(content, token);
-                foreach (string businessValue in new[] { "durationMinutes", "Draft", "Delivery", "RecoveryPath" })
-                {
-                    content.ShouldNotContain(businessValue, Case.Insensitive);
-                }
-
-                if (!IsNumericProtocolHeader(name))
-                {
-                    AssertDurationEvidenceAbsent(content);
-                }
-            }
-        }
-    }
-
-    private static void AssertProtectedResponseMaterialAbsent(string content, string token)
-    {
-        AssertProtectedMaterialAbsent(content, token);
-        content.ShouldNotContain("tenant-1", Case.Insensitive);
-        content.ShouldNotContain("tenant-2", Case.Insensitive);
-    }
-
-    private static bool IsNumericProtocolHeader(string name)
-        => new[] { "Content-Length", "Date", "Age", "Expires", "Last-Modified", "Retry-After",
-            "Cache-Control", "Content-Type", "traceparent", "X-Correlation-Id", "Request-Id" }
-            .Contains(name, StringComparer.OrdinalIgnoreCase);
-
-    private static void AssertDurationEvidenceAbsent(string content)
-        => Regex.IsMatch(content, @"(?<!\d)60(?!\d)",
-            RegexOptions.CultureInvariant).ShouldBeFalse("Duration evidence must not appear outside permitted metadata fields.");
-
-    private static void AssertDiagnosticDurationEvidenceAbsent(LogRecord record)
-    {
-        AssertDurationEvidenceAbsent(record.Category);
-        foreach (string field in record.State.Concat(record.Scopes))
-        {
-            int delimiter = field.IndexOf('=');
-            if (delimiter < 0 || !IsPermittedNumericMetadata(field[..delimiter], field[(delimiter + 1)..]))
-            {
-                AssertDurationEvidenceAbsent(field);
-            }
-        }
-
-        // The known rendered denial has explicit metadata positions. Arbitrary prose, exception text,
-        // and ordinary field values containing metadata-like text receive no exemption.
-        Match denial = Regex.Match(record.Message,
-            @"\AExternal link denial emitted with category (?<category>\S+) at (?<timestamp>.+) for correlation (?<correlation>[\w.:\-]+)\.\z",
-            RegexOptions.CultureInvariant);
-        if (denial.Success
-            && IsPermittedNumericMetadata("TimestampUtc", denial.Groups["timestamp"].Value)
-            && IsPermittedNumericMetadata("CorrelationId", denial.Groups["correlation"].Value))
-        {
-            AssertDurationEvidenceAbsent(denial.Groups["category"].Value);
-        }
-        else if (!Regex.IsMatch(record.Message,
-            @"\A(?:External link request failed: operation=[a-z-]+|State read failed: operation=[a-z-]+ outcome=[a-z-]+) trace=(?:[a-f0-9]{32})?\z",
-            RegexOptions.CultureInvariant))
-        {
-            AssertDurationEvidenceAbsent(record.Message);
-        }
-
-        AssertDurationEvidenceAbsent(record.Exception ?? string.Empty);
-    }
-
-    private static bool IsPermittedNumericMetadata(string name, string value)
-        => name.Equals("TimestampUtc", StringComparison.OrdinalIgnoreCase)
-            ? DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
-            : new[] { "CorrelationId", "TraceId", "SpanId", "RequestId" }.Contains(name, StringComparer.OrdinalIgnoreCase)
-                && Regex.IsMatch(value, @"\A[\w.:\-]+\z", RegexOptions.CultureInvariant);
-
-    private static void AssertResponseDurationEvidenceAbsent(string content)
-    {
-        try
-        {
-            JsonNode? node = JsonNode.Parse(content);
-            if (node is JsonObject problem)
-            {
-                foreach (string field in new[] { "traceId", "correlationId", "timestampUtc" })
-                {
-                    if (problem[field] is JsonValue value && value.TryGetValue(out string? metadata)
-                        && metadata is not null && IsPermittedNumericMetadata(field, metadata))
-                    {
-                        problem[field] = "";
-                    }
-                }
-            }
-
-            AssertJsonDurationAbsent(node);
-            AssertDurationEvidenceAbsent(node?.ToJsonString() ?? content);
-        }
-        catch (Exception exception) when (exception is JsonException or ArgumentException)
-        {
-            // Duplicate properties and malformed JSON must not abort raw privacy checks or header scans.
-            AssertDurationEvidenceAbsent(content);
-        }
-    }
-
-    private static void AssertJsonDurationAbsent(JsonNode? node)
-    {
-        if (node is JsonValue value && value.TryGetValue(out double number))
-        {
-            number.ShouldNotBe(60d, "Numeric duration evidence includes exponent representations.");
-        }
-        else if (node is JsonObject problem)
-        {
-            foreach ((_, JsonNode? child) in problem)
-            {
-                AssertJsonDurationAbsent(child);
-            }
-        }
-        else if (node is JsonArray items)
-        {
-            foreach (JsonNode? item in items)
-            {
-                AssertJsonDurationAbsent(item);
-            }
-        }
-    }
 }

@@ -8,18 +8,29 @@ public sealed class MagicLinkTokenHashCapabilityIndexTreeBuilder(
     MagicLinkTokenHashCapabilityIndexTreeRoot selected,
     long generation)
 {
+    private static readonly string PendingDigest = string.Empty;
+
     private readonly long _firstAllocatedId = selected.NextNodeId;
     private readonly Dictionary<long, MagicLinkTokenHashCapabilityIndexTreeNode> _nodes = [];
+    private readonly HashSet<long> _dirtyNodes = [];
+    private readonly HashSet<long> _mutableChildren = [];
     private readonly Dictionary<long, MagicLinkTokenHashCapabilityIndexTenantRosterPage> _pages = [];
     private readonly HashSet<(long Generation, string Key)> _retired = [];
     private long _nextNodeId = selected.NextNodeId;
     private MagicLinkTokenHashCapabilityIndexNodeReference? _tokenRoot = selected.TokenRoot;
     private MagicLinkTokenHashCapabilityIndexNodeReference? _tenantRoot = selected.TenantRoot;
     private MagicLinkTokenHashCapabilityIndexNodeReference? _ownerRoot = selected.OwnerRoot;
+    private bool _digestsDirty;
 
     /// <summary>The private root after the current tenant, suitable for a unique migration checkpoint.</summary>
     public MagicLinkTokenHashCapabilityIndexTreeRoot SnapshotRoot
-        => new(7, _nextNodeId, _tokenRoot, _tenantRoot) { OwnerRoot = _ownerRoot };
+    {
+        get
+        {
+            FinalizeDigests();
+            return new(7, _nextNodeId, _tokenRoot, _tenantRoot) { OwnerRoot = _ownerRoot };
+        }
+    }
 
     /// <summary>Number of deferred retirements emitted by this tenant update.</summary>
     public int RetirementCount => _retired.Count;
@@ -47,10 +58,10 @@ public sealed class MagicLinkTokenHashCapabilityIndexTreeBuilder(
                     row.Candidate.CapabilityId.Value, cancellationToken).ConfigureAwait(false) != row)
                 throw new SharedProjectionReadUnavailableException(
                     new InvalidOperationException("A selected tenant roster row is absent from an index trie."));
-            _tokenRoot = await ChangeAsync(_tokenRoot,
+            (_tokenRoot, _) = await ChangeAsync(_tokenRoot,
                 MagicLinkTokenHashCapabilityIndexTreeReader.TokenPath(row.TokenHash, row.Candidate),
                 0, null, null, cancellationToken).ConfigureAwait(false);
-            _ownerRoot = await ChangeAsync(_ownerRoot,
+            (_ownerRoot, _) = await ChangeAsync(_ownerRoot,
                 MagicLinkTokenHashCapabilityIndexTreeReader.OwnerPath(tenantId,
                     row.Candidate.CapabilityId.Value), 0, null, null, cancellationToken)
                 .ConfigureAwait(false);
@@ -67,10 +78,10 @@ public sealed class MagicLinkTokenHashCapabilityIndexTreeBuilder(
                 row.TokenHash, row.Candidate), StringComparer.Ordinal)];
         foreach (MagicLinkTokenHashCapabilityIndexDirectoryEntry row in next)
         {
-            _tokenRoot = await ChangeAsync(_tokenRoot,
+            (_tokenRoot, _) = await ChangeAsync(_tokenRoot,
                 MagicLinkTokenHashCapabilityIndexTreeReader.TokenPath(row.TokenHash, row.Candidate),
                 0, row, null, cancellationToken).ConfigureAwait(false);
-            _ownerRoot = await ChangeAsync(_ownerRoot,
+            (_ownerRoot, _) = await ChangeAsync(_ownerRoot,
                 MagicLinkTokenHashCapabilityIndexTreeReader.OwnerPath(tenantId,
                     row.Candidate.CapabilityId.Value), 0, row, null, cancellationToken)
                 .ConfigureAwait(false);
@@ -106,10 +117,10 @@ public sealed class MagicLinkTokenHashCapabilityIndexTreeBuilder(
             selected.TenantRoot, tenantId, cancellationToken).ConfigureAwait(false);
         if (oldRoster?.ContributionCount >= 10_000)
             throw new InvalidOperationException("The selected tenant roster already owns this capability or is full.");
-        _tokenRoot = await ChangeAsync(_tokenRoot,
+        (_tokenRoot, _) = await ChangeAsync(_tokenRoot,
             MagicLinkTokenHashCapabilityIndexTreeReader.TokenPath(contribution.TokenHash,
                 contribution.Candidate), 0, contribution, null, cancellationToken).ConfigureAwait(false);
-        _ownerRoot = await ChangeAsync(_ownerRoot,
+        (_ownerRoot, _) = await ChangeAsync(_ownerRoot,
             MagicLinkTokenHashCapabilityIndexTreeReader.OwnerPath(tenantId, ownerId), 0,
             contribution, null, cancellationToken).ConfigureAwait(false);
         await InsertRosterRowAsync(tenantId, contribution, oldRoster, cancellationToken)
@@ -130,7 +141,7 @@ public sealed class MagicLinkTokenHashCapabilityIndexTreeBuilder(
             newPages.Add(SaveRosterPage([.. next.Skip(offset).Take(64)]));
         }
         var roster = new MagicLinkTokenHashCapabilityIndexTenantRoster(tenantId, next.Count, newPages);
-        _tenantRoot = await ChangeAsync(_tenantRoot,
+        (_tenantRoot, _) = await ChangeAsync(_tenantRoot,
             MagicLinkTokenHashCapabilityIndexTreeReader.TenantPath(tenantId), 0, null, roster,
             cancellationToken).ConfigureAwait(false);
     }
@@ -216,7 +227,7 @@ public sealed class MagicLinkTokenHashCapabilityIndexTreeBuilder(
         var roster = new MagicLinkTokenHashCapabilityIndexTenantRoster(tenantId,
             checked((prior?.ContributionCount ?? 0) + 1), pages);
         MagicLinkTokenHashCapabilityIndexTreeReader.ValidateRosterManifest(roster, tenantId);
-        _tenantRoot = await ChangeAsync(_tenantRoot,
+        (_tenantRoot, _) = await ChangeAsync(_tenantRoot,
             MagicLinkTokenHashCapabilityIndexTreeReader.TenantPath(tenantId), 0, null,
             roster, cancellationToken).ConfigureAwait(false);
     }
@@ -239,6 +250,8 @@ public sealed class MagicLinkTokenHashCapabilityIndexTreeBuilder(
         long retirementOrdinalBase = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(retirementOrdinalBase);
+        FinalizeDigests();
+        _mutableChildren.Clear();
         foreach ((long id, MagicLinkTokenHashCapabilityIndexTreeNode node) in _nodes.OrderBy(pair => pair.Key))
             yield return ReadModelBatchOperation.Write(
                 MagicLinkTokenHashCapabilityIndexTreeReader.NodeKey(id), node,
@@ -261,31 +274,41 @@ public sealed class MagicLinkTokenHashCapabilityIndexTreeBuilder(
             yield return SharedProjectionRetiredValue.Stage(ordinal++, retiredGeneration, key);
     }
 
-    private async Task<MagicLinkTokenHashCapabilityIndexNodeReference?> ChangeAsync(
+    private async Task<(MagicLinkTokenHashCapabilityIndexNodeReference? Reference, bool Changed)> ChangeAsync(
         MagicLinkTokenHashCapabilityIndexNodeReference? reference, string path, int offset,
         MagicLinkTokenHashCapabilityIndexDirectoryEntry? row,
         MagicLinkTokenHashCapabilityIndexTenantRoster? roster,
         CancellationToken cancellationToken)
     {
         if (reference is null)
-            return row is null && roster is null ? null : Save(new(path[offset..],
-                new Dictionary<char, MagicLinkTokenHashCapabilityIndexNodeReference>(), row)
-            {
-                Roster = roster
-            }, null);
+        {
+            return row is null && roster is null
+                ? (null, false)
+                : (Save(new(path[offset..],
+                    new Dictionary<char, MagicLinkTokenHashCapabilityIndexNodeReference>(), row)
+                {
+                    Roster = roster
+                }, null, ownsChildren: true), true);
+        }
+
         MagicLinkTokenHashCapabilityIndexTreeNode node = await LoadAsync(reference, cancellationToken)
             .ConfigureAwait(false);
+        bool referenceIsStaged = reference.Generation == generation
+            && reference.NodeId >= _firstAllocatedId
+            && _nodes.ContainsKey(reference.NodeId);
+        bool nodeOwnsChildren = referenceIsStaged && _mutableChildren.Contains(reference.NodeId);
+
         int common = 0;
         while (common < node.Prefix.Length && offset + common < path.Length
             && node.Prefix[common] == path[offset + common]) common++;
         if (common < node.Prefix.Length)
         {
-            if (row is null && roster is null) return reference;
+            if (row is null && roster is null) return (reference, false);
             char oldEdge = node.Prefix[common];
             MagicLinkTokenHashCapabilityIndexNodeReference oldChild = Save(node with
             {
                 Prefix = node.Prefix[(common + 1)..]
-            }, reference);
+            }, reference, ownsChildren: nodeOwnsChildren);
             var children = new Dictionary<char, MagicLinkTokenHashCapabilityIndexNodeReference>
             {
                 [oldEdge] = oldChild
@@ -304,47 +327,64 @@ public sealed class MagicLinkTokenHashCapabilityIndexTreeBuilder(
                     new Dictionary<char, MagicLinkTokenHashCapabilityIndexNodeReference>(), row)
                 {
                     Roster = roster
-                }, null));
+                }, null, ownsChildren: true));
             }
-            return Save(new(path.Substring(offset, common), children, parentRow)
+            return (Save(new(path.Substring(offset, common), children, parentRow)
             {
                 Roster = parentRoster
-            }, null);
+            }, null, ownsChildren: true), true);
         }
 
         offset += common;
         MagicLinkTokenHashCapabilityIndexTreeNode changed;
+        bool changedOwnsChildren;
         if (offset == path.Length)
         {
-            if (Equals(node.Row, row) && Equals(node.Roster, roster)) return reference;
+            if (Equals(node.Row, row) && Equals(node.Roster, roster)) return (reference, false);
             changed = node with { Row = row, Roster = roster };
+            changedOwnsChildren = nodeOwnsChildren;
         }
         else
         {
             char edge = path[offset];
             _ = node.Children.TryGetValue(edge, out MagicLinkTokenHashCapabilityIndexNodeReference? child);
-            MagicLinkTokenHashCapabilityIndexNodeReference? changedChild = await ChangeAsync(child,
+            (MagicLinkTokenHashCapabilityIndexNodeReference? changedChild, bool childChanged) = await ChangeAsync(child,
                 path, offset + 1, row, roster, cancellationToken).ConfigureAwait(false);
-            if (Equals(child, changedChild)) return reference;
-            var children = new Dictionary<char, MagicLinkTokenHashCapabilityIndexNodeReference>(node.Children);
-            if (changedChild is null) children.Remove(edge);
-            else children[edge] = changedChild;
-            changed = node with { Children = children };
+            if (!childChanged) return (reference, false);
+            if (nodeOwnsChildren && node.Children is Dictionary<char, MagicLinkTokenHashCapabilityIndexNodeReference> mutable)
+            {
+                if (changedChild is null) mutable.Remove(edge);
+                else mutable[edge] = changedChild;
+                changed = node;
+                changedOwnsChildren = true;
+            }
+            else
+            {
+                var children = new Dictionary<char, MagicLinkTokenHashCapabilityIndexNodeReference>(node.Children);
+                if (changedChild is null) children.Remove(edge);
+                else children[edge] = changedChild;
+                changed = node with { Children = children };
+                changedOwnsChildren = true;
+            }
         }
         if (changed.Row is null && changed.Roster is null && changed.Children.Count == 0)
         {
             Retire(reference, MagicLinkTokenHashCapabilityIndexTreeReader.NodeKey(reference.NodeId));
-            return null;
+            return (null, true);
         }
         if (changed.Row is null && changed.Roster is null && changed.Children.Count == 1)
         {
             (char edge, MagicLinkTokenHashCapabilityIndexNodeReference child) = changed.Children.Single();
             MagicLinkTokenHashCapabilityIndexTreeNode descendant = await LoadAsync(child, cancellationToken)
                 .ConfigureAwait(false);
+            bool descendantOwnsChildren = child.Generation == generation
+                && child.NodeId >= _firstAllocatedId
+                && _mutableChildren.Contains(child.NodeId);
             Retire(child, MagicLinkTokenHashCapabilityIndexTreeReader.NodeKey(child.NodeId));
-            return Save(descendant with { Prefix = changed.Prefix + edge + descendant.Prefix }, reference);
+            return (Save(descendant with { Prefix = changed.Prefix + edge + descendant.Prefix },
+                reference, ownsChildren: descendantOwnsChildren), true);
         }
-        return Save(changed, reference);
+        return (Save(changed, reference, ownsChildren: changedOwnsChildren), true);
     }
 
     private async Task<MagicLinkTokenHashCapabilityIndexTreeNode> LoadAsync(
@@ -355,7 +395,8 @@ public sealed class MagicLinkTokenHashCapabilityIndexTreeBuilder(
 
     private MagicLinkTokenHashCapabilityIndexNodeReference Save(
         MagicLinkTokenHashCapabilityIndexTreeNode node,
-        MagicLinkTokenHashCapabilityIndexNodeReference? replacing)
+        MagicLinkTokenHashCapabilityIndexNodeReference? replacing,
+        bool ownsChildren)
     {
         long id;
         if (replacing is not null && replacing.Generation == generation
@@ -368,7 +409,81 @@ public sealed class MagicLinkTokenHashCapabilityIndexTreeBuilder(
                 Retire(replacing, MagicLinkTokenHashCapabilityIndexTreeReader.NodeKey(replacing.NodeId));
         }
         _nodes[id] = node;
-        return new(generation, id, MagicLinkTokenHashCapabilityIndexTreeReader.NodeDigest(node));
+        _dirtyNodes.Add(id);
+        if (ownsChildren) _mutableChildren.Add(id);
+        else _mutableChildren.Remove(id);
+        _digestsDirty = true;
+        return new(generation, id, PendingDigest);
+    }
+
+    private void FinalizeDigests()
+    {
+        if (!_digestsDirty)
+        {
+            return;
+        }
+
+        _tokenRoot = FinalizeNode(_tokenRoot);
+        _tenantRoot = FinalizeNode(_tenantRoot);
+        _ownerRoot = FinalizeNode(_ownerRoot);
+        _dirtyNodes.Clear();
+        _digestsDirty = false;
+    }
+
+    private MagicLinkTokenHashCapabilityIndexNodeReference? FinalizeNode(
+        MagicLinkTokenHashCapabilityIndexNodeReference? reference)
+    {
+        if (reference is null
+            || reference.Generation != generation
+            || reference.NodeId < _firstAllocatedId
+            || !_dirtyNodes.Contains(reference.NodeId))
+        {
+            return reference;
+        }
+
+        long id = reference.NodeId;
+        MagicLinkTokenHashCapabilityIndexTreeNode node = _nodes[id];
+        if (node.Children.Count > 0)
+        {
+            List<(char Edge, MagicLinkTokenHashCapabilityIndexNodeReference Finalized)>? updates = null;
+            foreach (KeyValuePair<char, MagicLinkTokenHashCapabilityIndexNodeReference> pair in node.Children)
+            {
+                MagicLinkTokenHashCapabilityIndexNodeReference child = pair.Value;
+                if (child.Generation == generation && child.NodeId >= _firstAllocatedId && _dirtyNodes.Contains(child.NodeId))
+                {
+                    MagicLinkTokenHashCapabilityIndexNodeReference finalizedChild = FinalizeNode(child)!;
+                    updates ??= [];
+                    updates.Add((pair.Key, finalizedChild));
+                }
+            }
+
+            if (updates is not null)
+            {
+                if (_mutableChildren.Contains(id) && node.Children is Dictionary<char, MagicLinkTokenHashCapabilityIndexNodeReference> mutable)
+                {
+                    foreach ((char edge, MagicLinkTokenHashCapabilityIndexNodeReference finalizedChild) in updates)
+                    {
+                        mutable[edge] = finalizedChild;
+                    }
+                }
+                else
+                {
+                    var copied = new Dictionary<char, MagicLinkTokenHashCapabilityIndexNodeReference>(node.Children);
+                    foreach ((char edge, MagicLinkTokenHashCapabilityIndexNodeReference finalizedChild) in updates)
+                    {
+                        copied[edge] = finalizedChild;
+                    }
+
+                    node = node with { Children = copied };
+                    _nodes[id] = node;
+                    _mutableChildren.Add(id);
+                }
+            }
+        }
+
+        string digest = MagicLinkTokenHashCapabilityIndexTreeReader.NodeDigest(node);
+        _dirtyNodes.Remove(id);
+        return new(generation, id, digest);
     }
 
     private long AllocateId() => checked(_nextNodeId++);
@@ -376,7 +491,12 @@ public sealed class MagicLinkTokenHashCapabilityIndexTreeBuilder(
     private void Retire(MagicLinkTokenHashCapabilityIndexNodeReference reference, string key)
     {
         if (reference.Generation == generation && reference.NodeId >= _firstAllocatedId
-            && _nodes.Remove(reference.NodeId)) return;
+            && _nodes.Remove(reference.NodeId))
+        {
+            _dirtyNodes.Remove(reference.NodeId);
+            _mutableChildren.Remove(reference.NodeId);
+            return;
+        }
         _retired.Add((reference.Generation, key));
     }
 }

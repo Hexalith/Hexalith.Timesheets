@@ -19,12 +19,13 @@ using Shouldly;
 
 namespace Hexalith.Timesheets.IntegrationTests;
 
-public sealed partial class MagicLinkConfirmationHttpBoundaryTests
+public sealed class GlobalIndexComposedTests(MagicLinkHttpBoundaryHostPool hostPool)
+    : MagicLinkHttpBoundaryTestBase(hostPool), IClassFixture<MagicLinkHttpBoundaryHostPool>
 {
     [Fact]
     public async Task GlobalIndexNormalRouteParksMalformedIssuanceAndContinues()
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         using IServiceScope scope = factory.Services.CreateScope();
         DomainProjectionIdentityOptions identity = scope.ServiceProvider
@@ -78,7 +79,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     public async Task GlobalIndexNormalDeliverySelectsTenThousandHighEntropyCandidates()
     {
         const int count = 10_000;
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         client.Timeout = TimeSpan.FromMinutes(15);
         using IServiceScope scope = factory.Services.CreateScope();
@@ -126,7 +127,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [Fact]
     public async Task NormalDirectoryCandidateRemainsResolvableAfterTenantRebuild()
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         using IServiceScope serviceScope = factory.Services.CreateScope();
         IServiceProvider services = serviceScope.ServiceProvider;
@@ -221,7 +222,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [Fact]
     public async Task GlobalIndexTenantRebuildPrunesItsSliceAndRetainsAnotherTenant()
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         using IServiceScope scope = factory.Services.CreateScope();
         DomainProjectionIdentityOptions domainIdentity = scope.ServiceProvider
@@ -291,7 +292,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [Fact]
     public async Task GlobalIndexAcceptsLaterIssuanceAndSuppressesCrossTenantCollision()
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         string token = "global-index-later-issuance";
         string hash = Hash(token);

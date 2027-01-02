@@ -33,7 +33,8 @@ using Shouldly;
 
 namespace Hexalith.Timesheets.IntegrationTests;
 
-public sealed partial class MagicLinkConfirmationHttpBoundaryTests
+public sealed class MagicLinkConfirmationHttpBoundaryRetryTests(MagicLinkHttpBoundaryHostPool hostPool)
+    : MagicLinkHttpBoundaryTestBase(hostPool), IClassFixture<MagicLinkHttpBoundaryHostPool>
 {
     /// <summary>Matches every protected processor payload to an exact route and complete semantic intent.</summary>
     [Fact]
@@ -191,7 +192,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData(true, "too-long")]
     public async Task InvalidIdempotencyKeyPreservesCapabilityAndMaximumLengthKeySucceeds(bool adjust, string scenario)
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         string token = adjust ? ValidAdjustToken() : ValidConfirmToken();
         var capability = new MagicLinkCapabilityId("key-boundary-capability");
@@ -257,7 +258,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData(true)]
     public async Task KeyedAdjustmentReceiptRejectsMismatchingStoredComment(bool reconcile)
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true, pollingOptions: FastPollingOptions);
         using HttpClient client = factory.CreateClient();
         var capability = new MagicLinkCapabilityId("keyed-comment-tamper-capability");
         var entry = new TimeEntryId("keyed-comment-tamper-entry");
@@ -312,7 +313,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData(true)]
     public async Task MultipleIdempotencyKeyValuesDenyWithoutSubmission(bool adjust)
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         string token = adjust ? ValidAdjustToken() : ValidConfirmToken();
         var capability = new MagicLinkCapabilityId("ambiguous-retry-capability");
@@ -358,7 +359,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         authority.MayPublish(Arg.Any<TimesheetsRequestContext>(), Arg.Any<TimeEntryComment>()).Returns(_ => allowPublication);
         authority.MayExportUnredacted(Arg.Any<TimesheetsRequestContext>(), "original private retry note")
             .Returns(_ => allowPublication);
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true, commentAuthority: authority);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true, commentAuthority: authority, pollingOptions: FastPollingOptions);
         using HttpClient client = factory.CreateClient();
         var capability = new MagicLinkCapabilityId("retry-comment-capability");
         var entry = new TimeEntryId("retry-comment-entry");
@@ -455,7 +456,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData(true)]
     public async Task KeyedHttpRetryReconcilesOpaqueCommittedOriginalEffects(bool adjust)
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true, pollingOptions: FastPollingOptions);
         using HttpClient client = factory.CreateClient();
         string token = adjust ? ValidAdjustToken() : ValidConfirmToken();
         var capability = new MagicLinkCapabilityId("retry-capability");
@@ -529,7 +530,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData("expired")]
     public async Task ClientKeyNeverCreatesSuccessForTerminalCapabilityWithoutOriginalReceipt(string terminal)
     {
-        using MagicLinkHttpBoundaryFactory factory = new();
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory();
         using HttpClient client = factory.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Post,
             $"/api/timesheets/magic-links/confirm/submit?t=confirm-submit-{terminal}")
@@ -543,7 +544,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [Fact]
     public async Task ConcurrentIdenticalKeyedConfirmationsHaveExactlyOnePersistedEffect()
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         var capability = new MagicLinkCapabilityId("retry-concurrent-capability");
         var entry = new TimeEntryId("retry-concurrent-entry");

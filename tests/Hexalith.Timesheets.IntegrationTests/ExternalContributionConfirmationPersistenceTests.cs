@@ -62,10 +62,17 @@ using EventEnvelope = Hexalith.EventStore.Server.Events.EventEnvelope;
 
 namespace Hexalith.Timesheets.IntegrationTests;
 
-public sealed class ExternalContributionConfirmationPersistenceTests
+public sealed class ExternalContributionConfirmationPersistenceTests(ComposedConfirmationHostPool hostPool)
+    : IClassFixture<ComposedConfirmationHostPool>
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly DateTimeOffset BaseUtc = new(2026, 11, 20, 12, 0, 0, TimeSpan.Zero);
+
+    private ComposedConfirmationHost CreateHost(
+        ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager> storage,
+        ExternalContributionPolicyOptions? externalPolicy = null,
+        MagicLinkSubmissionPollingOptions? pollingOptions = null)
+        => new(storage, externalPolicy, pollingOptions, hostPool);
 
     [Theory]
     [InlineData(TimesheetsDenialCategory.UnavailableSiblingAuthority, false, false, false)]
@@ -84,7 +91,8 @@ public sealed class ExternalContributionConfirmationPersistenceTests
         ConfirmExternalTimeEntry command = ConfirmCommand(id);
         string logical = ExpectedConfirmMessageId("tenant-1", "party-1", command);
         string route = $"/api/timesheets/external-contributions/{id.Value}/confirm";
-        using var first = new ComposedConfirmationHost(storage) { UseSubmitHandler = true };
+        using var first = CreateHost(storage);
+        first.UseSubmitHandler = true;
         using HttpClient client = first.CreateClient();
         await first.SeedFreshCatalogAsync(client, "tenant-1");
         using HttpResponseMessage recorded = await first.PostWorkloadAsync(
@@ -131,7 +139,8 @@ public sealed class ExternalContributionConfirmationPersistenceTests
         AssertLogHasNoProtectedData(refusal, "tenant-1", "party-1", id.Value, command.Source);
         first.SetSignedBindings("timesheets", "party-1");
 
-        using var fresh = restart ? new ComposedConfirmationHost(storage) { UseSubmitHandler = true } : null;
+        using var fresh = restart ? CreateHost(storage) : null;
+        if (fresh is not null) fresh.UseSubmitHandler = true;
         ComposedConfirmationHost host = fresh ?? first;
         using HttpClient next = host.CreateClient();
         if (restart) (await host.ReadStatusAsync("tenant-1", logical)).ShouldBeNull();
@@ -193,7 +202,8 @@ public sealed class ExternalContributionConfirmationPersistenceTests
             host.Logs.MessagesFor(category).Last().ShouldContain("outcome=committed");
         }
 
-        using var recovery = loseReply ? new ComposedConfirmationHost(storage) { UseSubmitHandler = true } : null;
+        using var recovery = loseReply ? CreateHost(storage) : null;
+        if (recovery is not null) recovery.UseSubmitHandler = true;
         ComposedConfirmationHost replayHost = recovery ?? host;
         using HttpClient replayClient = replayHost.CreateClient();
         if (loseReply)
@@ -220,10 +230,11 @@ public sealed class ExternalContributionConfirmationPersistenceTests
         var id = new TimeEntryId("closed-confirmation");
         ConfirmExternalTimeEntry command = ConfirmCommand(id);
         string route = $"/api/timesheets/external-contributions/{id.Value}/confirm";
-        using var host = new ComposedConfirmationHost(storage, new ExternalContributionPolicyOptions
+        using var host = CreateHost(storage, new ExternalContributionPolicyOptions
         {
             InitialApprovalState = TimeEntryApprovalState.Submitted
-        }) { UseSubmitHandler = true };
+        });
+        host.UseSubmitHandler = true;
         using HttpClient client = host.CreateClient();
         await host.SeedFreshCatalogAsync(client, "tenant-1");
         using HttpResponseMessage recorded = await host.PostWorkloadAsync(
@@ -265,7 +276,7 @@ public sealed class ExternalContributionConfirmationPersistenceTests
         ConfirmExternalTimeEntry confirm = ConfirmCommand(entryId);
         string expectedMessageId = ExpectedConfirmMessageId("tenant-1", "party-1", confirm);
 
-        using (var host = new ComposedConfirmationHost(storage))
+        using (var host = CreateHost(storage))
         using (HttpClient client = host.CreateClient())
         {
             await host.SeedFreshCatalogAsync(client, "tenant-1");
@@ -319,7 +330,7 @@ public sealed class ExternalContributionConfirmationPersistenceTests
         }
 
         // Simulate host + actor restart with a brand-new empty InMemoryCommandStatusStore over retained actor storage.
-        using (var restarted = new ComposedConfirmationHost(storage))
+        using (var restarted = CreateHost(storage))
         using (HttpClient restartedClient = restarted.CreateClient())
         {
             restarted.Clock.UtcNow = BaseUtc.AddHours(3);
@@ -347,7 +358,7 @@ public sealed class ExternalContributionConfirmationPersistenceTests
         var submittedEntryId = new TimeEntryId("confirm-submitted-entry");
         var approvedEntryId = new TimeEntryId("confirm-approved-entry");
 
-        using (var host = new ComposedConfirmationHost(
+        using (var host = CreateHost(
             storage,
             externalPolicy: new ExternalContributionPolicyOptions
             {
@@ -387,7 +398,7 @@ public sealed class ExternalContributionConfirmationPersistenceTests
         }
 
         // Verify state after actor recreation preserves approval, lock, and confirmation.
-        using var restarted = new ComposedConfirmationHost(storage);
+        using var restarted = CreateHost(storage);
         EventEnvelope[] persistedApproved = await restarted.ActorEventsAsync("tenant-1", approvedEntryId.Value);
         persistedApproved.Select(e => e.EventTypeName).ShouldBe(
         [
@@ -409,7 +420,7 @@ public sealed class ExternalContributionConfirmationPersistenceTests
     {
         var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
         var entryId = new TimeEntryId("confirm-lost-ack-entry");
-        using var host = new ComposedConfirmationHost(storage);
+        using var host = CreateHost(storage);
         using HttpClient client = host.CreateClient();
         await host.SeedFreshCatalogAsync(client, "tenant-1");
 
@@ -436,7 +447,7 @@ public sealed class ExternalContributionConfirmationPersistenceTests
     {
         var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
         var entryId = new TimeEntryId("confirm-refusal-entry");
-        using var host = new ComposedConfirmationHost(storage);
+        using var host = CreateHost(storage);
         using HttpClient client = host.CreateClient();
         await host.SeedFreshCatalogAsync(client, "tenant-1");
 
@@ -558,7 +569,7 @@ public sealed class ExternalContributionConfirmationPersistenceTests
     {
         var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
         var entryId = new TimeEntryId("confirm-binding-entry");
-        using var host = new ComposedConfirmationHost(storage);
+        using var host = CreateHost(storage);
         using HttpClient client = host.CreateClient();
         var initialCalls = host.BoundaryCalls;
         (string Domain, string? Actor, Claim[] ExtraClaims, Dictionary<string, string>? ExtraBindings)[] refusedBindings =
@@ -597,7 +608,7 @@ public sealed class ExternalContributionConfirmationPersistenceTests
     {
         var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
         var entryId = new TimeEntryId("confirm-nonbinding-conflict-entry");
-        using var host = new ComposedConfirmationHost(storage);
+        using var host = CreateHost(storage);
         using HttpClient client = host.CreateClient();
         var initialCalls = host.BoundaryCalls;
         Claim[][] refusedClaims =
@@ -631,7 +642,7 @@ public sealed class ExternalContributionConfirmationPersistenceTests
     public async Task NullAndBlankContributorOrSourceAreOpaqueBeforeGuardOrGateway()
     {
         var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
-        using var host = new ComposedConfirmationHost(storage);
+        using var host = CreateHost(storage);
         using HttpClient client = host.CreateClient();
         var initialCalls = host.BoundaryCalls;
         (string Payload, HttpStatusCode Status)[] invalidPayloads =
@@ -668,7 +679,7 @@ public sealed class ExternalContributionConfirmationPersistenceTests
         var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
         var entryId = new TimeEntryId("confirm-fault-retry-entry");
         ConfirmExternalTimeEntry confirm = ConfirmCommand(entryId);
-        using var host = new ComposedConfirmationHost(
+        using var host = CreateHost(
             storage,
             pollingOptions: new MagicLinkSubmissionPollingOptions
             {
@@ -721,7 +732,7 @@ public sealed class ExternalContributionConfirmationPersistenceTests
     {
         var storage = new ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager>();
         var entryId = new TimeEntryId($"confirm-process-{scenario}");
-        using var host = new ComposedConfirmationHost(storage);
+        using var host = CreateHost(storage);
         using HttpClient client = host.CreateClient();
         await host.SeedFreshCatalogAsync(client, "tenant-1");
 
@@ -890,17 +901,22 @@ public sealed class ExternalContributionConfirmationPersistenceTests
         message.ShouldNotContain("secret", Case.Insensitive);
     }
 
-    internal sealed class ComposedConfirmationHost : WebApplicationFactory<Program>
+    internal sealed class ComposedConfirmationHost : IDisposable
     {
-        private const string ChannelToken = "timesheets-confirm-test-channel-token";
+        private const string ChannelToken = ComposedConfirmationHostPool.PooledConfirmationWebHost.ChannelToken;
         private readonly ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager> _storage;
         private readonly ExternalContributionPolicyOptions _externalPolicy;
-        private readonly MagicLinkSubmissionPollingOptions? _pollingOptions;
-        private readonly HttpRouteCatalogFixture _routeCatalog = new();
+        private readonly MagicLinkSubmissionPollingOptions _effectivePolling;
+        private readonly ComposedConfirmationHostPool? _pool;
+        private readonly ComposedConfirmationHostPool.PooledConfirmationWebHost _webHost;
         private readonly InMemoryCommandStatusStore _statuses = new();
         private readonly InMemoryReadModelStore _readModels = new();
+        private readonly SharedProjectionEpochCoordinator _coordinator;
+        private readonly ITimesheetsAccessGuard _accessGuard;
+        private readonly IEventStoreGatewayClient _gateway;
         private readonly SemaphoreSlim _actorTurn = new(1, 1);
         private HttpClient? _internalClient;
+        private bool _disposed;
         private int _guardChecks;
         private int _streamReads;
         private int _submissions;
@@ -910,12 +926,47 @@ public sealed class ExternalContributionConfirmationPersistenceTests
         public ComposedConfirmationHost(
             ConcurrentDictionary<(string Tenant, string Owner), InMemoryStateManager> storage,
             ExternalContributionPolicyOptions? externalPolicy = null,
-            MagicLinkSubmissionPollingOptions? pollingOptions = null)
+            MagicLinkSubmissionPollingOptions? pollingOptions = null,
+            ComposedConfirmationHostPool? pool = null)
         {
             _storage = storage;
             _externalPolicy = externalPolicy ?? ExternalContributionPolicyOptions.Default;
-            _pollingOptions = pollingOptions;
+            _effectivePolling = pollingOptions ?? new MagicLinkSubmissionPollingOptions
+            {
+                Timeout = TimeSpan.FromSeconds(5),
+                PollInterval = TimeSpan.FromMilliseconds(10),
+                ReadbackTimeout = TimeSpan.FromSeconds(2)
+            };
+            _coordinator = new SharedProjectionEpochCoordinator(_readModels, _readModels);
+            _accessGuard = new ConfigurableAccessGuard(this);
+            _gateway = new ActorBackedGatewayClient(this);
+            _pool = pool;
+            if (pool is not null)
+            {
+                _webHost = pool.Rent(_externalPolicy, this);
+            }
+            else
+            {
+                _webHost = new ComposedConfirmationHostPool.PooledConfirmationWebHost(_externalPolicy);
+                _webHost.Bind(this);
+            }
         }
+
+        public IServiceProvider Services => _webHost.Services;
+
+        public HttpClient CreateClient() => _webHost.CreateClient();
+
+        internal InMemoryReadModelStore ReadModels => _readModels;
+
+        internal SharedProjectionEpochCoordinator Coordinator => _coordinator;
+
+        internal ITimesheetsAccessGuard AccessGuard => _accessGuard;
+
+        internal IEventStoreGatewayClient Gateway => _gateway;
+
+        internal MagicLinkSubmissionPollingOptions EffectivePolling => _effectivePolling;
+
+        internal Claim[] GetRequestClaims() => _requestClaims;
 
         public IntegrationTestTimeProvider Clock { get; } = new(BaseUtc);
 
@@ -951,7 +1002,7 @@ public sealed class ExternalContributionConfirmationPersistenceTests
         public Action<Exception?>? RecordingRequestCompleted { get; init; }
 
         /// <summary>Routes recording retries through the installed EventStore submit handler.</summary>
-        public bool UseSubmitHandler { get; init; }
+        public bool UseSubmitHandler { get; set; }
 
         /// <summary>Allows a restart test to fail the actor's conditional status repair.</summary>
         public ICommandStatusStore? ActorStatusOverride { get; set; }
@@ -1198,76 +1249,25 @@ public sealed class ExternalContributionConfirmationPersistenceTests
             return await client.SendAsync(request, TestContext.Current.CancellationToken);
         }
 
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        public void Dispose()
         {
-            builder.UseSetting(DaprAppChannelToken.ConfigurationKey, ChannelToken);
-            builder.UseSetting("EventStore:DomainService:AppId", "timesheets");
-            builder.UseSetting("Authentication:JwtBearer:Issuer", "timesheets-test-issuer");
-            builder.UseSetting("Authentication:JwtBearer:Audience", "hexalith-eventstore");
-            builder.UseSetting("Authentication:JwtBearer:SigningKey", Convert.ToBase64String(Encoding.UTF8.GetBytes(new string('k', 32))));
-            builder.UseSetting("Authentication:JwtBearer:AllowedAlgorithms:0", SecurityAlgorithms.HmacSha256);
-            builder.UseSetting("Authentication:JwtBearer:RequireHttpsMetadata", "false");
-            builder.UseSetting("Authentication:WorkloadIssuer:Workload", "eventstore");
-
-            builder.ConfigureLogging(logging =>
+            if (_disposed)
             {
-                logging.ClearProviders();
-                logging.AddProvider(Logs);
-            });
-
-            builder.ConfigureServices(services =>
-            {
-                _routeCatalog.Configure(services);
-                services.Configure<InternalSurfaceOptions>(options => options.AllowOnAnyPort = true);
-                if (RecordingRequestCompleted is { } onCompleted)
-                {
-                    services.AddSingleton<IStartupFilter>(new RecordingRequestCompletionFilter(onCompleted));
-                }
-
-                services.RemoveAll<ExternalContributionPolicyOptions>();
-                services.AddSingleton(_externalPolicy);
-
-                services.RemoveAll<ITimesheetsAccessGuard>();
-                services.AddSingleton<ITimesheetsAccessGuard>(new ConfigurableAccessGuard(this));
-
-                services.RemoveAll<IReadModelStore>();
-                services.RemoveAll<DaprReadModelStore>();
-                services.AddSingleton<IReadModelStore>(_readModels);
-                services.RemoveAll<IReadModelBatchStore>();
-                services.AddSingleton<IReadModelBatchStore>(_readModels);
-
-                services.RemoveAll<IEventStoreGatewayClient>();
-                services.AddSingleton<IEventStoreGatewayClient>(new ActorBackedGatewayClient(this));
-
-                services.RemoveAll<TimeProvider>();
-                services.AddSingleton<TimeProvider>(Clock);
-
-                if (_pollingOptions is not null)
-                {
-                    services.PostConfigure<MagicLinkSubmissionPollingOptions>(options =>
-                    {
-                        options.Timeout = _pollingOptions.Timeout;
-                        options.PollInterval = _pollingOptions.PollInterval;
-                        options.ReadbackTimeout = _pollingOptions.ReadbackTimeout;
-                    });
-                }
-
-                services.AddSingleton<IClaimsTransformation>(provider =>
-                    new DynamicClaimsTransformation(
-                        provider.GetRequiredService<IHttpContextAccessor>(),
-                        () => _requestClaims));
-            });
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
-            {
-                _internalClient?.Dispose();
-                _actorTurn.Dispose();
+                return;
             }
 
-            base.Dispose(disposing);
+            _disposed = true;
+            _internalClient?.Dispose();
+            _actorTurn.Dispose();
+            if (_pool is not null)
+            {
+                _pool.Return(_externalPolicy, _webHost);
+            }
+            else
+            {
+                _webHost.Unbind();
+                _webHost.Dispose();
+            }
         }
 
         private AggregateActor CreateActor(string tenantId, string aggregateId, IDomainServiceInvoker? invoker = null)
@@ -1355,7 +1355,7 @@ public sealed class ExternalContributionConfirmationPersistenceTests
                 .IssueAsync(new WorkloadAssertionRequest(identity.AppId, operation, bindings), cancellationToken)).ShouldNotBeNull();
             request.Headers.Add(DaprAppChannelToken.HeaderName, ChannelToken);
             request.Headers.Add(EventStoreWorkloadAuthenticationDefaults.AssertionHeaderName, assertion);
-            await _routeCatalog.AddHeadersAsync(Services, request, cancellationToken);
+            await _webHost.AddRouteCatalogHeadersAsync(request, cancellationToken);
         }
 
         private sealed class ActorBackedGatewayClient(ComposedConfirmationHost host) : IEventStoreGatewayClient
@@ -1622,29 +1622,13 @@ public sealed class ExternalContributionConfirmationPersistenceTests
                 CancellationToken cancellationToken)
                 => ValueTask.FromResult(TimesheetsUiActionPolicyOutcome.Allowed(request.UiAction ?? TimesheetsUiAction.Capture));
         }
-
-        private sealed class DynamicClaimsTransformation(
-            IHttpContextAccessor accessor,
-            Func<Claim[]> getClaims) : IClaimsTransformation
-        {
-            public Task<ClaimsPrincipal> TransformAsync(ClaimsPrincipal principal)
-            {
-                if (accessor.HttpContext?.Request.Path.StartsWithSegments(
-                    "/api/timesheets/external-contributions", StringComparison.OrdinalIgnoreCase) != true)
-                {
-                    return Task.FromResult(principal);
-                }
-
-                Claim[] claims = getClaims();
-                return Task.FromResult(claims.Length == 0 ? principal : new ClaimsPrincipal(
-                    principal.Identities.Append(new ClaimsIdentity(claims))));
-            }
-        }
     }
 
     internal sealed class TestLoggerProvider : ILoggerProvider
     {
         private readonly ConcurrentQueue<(string Category, string Message)> _entries = new();
+
+        internal void Write(string category, string message) => _entries.Enqueue((category, message));
 
         public ILogger CreateLogger(string categoryName) => new Sink(categoryName, _entries);
 

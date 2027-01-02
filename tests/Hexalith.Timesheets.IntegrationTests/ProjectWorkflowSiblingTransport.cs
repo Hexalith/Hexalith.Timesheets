@@ -13,6 +13,10 @@ namespace Hexalith.Timesheets.IntegrationTests;
 /// <summary>Stands in for the three sibling owners and the authority credential endpoint.</summary>
 internal sealed class ProjectWorkflowSiblingTransport(string? unavailable) : HttpMessageHandler
 {
+    /// <summary>Dispatches a pooled test transport request through this isolated transport instance.</summary>
+    internal Task<HttpResponseMessage> DispatchAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        => SendAsync(request, cancellationToken);
+
     /// <inheritdoc />
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {

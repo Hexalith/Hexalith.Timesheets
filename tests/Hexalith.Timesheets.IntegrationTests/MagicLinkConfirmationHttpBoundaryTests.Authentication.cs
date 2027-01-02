@@ -22,12 +22,13 @@ using Shouldly;
 
 namespace Hexalith.Timesheets.IntegrationTests;
 
-public sealed partial class MagicLinkConfirmationHttpBoundaryTests
+public sealed class MagicLinkConfirmationHttpBoundaryAuthenticationTests(MagicLinkHttpBoundaryHostPool hostPool)
+    : MagicLinkHttpBoundaryTestBase(hostPool), IClassFixture<MagicLinkHttpBoundaryHostPool>
 {
     [Fact]
     public async Task ComposedHostInventoryNamesExactlyOneCredentialSchemePerSurface()
     {
-        using MagicLinkHttpBoundaryFactory factory = new();
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory();
         using HttpClient client = factory.CreateClient();
         EndpointDataSource source = factory.Services.GetRequiredService<EndpointDataSource>();
         (await EventStoreHttpEndpointInventory.ValidateAsync(source.Endpoints, factory.Services)).ShouldBeEmpty();
@@ -78,7 +79,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         loader.LoadTokenStateAsync(token, Arg.Any<CancellationToken>()).Returns(new MagicLinkEndpointTokenState(
             IssuedState(token, adjust ? MagicLinkAllowedAction.Adjust : MagicLinkAllowedAction.Confirm),
             RecordedExternalState(), FreshCatalog()));
-        using MagicLinkHttpBoundaryFactory factory = new(stateLoader: loader);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(stateLoader: loader);
         using HttpClient client = factory.CreateClient();
         string route = adjust ? "adjust" : "confirm";
         using HttpResponseMessage response = await client.GetAsync(
@@ -113,7 +114,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         bool adjust, string contentType, HttpStatusCode expected)
     {
         IMagicLinkConfirmationCapabilityStateLoader loader = Substitute.For<IMagicLinkConfirmationCapabilityStateLoader>();
-        using MagicLinkHttpBoundaryFactory factory = new(stateLoader: loader);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(stateLoader: loader);
         using HttpClient client = factory.CreateClient();
         using HttpResponseMessage response = await client.PostAsync(
             $"/api/timesheets/magic-links/{(adjust ? "adjust" : "confirm")}/submit?t=unknown-query-secret",
@@ -129,7 +130,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData(true)]
     public async Task HumanCredentialsCannotSubstituteForAnOpaqueCapability(bool adjust)
     {
-        using MagicLinkHttpBoundaryFactory factory = new();
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory();
         using HttpClient client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new("Bearer", HttpBoundaryHumanCredential.Create("human-reader"));
         string route = adjust ? "adjust" : "confirm";
@@ -154,7 +155,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData(true)]
     public async Task MetadataRequiresTheExistingHumanCredentialAndPreservesTheDescriptor(bool workload)
     {
-        using MagicLinkHttpBoundaryFactory factory = new();
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory();
         using HttpClient client = factory.CreateClient();
         using HttpResponseMessage anonymous = await client.GetAsync("/metadata/timesheets", TestContext.Current.CancellationToken);
         anonymous.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
@@ -185,7 +186,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData("/api/timesheets/external-contributions/entry/confirm")]
     public async Task ExternalContributionRequiresWorkloadCredentialsBeforeItsDomainGate(string route)
     {
-        using MagicLinkHttpBoundaryFactory factory = new();
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory();
         using HttpClient client = factory.CreateClient();
         using HttpResponseMessage anonymous = await client.PostAsync(route,
             new StringContent("{}", System.Text.Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);

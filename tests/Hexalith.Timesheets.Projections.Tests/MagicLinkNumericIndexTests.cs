@@ -18,6 +18,56 @@ namespace Hexalith.Timesheets.Projections.Tests;
 public sealed class MagicLinkNumericIndexTests
 {
     [Fact]
+    public void TreeDigestsMatchCanonicalJsonSerialization()
+    {
+        MagicLinkTokenHashCapabilityIndexDirectoryEntry row = Row("tenant+a/1", "owner<b&c>\"1\"", "hash+1/2=3");
+        MagicLinkTokenHashCapabilityIndexNodeReference childA = new(7, 10, new string('A', 64));
+        MagicLinkTokenHashCapabilityIndexNodeReference childZ = new(7, 20, new string('F', 64));
+        MagicLinkTokenHashCapabilityIndexTenantRoster roster = new(
+            "tenant+a/1",
+            2,
+            [
+                new(childA, "prefix+1"),
+                new(childZ, "prefix+2")
+            ]);
+        MagicLinkTokenHashCapabilityIndexTreeNode[] nodes =
+        [
+            new("root/prefix", new Dictionary<char, MagicLinkTokenHashCapabilityIndexNodeReference>
+            {
+                ['z'] = childZ,
+                ['a'] = childA,
+                ['!'] = new(0, 1, new string('0', 64))
+            }, null),
+            new("leaf", new Dictionary<char, MagicLinkTokenHashCapabilityIndexNodeReference>(), row),
+            new("roster", new Dictionary<char, MagicLinkTokenHashCapabilityIndexNodeReference>(), null) { Roster = roster }
+        ];
+
+        foreach (MagicLinkTokenHashCapabilityIndexTreeNode node in nodes)
+        {
+            string expected = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                JsonSerializer.SerializeToUtf8Bytes(new
+                {
+                    node.Prefix,
+                    node.Row,
+                    node.Roster,
+                    Children = node.Children.OrderBy(pair => pair.Key).Select(pair => new
+                    {
+                        Edge = pair.Key,
+                        pair.Value.Generation,
+                        pair.Value.NodeId,
+                        pair.Value.Digest
+                    }).ToArray()
+                })));
+            MagicLinkTokenHashCapabilityIndexTreeReader.NodeDigest(node).ShouldBe(expected);
+        }
+
+        var page = new MagicLinkTokenHashCapabilityIndexTenantRosterPage([row, Row("tenant-b", "owner-2", "hash-2")]);
+        string expectedPage = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            JsonSerializer.SerializeToUtf8Bytes(page.Rows)));
+        MagicLinkTokenHashCapabilityIndexTreeReader.RosterPageDigest(page).ShouldBe(expectedPage);
+    }
+
+    [Fact]
     public async Task OrdinaryIssuanceRejectsNegativeSelectedNodeIdBeforeWriting()
     {
         var store = new InMemoryReadModelStore();

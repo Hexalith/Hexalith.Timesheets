@@ -11,7 +11,8 @@ using Shouldly;
 
 namespace Hexalith.Timesheets.IntegrationTests;
 
-public sealed partial class MagicLinkConfirmationHttpBoundaryTests
+public sealed class MagicLinkConfirmationHttpBoundaryClaimsReadIsolationTests(MagicLinkHttpBoundaryHostPool hostPool)
+    : MagicLinkHttpBoundaryTestBase(hostPool), IClassFixture<MagicLinkHttpBoundaryHostPool>
 {
     /// <summary>Replays the setup cleanup that can enter the old global administrator read window.</summary>
     /// <param name="injectForeignRequestRead">Also prove the same key is rejected when read inside the administrator request.</param>
@@ -20,7 +21,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData(true)]
     public async Task AdminRequestReadSetExcludesDemonstratedPromotedCatalogCleanup(bool injectForeignRequestRead)
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true, useMismatchedClaims: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true, useMismatchedClaims: true);
         using HttpClient client = factory.CreateClient();
         await factory.ProjectValidStateAsync(client, ValidConfirmToken(), MagicLinkAllowedAction.Confirm,
             new MagicLinkCapabilityId("capability-existing"), new TimeEntryId("time-entry-existing"));
@@ -133,20 +134,6 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
             factory.Store.BeforeReadAsync = null;
             factory.Store.ReadObserved = null;
         }
-    }
-
-    private static void AssertAdminCatalogReadSet(
-        IReadOnlyList<HttpBoundaryReadObservation> reads, TenantReference tenant, int expectedPhysicalReads)
-    {
-        SharedProjectionScope scope = TenantActivityTypeCatalogEpoch.CreateScope(tenant.TenantId);
-        string epochKey = "shared-epoch:" + scope.ComputeHash();
-        string physicalPrefix = "shared-generation:" + scope.ComputeHash() + ":";
-        reads.ShouldAllBe(read => read.StoreName == scope.StoreName);
-        string[] keys = reads.Select(read => read.Key).ToArray();
-        keys.ShouldNotContain(MagicLinkActivityTypeCatalogReadModelAddress.StateKey(tenant));
-        keys.ShouldContain(epochKey);
-        keys.Count(key => key.StartsWith(physicalPrefix, StringComparison.Ordinal)).ShouldBe(expectedPhysicalReads);
-        keys.ShouldAllBe(key => key == epochKey || key.StartsWith(physicalPrefix, StringComparison.Ordinal));
     }
 
 }

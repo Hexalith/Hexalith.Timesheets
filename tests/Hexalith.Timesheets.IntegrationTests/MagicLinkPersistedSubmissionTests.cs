@@ -32,7 +32,8 @@ using Shouldly;
 
 namespace Hexalith.Timesheets.IntegrationTests;
 
-public sealed partial class MagicLinkConfirmationHttpBoundaryTests
+public sealed class MagicLinkPersistedSubmissionTests(MagicLinkHttpBoundaryHostPool hostPool)
+    : MagicLinkHttpBoundaryTestBase(hostPool), IClassFixture<MagicLinkHttpBoundaryHostPool>
 {
     /// <summary>Proves definitive gateway submit refusals return opaque 403 parity without extra polling or sensitive logs.</summary>
     [Theory]
@@ -59,7 +60,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
                 .Returns(call => new MagicLinkTokenHash(Hash(call.Arg<string>())));
         }
 
-        using MagicLinkHttpBoundaryFactory factory = new(
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(
             useConcreteLoader: true,
             useMismatchedClaims: false,
             tokenGenerator: tokenGenerator);
@@ -244,7 +245,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData(true)]
     public async Task CatalogReplacementAfterValidPreflightRefusesUseWithoutDomainEffects(bool adjust)
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId($"catalog-race-{adjust}");
         var entryId = new TimeEntryId($"catalog-race-entry-{adjust}");
@@ -296,7 +297,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         issuer.CanBindResources.Returns(true);
         issuer.IssueAsync(Arg.Any<WorkloadAssertionRequest>(), Arg.Any<CancellationToken>())
             .Returns(new ValueTask<string?>("host-signed"));
-        using MagicLinkHttpBoundaryFactory factory = new(workloadAssertionIssuer: issuer);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(workloadAssertionIssuer: issuer);
         using HttpClient client = factory.CreateClient();
         IHttpContextAccessor accessor = factory.Services.GetRequiredService<IHttpContextAccessor>();
         accessor.HttpContext = new DefaultHttpContext
@@ -327,7 +328,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         issuer.IssueAsync(Arg.Any<WorkloadAssertionRequest>(), Arg.Any<CancellationToken>())
             .Returns(new ValueTask<string?>("host-signed"));
         var transport = new CapturingWorkloadGatewayHandler();
-        using MagicLinkHttpBoundaryFactory factory = new(
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(
             workloadAssertionIssuer: issuer, workloadGatewayHandler: transport);
         using HttpClient client = factory.CreateClient();
         factory.Services.GetRequiredService<IHttpContextAccessor>().HttpContext = new DefaultHttpContext
@@ -430,7 +431,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [Fact]
     public async Task ConfirmAndAdjustCommitUseWithMatchingEffectInTargetStream()
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         var confirmId = new MagicLinkCapabilityId("capability-persist-confirm");
         var confirmEntryId = new TimeEntryId("time-entry-persist-confirm");
@@ -481,7 +482,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [Fact]
     public async Task DelayedCompletedStatusStillAcceptsExactStoredBatch()
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId("capability-delayed-completion");
         var entryId = new TimeEntryId("entry-delayed-completion");
@@ -509,7 +510,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData("outcome")]
     public async Task UseReceiptRejectsChangedStoredEventFields(string field)
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId($"capability-use-receipt-{field}");
         var entryId = new TimeEntryId($"entry-use-receipt-{field}");
@@ -543,7 +544,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData("source")]
     public async Task ConfirmationReceiptRejectsChangedStoredEffectFields(string field)
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId($"capability-confirm-receipt-{field}");
         var entryId = new TimeEntryId($"entry-confirm-receipt-{field}");
@@ -570,7 +571,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [Fact]
     public async Task AcceptedMessageIdMismatchIsOpaqueEvenWhenEventsWereStored()
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId("capability-accepted-message-mismatch");
         var entryId = new TimeEntryId("entry-accepted-message-mismatch");
@@ -588,7 +589,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [Fact]
     public async Task UseReceiptRejectsDuplicatePersistedEventIdentity()
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId("capability-duplicate-event-id");
         var entryId = new TimeEntryId("entry-duplicate-event-id");
@@ -620,7 +621,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     public async Task EveryReceiptRequiresSubmittedCommandCorrelationAndCausation(
         string action, int position, string field, string? value)
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true, useMismatchedClaims: false);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true, useMismatchedClaims: false);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId("capability-receipt-attribution");
         var entryId = new TimeEntryId("entry-receipt-attribution");
@@ -690,7 +691,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData("comment")]
     public async Task AdjustmentReceiptRequiresEveryTrustedPriorValue(string field)
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId($"capability-prior-{field}");
         var entryId = new TimeEntryId($"entry-prior-{field}");
@@ -735,7 +736,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData("policy")]
     public async Task AdjustmentReceiptVerifiesExistingPriorComment(string change)
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId($"capability-prior-comment-{change}");
         var entryId = new TimeEntryId($"entry-prior-comment-{change}");
@@ -790,7 +791,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData("serverDisplay")]
     public async Task AdjustmentReceiptRejectsAPersistedCommentDifferentFromTheServerDecision(string field)
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId($"capability-adjust-comment-{field}");
         var entryId = new TimeEntryId($"entry-adjust-comment-{field}");
@@ -848,7 +849,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
             .Returns(_ => allowPublication);
         authority.MayDisplayExternally(Arg.Any<TimesheetsRequestContext>(), Arg.Any<TimeEntryComment>())
             .Returns(false);
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true, commentAuthority: authority);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true, commentAuthority: authority);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId("capability-adjust-authority-change");
         var entryId = new TimeEntryId("entry-adjust-authority-change");
@@ -887,7 +888,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData("retryable")]
     public async Task CompletedStatusWithWrongReceiptFieldsIsOpaqueDenial(string field)
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId($"capability-bad-status-{field}");
         var entryId = new TimeEntryId($"entry-bad-status-{field}");
@@ -925,7 +926,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     public async Task ExistingTimeEntryIssueProducesNoTokenAndNoDurableSubmission()
     {
         var generator = new CountingMagicLinkTokenGenerator();
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true, useMismatchedClaims: false, tokenGenerator: generator);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true, useMismatchedClaims: false, tokenGenerator: generator);
         using HttpClient client = factory.CreateClient();
         await factory.ProjectValidStateAsync(client, ValidConfirmToken(), MagicLinkAllowedAction.Confirm,
             new MagicLinkCapabilityId("catalog-seed"), new TimeEntryId("entry-seed"));
@@ -946,7 +947,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [Fact]
     public async Task IssueReturnsTokenOnlyAfterIssuanceIsStoredInCapabilityStream()
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true, useMismatchedClaims: false);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true, useMismatchedClaims: false);
         using HttpClient client = factory.CreateClient();
         await factory.ProjectValidStateAsync(
             client, ValidConfirmToken(), MagicLinkAllowedAction.Confirm,
@@ -975,7 +976,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [Fact]
     public async Task IssueRecoversCommittedEventWhenSubmitResponseIsLost()
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true, useMismatchedClaims: false);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true, useMismatchedClaims: false);
         using HttpClient client = factory.CreateClient();
         await factory.ProjectValidStateAsync(client, ValidConfirmToken(), MagicLinkAllowedAction.Confirm,
             new MagicLinkCapabilityId("catalog-seed-lost-issue"), new TimeEntryId("entry-seed-lost-issue"));
@@ -1014,7 +1015,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData(408)]
     public async Task IssueRetriesTransientStoredReadAfterExactCompletion(int transientStatusCode)
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true, useMismatchedClaims: false);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true, useMismatchedClaims: false);
         using HttpClient client = factory.CreateClient();
         await factory.ProjectValidStateAsync(client, ValidConfirmToken(), MagicLinkAllowedAction.Confirm,
             new MagicLinkCapabilityId("catalog-seed-issue-read-retry"), new TimeEntryId("entry-seed-issue-read-retry"));
@@ -1045,7 +1046,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [Fact]
     public async Task IssueReceiptRejectsEventFromADifferentCommandMessage()
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true, useMismatchedClaims: false);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true, useMismatchedClaims: false);
         using HttpClient client = factory.CreateClient();
         await factory.ProjectValidStateAsync(client, ValidConfirmToken(), MagicLinkAllowedAction.Confirm,
             new MagicLinkCapabilityId("catalog-seed-forged-issue"), new TimeEntryId("entry-seed-forged-issue"));
@@ -1069,7 +1070,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData(true)]
     public async Task UseReceiptRejectsAnotherCommandsCorrelationForConfirmAndAdjust(bool adjust)
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId(adjust ? "capability-adjust-wrong-correlation" : "capability-confirm-wrong-correlation");
         var entryId = new TimeEntryId(adjust ? "entry-adjust-wrong-correlation" : "entry-confirm-wrong-correlation");
@@ -1107,7 +1108,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData("timeEntry")]
     public async Task IssueReceiptRejectsChangedIssuanceFields(string changedField)
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true, useMismatchedClaims: false);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true, useMismatchedClaims: false);
         using HttpClient client = factory.CreateClient();
         await factory.ProjectValidStateAsync(client, ValidConfirmToken(), MagicLinkAllowedAction.Confirm,
             new MagicLinkCapabilityId("catalog-seed-receipt"), new TimeEntryId("entry-seed-receipt"));
@@ -1159,7 +1160,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData("comment")]
     public async Task AdjustmentReceiptRejectsChangedEffectFields(string changedField)
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId($"capability-adjust-receipt-{changedField}");
         var entryId = new TimeEntryId($"entry-adjust-receipt-{changedField}");
@@ -1203,7 +1204,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [Fact]
     public async Task TransitionReceiptRejectsChangedAuditSource()
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true, useMismatchedClaims: false);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true, useMismatchedClaims: false);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId("capability-transition-receipt-source");
         var entryId = new TimeEntryId("entry-transition-receipt-source");
@@ -1227,7 +1228,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [Fact]
     public async Task TransitionReceiptRejectsMissingPersistedEventIdentity()
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true, useMismatchedClaims: false);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true, useMismatchedClaims: false);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId("capability-transition-missing-event-id");
         var entryId = new TimeEntryId("entry-transition-missing-event-id");
@@ -1250,7 +1251,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData("source")]
     public async Task ExpireReceiptRejectsChangedStoredEventFields(string field)
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true, useMismatchedClaims: false);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true, useMismatchedClaims: false);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId($"capability-expire-receipt-{field}");
         var entryId = new TimeEntryId($"entry-expire-receipt-{field}");
@@ -1283,7 +1284,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [Fact]
     public async Task ConcurrentAndReplayedConfirmationHaveOneStoredTerminalBatch()
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId("capability-concurrent");
         var entryId = new TimeEntryId("time-entry-concurrent");
@@ -1318,7 +1319,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [Fact]
     public async Task ConfirmRaceReadsTheCompletedBatchWhenBothSubmitResponsesStall()
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId("capability-delayed-submit-receipt");
         var entryId = new TimeEntryId("time-entry-delayed-submit-receipt");
@@ -1389,7 +1390,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [Fact]
     public async Task ConfirmAcceptsAnExactCommittedBatchAfterSubmitTransportFault()
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId("capability-lost-submit-receipt");
         var entryId = new TimeEntryId("time-entry-lost-submit-receipt");
@@ -1415,7 +1416,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData(408)]
     public async Task ConfirmRetriesTransientStatusAndBatchReadFaultsWithinItsDeadline(int transientStatusCode)
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId("capability-transient-commit-probes");
         var entryId = new TimeEntryId("time-entry-transient-commit-probes");
@@ -1443,7 +1444,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [Fact]
     public async Task ConfirmSubmitsOnceWhenStatusPreflightIsUnavailableUntilSubmission()
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId("capability-preflight-unavailable");
         var entryId = new TimeEntryId("time-entry-preflight-unavailable");
@@ -1467,7 +1468,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData(CommandStatus.PublishFailed)]
     public async Task NonCompletedStatusIsAnOpaqueDenialWithoutClaimingACommit(CommandStatus status)
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true, pollingOptions: FastPollingOptions);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId($"capability-status-{status}");
         var entryId = new TimeEntryId($"time-entry-status-{status}");
@@ -1501,7 +1502,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData("expired")]
     public async Task LegacyCapabilityStreamTerminalCannotReopenTheLink(string terminalKind)
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId($"capability-legacy-{terminalKind}");
         var entryId = new TimeEntryId($"time-entry-legacy-{terminalKind}");
@@ -1559,7 +1560,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     public async Task ManagementTerminalTransitionIsStoredInTargetStreamAndDeniesLaterUse(
         bool expire, bool loseResponse, bool corruptReceipt)
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true, useMismatchedClaims: false);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true, useMismatchedClaims: false);
         using HttpClient client = factory.CreateClient();
         var capabilityId = new MagicLinkCapabilityId(expire ? "capability-persist-expire" : "capability-persist-revoke");
         var entryId = new TimeEntryId(expire ? "time-entry-persist-expire" : "time-entry-persist-revoke");
@@ -1655,7 +1656,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData(true)]
     public async Task ProposedEntryCanBeRevokedOrExpiredWhenEventStoreReportsMissingOwnerStream(bool expire)
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true, useMismatchedClaims: false);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true, useMismatchedClaims: false);
         using HttpClient client = factory.CreateClient();
         await factory.ProjectValidStateAsync(client, ValidConfirmToken(), MagicLinkAllowedAction.Confirm,
             new MagicLinkCapabilityId("catalog-seed-proposed"), new TimeEntryId("catalog-seed-entry"));
@@ -1716,7 +1717,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         Claim[] claims = explicitParty
             ? [new("tenant_id", Tenant().TenantId), new("party_id", sameNamedParty)]
             : [new("tenant_id", Tenant().TenantId)];
-        using MagicLinkHttpBoundaryFactory factory = new(
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(
             useConcreteLoader: true, useMismatchedClaims: false,
             claims: claims, systemExpiryAuthorizer: systemAllowed ? system : null);
         using HttpClient client = factory.CreateClient();
@@ -1778,60 +1779,4 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         }
     }
 
-    private static T Persisted<T>(StreamReadEvent streamEvent)
-        where T : class
-    {
-        streamEvent.EventTypeName.ShouldBe(typeof(T).FullName);
-        return JsonSerializer.Deserialize<T>(streamEvent.Payload, JsonOptions).ShouldNotBeNull();
-    }
-
-    private sealed class CapturingWorkloadGatewayHandler(CapturingWorkloadGatewayHandler? capture = null) : HttpMessageHandler
-    {
-        public string? Path { get; private set; }
-
-        public string? Assertion { get; private set; }
-
-        /// <summary>Gets the generation root observed by the gateway fixture.</summary>
-        public string? CatalogRoot { get; private set; }
-
-        /// <summary>Gets the commit epoch observed by the gateway fixture.</summary>
-        public string? CatalogEpoch { get; private set; }
-
-        /// <summary>Gets every invocation that reached the gateway fixture.</summary>
-        public int SendCount { get; private set; }
-
-        /// <summary>Gets invocations sent through the separately owned primary transport.</summary>
-        public int InvocationSendCount { get; private set; }
-
-        /// <summary>Creates a separately owned non-redirecting transport over the same fixture observation.</summary>
-        public HttpMessageHandler CreateInvocationTransport(HttpMessageHandler original)
-            => ReferenceEquals(original, this) ? new CapturingWorkloadGatewayHandler(this)
-                : throw new InvalidOperationException("The fixture cannot clone a foreign transport.");
-
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            CapturingWorkloadGatewayHandler observed = capture ?? this;
-            observed.SendCount++;
-            if (capture is not null)
-            {
-                observed.InvocationSendCount++;
-            }
-            observed.Path = request.RequestUri?.AbsolutePath;
-            observed.Assertion = request.Headers.TryGetValues("X-Hexalith-Workload-Assertion", out IEnumerable<string>? values)
-                ? values.Single() : null;
-            observed.CatalogRoot = request.Headers.TryGetValues("X-Hexalith-Route-Catalog-Root", out IEnumerable<string>? roots)
-                ? roots.Single() : null;
-            observed.CatalogEpoch = request.Headers.TryGetValues("X-Hexalith-Route-Catalog-Epoch", out IEnumerable<string>? epochs)
-                ? epochs.Single() : null;
-            if (observed.Path != "/api/v1/commands/workload" || request.Method != HttpMethod.Post)
-            {
-                throw new InvalidOperationException("The fixture only implements workload command submission.");
-            }
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = JsonContent.Create(new SubmitCommandResponse("host-message", MessageId: "host-message"))
-            });
-        }
-    }
 }

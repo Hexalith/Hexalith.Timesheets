@@ -26,7 +26,7 @@ namespace Hexalith.Timesheets.IntegrationTests;
 /// <summary>
 /// Proves the domain-service write surface is not published on the public ingress.
 /// </summary>
-public sealed class InternalSurfaceGuardTests
+public sealed class InternalSurfaceGuardTests(InternalSurfaceGuardFixture fixture) : IClassFixture<InternalSurfaceGuardFixture>
 {
     public static TheoryData<string> ProtectedRoutes()
     {
@@ -58,9 +58,8 @@ public sealed class InternalSurfaceGuardTests
     [Fact]
     public void NormallyComposedHostRegistersBothMaterializedProjectionRoutes()
     {
-        using GuardedFactory factory = new(allowOnAnyPort: false);
-        using HttpClient client = factory.CreateClient();
-        using IServiceScope scope = factory.Services.CreateScope();
+        using HttpClient client = fixture.CreateClosedClient();
+        using IServiceScope scope = fixture.ClosedServices.CreateScope();
         string[] routes = scope.ServiceProvider.GetServices<IAsyncDomainProjectionHandler>()
             .Where(static handler => handler.Domain == "timesheets")
             .Select(static handler => handler.ProjectionType)
@@ -76,8 +75,7 @@ public sealed class InternalSurfaceGuardTests
     {
         // Fail-closed is the whole point: a deployment that never configures the split must lose
         // projection delivery, not publish an unauthenticated write surface on its public ingress.
-        using GuardedFactory factory = new(allowOnAnyPort: false);
-        using HttpClient client = factory.CreateClient();
+        using HttpClient client = fixture.CreateClosedClient();
 
         using HttpResponseMessage response = await client.PostAsync(
             route,
@@ -94,7 +92,7 @@ public sealed class InternalSurfaceGuardTests
     [InlineData("migrate-v1")]
     public async Task InternalMigrationRouteIsDefaultDeniedWithoutACertifiedOperatorAuthority(string route)
     {
-        using GuardedFactory factory = new(allowOnAnyPort: true, authenticatedOperator: true,
+        using InternalSurfaceGuardFixture.OpenHostLease factory = fixture.Open(authenticatedOperator: true,
             callerAuthorizer: new InternalMagicLinkMigrationCallerAuthorizer("migration", "caller-only"));
         using HttpClient client = factory.CreateClient();
         using HttpResponseMessage response = await client.PostAsync(
@@ -110,7 +108,7 @@ public sealed class InternalSurfaceGuardTests
     [InlineData("migration", "")]
     public async Task V6MigrationRouteOpaquelyRefusesBlankIdentifiers(string operationId, string fingerprint)
     {
-        using GuardedFactory factory = new(allowOnAnyPort: true,
+        using InternalSurfaceGuardFixture.OpenHostLease factory = fixture.Open(
             migrationAuthority: new CountingMigration(), authenticatedOperator: true,
             callerAuthorizer: new InternalMagicLinkMigrationCallerAuthorizer(operationId, fingerprint));
         using HttpClient client = factory.CreateClient();
@@ -130,7 +128,7 @@ public sealed class InternalSurfaceGuardTests
         var authority = new CountingMigration();
         var inventory = new InternalMagicLinkV1Inventory([]);
         var callerAuthorizer = new InternalMagicLinkMigrationCallerAuthorizer("migration", "server-receipt");
-        using GuardedFactory factory = new(allowOnAnyPort: true,
+        using InternalSurfaceGuardFixture.OpenHostLease factory = fixture.Open(
             migrationAuthority: authority, inventory: inventory, callerAuthorizer: callerAuthorizer);
         using HttpClient client = factory.CreateClient();
         using HttpResponseMessage response = await client.PostAsync(
@@ -170,7 +168,7 @@ public sealed class InternalSurfaceGuardTests
         var authority = new CountingMigration();
         var inventory = new InternalMagicLinkV1Inventory([]);
         var callerAuthorizer = new InternalMagicLinkMigrationCallerAuthorizer("migration", "server-receipt");
-        using GuardedFactory factory = new(true, store, authority, authenticatedOperator: true,
+        using InternalSurfaceGuardFixture.OpenHostLease factory = fixture.Open(store, authority, authenticatedOperator: true,
             inventory: inventory, callerAuthorizer: installAuthorizer ? callerAuthorizer : null,
             operatorId: callerId);
         using HttpClient client = factory.CreateClient();
@@ -206,7 +204,7 @@ public sealed class InternalSurfaceGuardTests
         var inventory = new InternalMagicLinkV1Inventory([]);
         var authority = new CountingMigration { Allowed = false };
         var callerAuthorizer = new InternalMagicLinkMigrationCallerAuthorizer("migration", "server-receipt");
-        using GuardedFactory factory = new(true, store, authority, authenticatedOperator: true,
+        using InternalSurfaceGuardFixture.OpenHostLease factory = fixture.Open(store, authority, authenticatedOperator: true,
             inventory: inventory, callerAuthorizer: callerAuthorizer);
         using HttpClient client = factory.CreateClient();
         IReadOnlyDictionary<string, byte[]> before = raw.SnapshotRawEntries(scope.StoreName);
@@ -241,7 +239,7 @@ public sealed class InternalSurfaceGuardTests
             Failure = timeout ? new TimeoutException("private-authority-detail")
                 : new HttpRequestException("private-authority-detail")
         };
-        using GuardedFactory factory = new(true, store, authority, authenticatedOperator: true,
+        using InternalSurfaceGuardFixture.OpenHostLease factory = fixture.Open(store, authority, authenticatedOperator: true,
             inventory: inventory, callerAuthorizer: callerAuthorizer);
         using HttpClient client = factory.CreateClient();
         store.ResetCalls();
@@ -273,7 +271,7 @@ public sealed class InternalSurfaceGuardTests
         var inventory = new InternalMagicLinkV1Inventory([]);
         var callerAuthorizer = new InternalMagicLinkMigrationCallerAuthorizer("migration", "server-receipt",
             allowV1: route != "migrate-v1", allowV6: route != "migrate-v6");
-        using GuardedFactory factory = new(true, store, authority, authenticatedOperator: true,
+        using InternalSurfaceGuardFixture.OpenHostLease factory = fixture.Open(store, authority, authenticatedOperator: true,
             inventory: inventory, callerAuthorizer: callerAuthorizer);
         using HttpClient client = factory.CreateClient();
         store.ResetCalls();
@@ -297,7 +295,7 @@ public sealed class InternalSurfaceGuardTests
     {
         var store = new InMemoryReadModelStore();
         var authority = new CountingMigration();
-        using GuardedFactory factory = new(allowOnAnyPort: true, store, authority, authenticatedOperator: true,
+        using InternalSurfaceGuardFixture.OpenHostLease factory = fixture.Open(store, authority, authenticatedOperator: true,
             callerAuthorizer: new InternalMagicLinkMigrationCallerAuthorizer("migration", "caller-only"));
         SharedProjectionEpochCoordinator coordinator = factory.Services.GetRequiredService<SharedProjectionEpochCoordinator>();
         SharedProjectionScope scope = MagicLinkTokenHashCapabilityIndexProjection.GlobalScope();
@@ -315,7 +313,7 @@ public sealed class InternalSurfaceGuardTests
     {
         var store = new InMemoryReadModelStore();
         var inventory = new InternalMagicLinkV1Inventory([]);
-        using GuardedFactory factory = new(allowOnAnyPort: true, store, authenticatedOperator: true, inventory: inventory,
+        using InternalSurfaceGuardFixture.OpenHostLease factory = fixture.Open(store, authenticatedOperator: true, inventory: inventory,
             callerAuthorizer: new InternalMagicLinkMigrationCallerAuthorizer("migration", "server-receipt"));
         SharedProjectionEpochCoordinator coordinator = factory.Services.GetRequiredService<SharedProjectionEpochCoordinator>();
         SharedProjectionScope scope = MagicLinkTokenHashCapabilityIndexProjection.GlobalScope();
@@ -335,7 +333,7 @@ public sealed class InternalSurfaceGuardTests
         [new("shared", new(new TenantReference("tenant-a"), new MagicLinkCapabilityId("owner-a"))),
             new("shared", new(new TenantReference("tenant-b"), new MagicLinkCapabilityId("owner-b")))];
         var inventory = new InternalMagicLinkV1Inventory(rows);
-        using GuardedFactory factory = new(allowOnAnyPort: true, store, new CountingMigration(),
+        using InternalSurfaceGuardFixture.OpenHostLease factory = fixture.Open(store, new CountingMigration(),
             authenticatedOperator: true, inventory: inventory,
             callerAuthorizer: new InternalMagicLinkMigrationCallerAuthorizer("route-v1", "server-receipt", allowV6: false));
         SharedProjectionEpochCoordinator coordinator = factory.Services.GetRequiredService<SharedProjectionEpochCoordinator>();
@@ -356,6 +354,7 @@ public sealed class InternalSurfaceGuardTests
                 TestContext.Current.CancellationToken)).ShouldBe(row);
         (await store.GetAsync<MagicLinkTokenHashCapabilityIndexReadModel>(scope.StoreName,
             MagicLinkTokenHashCapabilityIndexProjection.StateKey, TestContext.Current.CancellationToken)).Value.ShouldNotBeNull();
+        await PromotedCleanupTestDrain.WaitAsync(coordinator, scope, TestContext.Current.CancellationToken);
         await AssertOtherCallerCannotReplayAsync(store, "migrate-v1", "route-v1", "server-receipt");
     }
 
@@ -363,7 +362,7 @@ public sealed class InternalSurfaceGuardTests
     public async Task CertifiedInternalOperatorRouteMigratesSelectedV6Candidates()
     {
         var store = new InMemoryReadModelStore();
-        using GuardedFactory factory = new(allowOnAnyPort: true, store,
+        using InternalSurfaceGuardFixture.OpenHostLease factory = fixture.Open(store,
             new PermittedMigration(), authenticatedOperator: true,
             callerAuthorizer: new InternalMagicLinkMigrationCallerAuthorizer("route-migrate", "certified", allowV1: false));
         SharedProjectionEpochCoordinator coordinator = factory.Services
@@ -397,6 +396,7 @@ public sealed class InternalSurfaceGuardTests
         (await new MagicLinkTokenHashCapabilityIndexTreeReader(coordinator, scope)
             .FindCandidatesAsync(root.Value.ShouldNotBeNull().TokenRoot, hash,
                 TestContext.Current.CancellationToken)).Count.ShouldBe(2);
+        await PromotedCleanupTestDrain.WaitAsync(coordinator, scope, TestContext.Current.CancellationToken);
         await AssertOtherCallerCannotReplayAsync(store, "migrate-v6", "route-migrate", "certified");
 
         async IAsyncEnumerable<ReadModelBatchOperation> Seed()
@@ -421,7 +421,7 @@ public sealed class InternalSurfaceGuardTests
         var store = new InMemoryReadModelStore();
         MagicLinkV1MigrationRequest? request = System.Text.Json.JsonSerializer.Deserialize<MagicLinkV1MigrationRequest>(body,
             new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
-        using GuardedFactory factory = new(true, store, new CountingMigration(), authenticatedOperator: true,
+        using InternalSurfaceGuardFixture.OpenHostLease factory = fixture.Open(store, new CountingMigration(), authenticatedOperator: true,
             inventory: new InternalMagicLinkV1Inventory([]),
             callerAuthorizer: new InternalMagicLinkMigrationCallerAuthorizer(request?.OperationId, request?.ReceiptId));
         SharedProjectionEpochCoordinator coordinator = factory.Services.GetRequiredService<SharedProjectionEpochCoordinator>();
@@ -440,7 +440,7 @@ public sealed class InternalSurfaceGuardTests
     {
         var store = new InMemoryReadModelStore();
         var inventory = new InternalMagicLinkV1Inventory([]) { InvalidDigest = true };
-        using GuardedFactory factory = new(true, store, new CountingMigration(), authenticatedOperator: true, inventory: inventory,
+        using InternalSurfaceGuardFixture.OpenHostLease factory = fixture.Open(store, new CountingMigration(), authenticatedOperator: true, inventory: inventory,
             callerAuthorizer: new InternalMagicLinkMigrationCallerAuthorizer("route-v1", "server-receipt"));
         SharedProjectionEpochCoordinator coordinator = factory.Services.GetRequiredService<SharedProjectionEpochCoordinator>();
         SharedProjectionScope scope = MagicLinkTokenHashCapabilityIndexProjection.GlobalScope();
@@ -465,7 +465,7 @@ public sealed class InternalSurfaceGuardTests
         var store = new InMemoryReadModelStore();
         var interrupted = new InternalMagicLinkV1FaultStore(store, sdkFailure);
         MagicLinkTokenHashCapabilityIndexDirectoryEntry[] rows = [new("unique", new(new TenantReference("tenant"), new MagicLinkCapabilityId("owner")))];
-        using GuardedFactory factory = new(true, interrupted, new CountingMigration(), authenticatedOperator: true,
+        using InternalSurfaceGuardFixture.OpenHostLease factory = fixture.Open(interrupted, new CountingMigration(), authenticatedOperator: true,
             inventory: new InternalMagicLinkV1Inventory(rows),
             callerAuthorizer: new InternalMagicLinkMigrationCallerAuthorizer("route-v1", "server-receipt"));
         SharedProjectionEpochCoordinator coordinator = factory.Services.GetRequiredService<SharedProjectionEpochCoordinator>();
@@ -511,8 +511,7 @@ public sealed class InternalSurfaceGuardTests
     public async Task ThePublicMagicLinkSurfaceStaysReachableWhenTheGuardIsClosed(string route, bool post)
     {
         // The guard must not collapse the routes this host exists to publish.
-        using GuardedFactory factory = new(allowOnAnyPort: false);
-        using HttpClient client = factory.CreateClient();
+        using HttpClient client = fixture.CreateClosedClient();
 
         using HttpResponseMessage response = post
             ? await client.PostAsync(
@@ -528,8 +527,7 @@ public sealed class InternalSurfaceGuardTests
     [Fact]
     public async Task MetadataRouteIsNotSweptUpByTheGuard()
     {
-        using GuardedFactory factory = new(allowOnAnyPort: false);
-        using HttpClient client = factory.CreateClient();
+        using HttpClient client = fixture.CreateClosedClient();
 
         using HttpResponseMessage response = await client.GetAsync(
             "/metadata/timesheets",
@@ -547,8 +545,7 @@ public sealed class InternalSurfaceGuardTests
     [InlineData("/api/timesheets/magic-links/confirmation-capabilities/capability-1/expire")]
     public async Task MagicLinkManagementRoutesRequireWorkloadCredentials(string route)
     {
-        using GuardedFactory factory = new(allowOnAnyPort: false);
-        using HttpClient client = factory.CreateClient();
+        using HttpClient client = fixture.CreateClosedClient();
 
         using HttpResponseMessage response = await client.PostAsync(
             route,
@@ -556,57 +553,6 @@ public sealed class InternalSurfaceGuardTests
             TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-    }
-
-    private sealed class GuardedFactory(bool allowOnAnyPort,
-        IReadModelStore? store = null,
-        IMagicLinkIndexMigrationAuthority? migrationAuthority = null,
-        bool authenticatedOperator = false,
-        IMagicLinkV1VerifiedInventoryProvider? inventory = null,
-        IMagicLinkIndexMigrationCallerAuthorizer? callerAuthorizer = null,
-        string operatorId = "certified-operator") : WebApplicationFactory<Program>
-    {
-        protected override void ConfigureClient(HttpClient client)
-        {
-            base.ConfigureClient(client);
-            if (authenticatedOperator)
-            {
-                client.DefaultRequestHeaders.Authorization = new("Bearer", HttpBoundaryHumanCredential.Create(operatorId));
-            }
-        }
-
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            HttpBoundaryHumanCredential.Configure(builder);
-            builder.ConfigureLogging(static logging => logging.ClearProviders());
-            builder.ConfigureServices(services =>
-            {
-                services.Configure<InternalSurfaceOptions>(
-                    options => options.AllowOnAnyPort = allowOnAnyPort);
-                if (store is not null)
-                {
-                    services.RemoveAll<IReadModelStore>();
-                    services.RemoveAll<IReadModelBatchStore>();
-                    services.AddSingleton<IReadModelStore>(store);
-                    services.AddSingleton<IReadModelBatchStore>((IReadModelBatchStore)store);
-                }
-                if (migrationAuthority is not null)
-                {
-                    services.RemoveAll<IMagicLinkIndexMigrationAuthority>();
-                    services.AddSingleton(migrationAuthority);
-                }
-                if (callerAuthorizer is not null)
-                {
-                    services.RemoveAll<IMagicLinkIndexMigrationCallerAuthorizer>();
-                    services.AddSingleton(callerAuthorizer);
-                }
-                if (inventory is not null)
-                {
-                    services.RemoveAll<IMagicLinkV1VerifiedInventoryProvider>();
-                    services.AddSingleton(inventory);
-                }
-            });
-        }
     }
 
     private sealed class PermittedMigration : IMagicLinkIndexMigrationAuthority
@@ -649,14 +595,14 @@ public sealed class InternalSurfaceGuardTests
         (await coordinator.GetStatusAsync(scope, TestContext.Current.CancellationToken)).PendingDeliveryCount.ShouldBe(1);
     }
 
-    private static async Task AssertOtherCallerCannotReplayAsync(InMemoryReadModelStore raw,
+    private async Task AssertOtherCallerCannotReplayAsync(InMemoryReadModelStore raw,
         string route, string operationId, string evidenceId)
     {
         var store = new InternalMagicLinkMigrationCountingStore(raw);
         var authority = new CountingMigration();
         var inventory = new InternalMagicLinkV1Inventory([]);
         var callerAuthorizer = new InternalMagicLinkMigrationCallerAuthorizer(operationId, evidenceId);
-        using GuardedFactory factory = new(true, store, authority, authenticatedOperator: true,
+        using InternalSurfaceGuardFixture.OpenHostLease factory = fixture.Open(store, authority, authenticatedOperator: true,
             inventory: inventory, callerAuthorizer: callerAuthorizer, operatorId: "another-operator");
         using HttpClient client = factory.CreateClient();
         store.ResetCalls();

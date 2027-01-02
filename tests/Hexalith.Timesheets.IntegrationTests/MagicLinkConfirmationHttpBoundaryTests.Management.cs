@@ -20,7 +20,8 @@ using Shouldly;
 
 namespace Hexalith.Timesheets.IntegrationTests;
 
-public sealed partial class MagicLinkConfirmationHttpBoundaryTests
+public sealed class MagicLinkConfirmationHttpBoundaryManagementTests(MagicLinkHttpBoundaryHostPool hostPool)
+    : MagicLinkHttpBoundaryTestBase(hostPool), IClassFixture<MagicLinkHttpBoundaryHostPool>
 {
     /// <summary>Checks the opt-in local host supplies the tenant gate with the same isolated authority rules.</summary>
     /// <param name="tenant">The proposed tenant identifier.</param>
@@ -32,7 +33,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     [InlineData("live-dapr-management", null, false)]
     public async Task LocalFixtureManagementAdmissionPreservesIsolatedAuthority(string tenant, string? actor, bool allowed)
     {
-        using MagicLinkHttpBoundaryFactory factory = new(useLiveFixtureAdmission: true);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useLiveFixtureAdmission: true);
         ITimesheetsTenantAccessValidator admission = factory.Services.GetRequiredService<ITimesheetsTenantAccessValidator>();
         admission.ShouldBeSameAs(factory.Services.GetRequiredService<ITimesheetsAccessGuard>());
         var context = TimesheetsServerRequestContext.FromTrustedSources(tenant, actor, "fixture-management-admission");
@@ -55,7 +56,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     {
         IMagicLinkConfirmationCapabilityStateLoader loader = Substitute.For<IMagicLinkConfirmationCapabilityStateLoader>();
         var generator = new CountingMagicLinkTokenGenerator();
-        using MagicLinkHttpBoundaryFactory factory = new(stateLoader: loader, tokenGenerator: generator);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(stateLoader: loader, tokenGenerator: generator);
         using HttpClient client = factory.CreateClient();
         JsonObject body = JsonSerializer.SerializeToNode(ManagementBody(action), JsonOptions)!.AsObject();
         if (omit) body.Remove("capabilityId");
@@ -89,7 +90,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     {
         IMagicLinkConfirmationCapabilityStateLoader loader = Substitute.For<IMagicLinkConfirmationCapabilityStateLoader>();
         var generator = new CountingMagicLinkTokenGenerator();
-        using MagicLinkHttpBoundaryFactory factory = new(stateLoader: loader, tokenGenerator: generator);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(stateLoader: loader, tokenGenerator: generator);
         using HttpClient client = factory.CreateClient();
         JsonObject body = JsonSerializer.SerializeToNode(ManagementBody("issue"), JsonOptions)!.AsObject();
         JsonObject owner = field is "contributor" or "timeEntryId" ? body["scope"]!.AsObject() : body;
@@ -118,7 +119,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     {
         IMagicLinkConfirmationCapabilityStateLoader loader = Substitute.For<IMagicLinkConfirmationCapabilityStateLoader>();
         var generator = new CountingMagicLinkTokenGenerator();
-        using MagicLinkHttpBoundaryFactory factory = new(stateLoader: loader, tokenGenerator: generator);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(stateLoader: loader, tokenGenerator: generator);
         using HttpClient client = factory.CreateClient();
         factory.AccessGuard.DecisionOverride = request =>
         {
@@ -155,7 +156,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     public async Task ManagementRejectsSignedAssertionsForUnrelatedOperations(string action, string operation)
     {
         IMagicLinkConfirmationCapabilityStateLoader loader = Substitute.For<IMagicLinkConfirmationCapabilityStateLoader>();
-        using MagicLinkHttpBoundaryFactory factory = new(stateLoader: loader);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(stateLoader: loader);
         using HttpClient client = factory.CreateClient();
         using HttpResponseMessage response = await factory.PostProtectedManagementAsync(
             client, ManagementRoute(action), ManagementBody(action), operation);
@@ -175,7 +176,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     public async Task ManagementStillRequiresResourceAuthorizationAfterCoarseAdmission(string action)
     {
         var capabilityId = new MagicLinkCapabilityId("management-capability");
-        using MagicLinkHttpBoundaryFactory factory = new(useConcreteLoader: true, useMismatchedClaims: false);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(useConcreteLoader: true, useMismatchedClaims: false);
         using HttpClient client = factory.CreateClient();
         await factory.ProjectValidStateAsync(client, ValidConfirmToken(), MagicLinkAllowedAction.Confirm,
             capabilityId, new TimeEntryId("management-entry"));
@@ -217,7 +218,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     public async Task IssuanceReferenceDenialPrecedesStateReads(bool workTarget)
     {
         IMagicLinkConfirmationCapabilityStateLoader loader = Substitute.For<IMagicLinkConfirmationCapabilityStateLoader>();
-        using MagicLinkHttpBoundaryFactory factory = new(stateLoader: loader);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(stateLoader: loader);
         using HttpClient client = factory.CreateClient();
         factory.AccessGuard.DecisionOverride = request =>
         {

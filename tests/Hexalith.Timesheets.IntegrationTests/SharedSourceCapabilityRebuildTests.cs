@@ -27,7 +27,8 @@ using Shouldly;
 
 namespace Hexalith.Timesheets.IntegrationTests;
 
-public sealed partial class MagicLinkConfirmationHttpBoundaryTests
+public sealed class SharedSourceCapabilityRebuildTests(MagicLinkHttpBoundaryHostPool hostPool)
+    : MagicLinkHttpBoundaryTestBase(hostPool), IClassFixture<MagicLinkHttpBoundaryHostPool>
 {
     [Theory]
     [InlineData(0)]
@@ -35,7 +36,7 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
     public async Task ActorGroundedSharedSourceProducerCommitsComposedCapabilityAndSelectedReadback(int extraOwners)
     {
         var store = new InMemoryReadModelStore();
-        using MagicLinkHttpBoundaryFactory factory = new(batchStore: store);
+        using MagicLinkHttpBoundaryFactory factory = CreateFactory(batchStore: store);
         using HttpClient client = factory.CreateClient();
         client.Timeout = TimeSpan.FromMinutes(15);
         using IServiceScope serviceScope = factory.Services.CreateScope();
@@ -87,47 +88,14 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         AggregateIdentity[] owners = [.. ownerList];
         AggregateIdentity[][] pages = [.. Enumerable.Range(0, 64).Select(partition =>
             owners.Where((_, ordinal) => ordinal % 64 == partition).ToArray())];
-        SharedProjectionCapturedSourceOwner[][] capturedPages = new SharedProjectionCapturedSourceOwner[64][];
-        var roster = Substitute.For<ISharedProjectionSourceRosterActor>();
-        bool begun = false;
-        bool sealedCut = false;
-        bool released = false;
-        bool accumulated = false;
-        string? sealedFingerprint = null;
-        roster.ReadCaptureProgressAsync(scope, identity.OperationId).Returns(_ => begun
-            ? new SharedProjectionSourceCaptureProgress(9, sealedCut, !released, accumulated,
-                sealedFingerprint, owners.Length, false) : null);
-        roster.BeginCaptureAsync(scope, identity.OperationId).Returns(_ => { begun = true; return 9L; });
-        roster.ReadPageAsync(scope, identity.OperationId, Arg.Any<int>()).Returns(call =>
-            new SharedProjectionSourceRosterPage(9, pages[call.Arg<int>()]));
-        roster.WriteCapturedPageAsync(scope, identity.OperationId, Arg.Any<int>(),
-            Arg.Any<IReadOnlyList<SharedProjectionCapturedSourceOwner>>()).Returns(call =>
-        {
-            capturedPages[call.ArgAt<int>(2)] = [.. call.ArgAt<IReadOnlyList<SharedProjectionCapturedSourceOwner>>(3)];
-            return true;
-        });
-        roster.SealCaptureAsync(scope, identity.OperationId, Arg.Any<string>(),
-            identity.ProjectionType, identity.CatalogFingerprint).Returns(call =>
-        {
-            sealedCut = true;
-            sealedFingerprint = call.ArgAt<string>(2);
-            return true;
-        });
-        roster.ReadCapturedPageAsync(scope, identity.OperationId, Arg.Any<int>()).Returns(call =>
-            new SharedProjectionCapturedSourcePage(9, capturedPages[call.Arg<int>()]));
-        roster.ReleaseAppendFenceAsync(scope, identity.OperationId).Returns(_ => { released = true; return true; });
-        roster.MarkOwnersAccumulatedAsync(scope, identity.OperationId).Returns(_ =>
-        { accumulated = true; return true; });
-        roster.CompleteCaptureAsync(scope, identity.OperationId).Returns(_ => accumulated);
-        var proxies = Substitute.For<IActorProxyFactory>();
-        proxies.CreateActorProxy<ISharedProjectionSourceRosterActor>(new ActorId(scope.ActorId),
-            SharedProjectionSourceRosterActor.ActorTypeName).Returns(roster);
-        var aggregate = Substitute.For<IAggregateActor>();
-        aggregate.GetStreamMetadataAsync().Returns(new AggregateStreamMetadata(true, 1));
-        proxies.CreateActorProxy<IAggregateActor>(Arg.Any<ActorId>(), "AggregateActor").Returns(aggregate);
-        var histories = Substitute.For<IProjectionDeliveryHistoryReader>();
-        histories.ReadAsync(Arg.Any<AggregateIdentity>(), 1, Arg.Any<CancellationToken>()).Returns(call =>
-            sourceEvents[call.ArgAt<AggregateIdentity>(0)]);
+        var roster = new InMemorySourceRosterActor(scope, identity.OperationId, identity.ProjectionType,
+            identity.CatalogFingerprint, 9L, pages, owners.Length);
+        var aggregate = new FixedStreamMetadataAggregateActor(new AggregateStreamMetadata(true, 1));
+        var proxies = new InMemorySharedRebuildProxyFactory(
+            new ActorId(scope.ActorId),
+            roster,
+            _ => aggregate);
+        var histories = new InMemoryDeliveryHistoryReader(sourceEvents);
         var handler = services.GetServices<IAsyncDomainProjectionHandler>()
             .OfType<MagicLinkConfirmationCapabilityProjectionHandler>().Single();
         SharedProjectionEpochCoordinator coordinator = services.GetRequiredService<SharedProjectionEpochCoordinator>();
@@ -140,8 +108,8 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         DomainSharedProjectionRebuildResponse result = await producer.RebuildAsync(identity,
             TestContext.Current.CancellationToken);
         result.Phase.ShouldBe(DomainSharedProjectionRebuildPhase.Committed);
-        released.ShouldBeTrue();
-        accumulated.ShouldBeTrue();
+        roster.Released.ShouldBeTrue();
+        roster.Accumulated.ShouldBeTrue();
         SharedProjectionReadResult<MagicLinkConfirmationCapabilityReadModel> selected =
             await handler.ReadObservedAsync(identity.TenantId, capabilityId, ObservedAtUtc, coordinator,
                 TestContext.Current.CancellationToken);
@@ -152,52 +120,18 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
         {
             DomainSharedProjectionRebuildIdentity erasedIdentity = identity with
                 { OperationId = "actor-grounded-erasure" };
-            var erasedRoster = Substitute.For<ISharedProjectionSourceRosterActor>();
-            bool erasureBegun = false;
-            bool erasureSealed = false;
-            bool erasureReleased = false;
-            bool erasureAccumulated = false;
-            string? erasureFingerprint = null;
-            erasedRoster.ReadCaptureProgressAsync(scope, erasedIdentity.OperationId).Returns(_ => erasureBegun
-                ? new SharedProjectionSourceCaptureProgress(12, erasureSealed, !erasureReleased,
-                    erasureAccumulated, erasureFingerprint, owners.Length, false) : null);
-            erasedRoster.BeginCaptureAsync(scope, erasedIdentity.OperationId)
-                .Returns(_ => { erasureBegun = true; return 12L; });
-            erasedRoster.ReadPageAsync(scope, erasedIdentity.OperationId, Arg.Any<int>()).Returns(call =>
-                new SharedProjectionSourceRosterPage(12, pages[call.Arg<int>()]));
-            SharedProjectionCapturedSourceOwner[][] erasedCapturedPages = new SharedProjectionCapturedSourceOwner[64][];
-            erasedRoster.WriteCapturedPageAsync(scope, erasedIdentity.OperationId, Arg.Any<int>(),
-                Arg.Any<IReadOnlyList<SharedProjectionCapturedSourceOwner>>()).Returns(call =>
-            {
-                erasedCapturedPages[call.ArgAt<int>(2)] =
-                    [.. call.ArgAt<IReadOnlyList<SharedProjectionCapturedSourceOwner>>(3)];
-                return true;
-            });
-            erasedRoster.SealCaptureAsync(scope, erasedIdentity.OperationId, Arg.Any<string>(),
-                erasedIdentity.ProjectionType, erasedIdentity.CatalogFingerprint).Returns(call =>
-            {
-                erasureSealed = true;
-                erasureFingerprint = call.ArgAt<string>(2);
-                return true;
-            });
-            erasedRoster.ReadCapturedPageAsync(scope, erasedIdentity.OperationId, Arg.Any<int>()).Returns(call =>
-                new SharedProjectionCapturedSourcePage(12, erasedCapturedPages[call.Arg<int>()]));
-            erasedRoster.ReleaseAppendFenceAsync(scope, erasedIdentity.OperationId)
-                .Returns(_ => { erasureReleased = true; return true; });
-            erasedRoster.MarkOwnersAccumulatedAsync(scope, erasedIdentity.OperationId)
-                .Returns(_ => { erasureAccumulated = true; return true; });
-            erasedRoster.CompleteCaptureAsync(scope, erasedIdentity.OperationId).Returns(_ => erasureAccumulated);
-            proxies.CreateActorProxy<ISharedProjectionSourceRosterActor>(new ActorId(scope.ActorId),
-                SharedProjectionSourceRosterActor.ActorTypeName).Returns(erasedRoster);
-            foreach (AggregateIdentity owner in owners)
-            {
-                var erasedActor = Substitute.For<IAggregateActor>();
-                erasedActor.GetStreamMetadataAsync().Returns(new AggregateStreamMetadata(false, 0, true,
-                    sourceEvents[owner][0].GlobalPosition));
-                proxies.CreateActorProxy<IAggregateActor>(new ActorId(owner.ActorId), "AggregateActor")
-                    .Returns(erasedActor);
-            }
-            var erasedProducer = new SharedProjectionSourceBeginProducer(proxies, histories, gateway,
+            var erasedRoster = new InMemorySourceRosterActor(scope, erasedIdentity.OperationId,
+                erasedIdentity.ProjectionType, erasedIdentity.CatalogFingerprint, 12L, pages, owners.Length);
+            var erasedActors = owners.ToDictionary(
+                owner => owner.ActorId,
+                owner => (IAggregateActor)new FixedStreamMetadataAggregateActor(
+                    new AggregateStreamMetadata(false, 0, true, sourceEvents[owner][0].GlobalPosition)),
+                StringComparer.Ordinal);
+            var erasedProxies = new InMemorySharedRebuildProxyFactory(
+                new ActorId(scope.ActorId),
+                erasedRoster,
+                actorId => erasedActors[actorId.GetId()]);
+            var erasedProducer = new SharedProjectionSourceBeginProducer(erasedProxies, histories, gateway,
                 Options.Create(new EventStoreActorOptions()), Options.Create(new SharedProjectionSourceCaptureOptions
                     { EnabledDomains = ["timesheets"] }));
             (await erasedProducer.RebuildAsync(erasedIdentity, TestContext.Current.CancellationToken))
@@ -231,6 +165,232 @@ public sealed partial class MagicLinkConfirmationHttpBoundaryTests
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<DomainSharedProjectionRebuildResponse>(
                 JsonOptions, cancellationToken)).ShouldNotBeNull();
+        }
+    }
+
+    private sealed class InMemoryDeliveryHistoryReader(
+        Dictionary<AggregateIdentity, ProjectionEventDto[]> sourceEvents) : IProjectionDeliveryHistoryReader
+    {
+        public Task<IReadOnlyList<ProjectionEventDto>> ReadAsync(
+            AggregateIdentity identity,
+            long fromSequence,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<ProjectionEventDto>>(sourceEvents[identity]);
+    }
+
+    private sealed class InMemorySharedRebuildProxyFactory(
+        ActorId rosterActorId,
+        ISharedProjectionSourceRosterActor rosterActor,
+        Func<ActorId, IAggregateActor> aggregateActorResolver) : IActorProxyFactory
+    {
+        public TActorInterface CreateActorProxy<TActorInterface>(ActorId actorId, string actorType, ActorProxyOptions? options = null)
+            where TActorInterface : IActor
+        {
+            if (typeof(TActorInterface) == typeof(ISharedProjectionSourceRosterActor)
+                && actorId == rosterActorId
+                && actorType == SharedProjectionSourceRosterActor.ActorTypeName)
+            {
+                return (TActorInterface)rosterActor;
+            }
+
+            if (typeof(TActorInterface) == typeof(IAggregateActor) && actorType == "AggregateActor")
+            {
+                return (TActorInterface)aggregateActorResolver(actorId);
+            }
+
+            throw new InvalidOperationException($"Unexpected actor proxy request: {typeof(TActorInterface).Name} ({actorType}, {actorId}).");
+        }
+
+        public ActorProxy Create(ActorId actorId, string actorType, ActorProxyOptions? options = null)
+            => throw new NotSupportedException();
+
+        public TActorInterface CreateActorProxy<TActorInterface>(ActorId actorId, string actorType)
+            where TActorInterface : IActor
+            => CreateActorProxy<TActorInterface>(actorId, actorType, options: null);
+
+        public ActorProxy Create(ActorId actorId, string actorType)
+            => throw new NotSupportedException();
+
+        public object CreateActorProxy(ActorId actorId, Type actorInterfaceType, string actorType, ActorProxyOptions? options = null)
+            => throw new NotSupportedException();
+    }
+
+    private sealed class FixedStreamMetadataAggregateActor(AggregateStreamMetadata metadata) : IAggregateActor
+    {
+        public Task<AggregateStreamMetadata> GetStreamMetadataAsync() => Task.FromResult(metadata);
+
+        public Task<Hexalith.EventStore.Contracts.Effects.TrustedEffectResult> ProcessTrustedEffectAsync(
+            Hexalith.EventStore.Contracts.Effects.TrustedEffectSubmission submission,
+            Hexalith.EventStore.Contracts.Effects.TrustedEffectContext context,
+            string gatewayProof) => throw new NotSupportedException();
+
+        public Task FenceTrustedEffectsAsync(TrustedEffectAggregateErasure request)
+            => throw new NotSupportedException();
+
+        public Task<CommandProcessingResult> ProcessFencedCommandAsync(FencedCommandEnvelope request)
+            => throw new NotSupportedException();
+
+        public Task<IdempotencyCheckResult> ReconcileFencedCommandAsync(FencedCommandEnvelope request)
+            => throw new NotSupportedException();
+
+        public Task<CommandProcessingResult> ProcessCommandAsync(Hexalith.EventStore.Contracts.Commands.CommandEnvelope command)
+            => throw new NotSupportedException();
+
+        public Task<CommandProcessingResult> ProcessAuthorizedCommandAsync(AuthorizedCommandEnvelope request)
+            => throw new NotSupportedException();
+
+        public Task<Hexalith.EventStore.Server.Events.EventEnvelope[]> GetEventsAsync(long fromSequence)
+            => throw new NotSupportedException();
+
+        public Task<Hexalith.EventStore.Server.Events.EventEnvelope[]> ReadEventsRangeAsync(long fromSequence, long? toSequence, int maxCount)
+            => throw new NotSupportedException();
+
+        public Task<long> GetCurrentSequenceAsync() => throw new NotSupportedException();
+
+        public Task<SourceProofInspection> InspectSourceProofAsync() => throw new NotSupportedException();
+
+        public Task<SourceNativeReadBatch> ReadNativeSourceBatchAsync(long fromSequence, long? toSequence, int maxCount, int maxBytes, bool metadataOnly)
+            => throw new NotSupportedException();
+
+        public Task<SourceProofInspection> BootstrapSourceProofAsync(SourceProofBootstrapRequest request)
+            => throw new NotSupportedException();
+
+        public Task<Hexalith.EventStore.Server.Events.EventEnvelope[]> ReadEventsBoundedRangeAsync(long fromSequence, long toSequence, int maxCount, int maxBytes)
+            => throw new NotSupportedException();
+
+        public Task<SourceEventRange> ReadMeasuredEventsBoundedRangeAsync(long fromSequence, long toSequence, int maxCount, int maxBytes)
+            => throw new NotSupportedException();
+
+        public Task<SourceEventRange> ReadNativeEventsBoundedRangeAsync(long fromSequence, long toSequence, int maxCount, int maxBytes)
+            => throw new NotSupportedException();
+
+        public Task<long?> GetRetainedFloorAsync() => throw new NotSupportedException();
+
+        public Task EraseTrustedEffectEvidenceAsync(TrustedEffectAggregateErasure request)
+            => throw new NotSupportedException();
+
+        public Task<ManualSnapshotResult> CreateManualSnapshotAsync(string? correlationId)
+            => throw new NotSupportedException();
+    }
+
+    private sealed class InMemorySourceRosterActor(
+        SharedProjectionSourceScope expectedScope,
+        string expectedOperationId,
+        string expectedProjectionType,
+        string expectedCatalogFingerprint,
+        long captureGeneration,
+        AggregateIdentity[][] pages,
+        int ownerCount) : ISharedProjectionSourceRosterActor
+    {
+        private readonly SharedProjectionCapturedSourceOwner[][] _capturedPages = new SharedProjectionCapturedSourceOwner[pages.Length][];
+        private bool _begun;
+        private bool _sealedCut;
+        private string? _sealedFingerprint;
+
+        public bool Released { get; private set; }
+
+        public bool Accumulated { get; private set; }
+
+        public Task<bool> InstallAsync(SharedProjectionSourceInstallation installation)
+            => throw new NotSupportedException();
+
+        public Task<bool> BeginWriteAsync(AggregateIdentity identity, string intentId, bool isErasure)
+            => throw new NotSupportedException();
+
+        public Task<bool> CompleteWriteAsync(AggregateIdentity identity, string intentId)
+            => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<SharedProjectionSourcePendingWrite>?> ReadPendingWritesAsync(
+            SharedProjectionSourceScope scope, string operationId)
+            => throw new NotSupportedException();
+
+        public Task<SharedProjectionSourceCaptureProgress?> ReadCaptureProgressAsync(
+            SharedProjectionSourceScope scope, string operationId)
+        {
+            AssertScope(scope, operationId);
+            return Task.FromResult(_begun
+                ? new SharedProjectionSourceCaptureProgress(captureGeneration, _sealedCut, !Released, Accumulated,
+                    _sealedFingerprint, ownerCount, false)
+                : null);
+        }
+
+        public Task<long?> BeginCaptureAsync(SharedProjectionSourceScope scope, string operationId)
+        {
+            AssertScope(scope, operationId);
+            _begun = true;
+            return Task.FromResult<long?>(captureGeneration);
+        }
+
+        public Task<SharedProjectionSourceRosterPage?> ReadPageAsync(
+            SharedProjectionSourceScope scope, string operationId, int partition)
+        {
+            AssertScope(scope, operationId);
+            return Task.FromResult<SharedProjectionSourceRosterPage?>(new SharedProjectionSourceRosterPage(captureGeneration, pages[partition]));
+        }
+
+        public Task<bool> WriteCapturedPageAsync(
+            SharedProjectionSourceScope scope,
+            string operationId,
+            int partition,
+            IReadOnlyList<SharedProjectionCapturedSourceOwner> owners)
+        {
+            AssertScope(scope, operationId);
+            _capturedPages[partition] = [.. owners];
+            return Task.FromResult(true);
+        }
+
+        public Task<bool> SealCaptureAsync(
+            SharedProjectionSourceScope scope,
+            string operationId,
+            string fingerprint,
+            string projectionType,
+            string catalogFingerprint)
+        {
+            AssertScope(scope, operationId);
+            projectionType.ShouldBe(expectedProjectionType);
+            catalogFingerprint.ShouldBe(expectedCatalogFingerprint);
+            _sealedCut = true;
+            _sealedFingerprint = fingerprint;
+            return Task.FromResult(true);
+        }
+
+        public Task<bool> AbortUnsealedCaptureAsync(SharedProjectionSourceScope scope, string operationId)
+            => throw new NotSupportedException();
+
+        public Task<bool> AbortRejectedCaptureAsync(SharedProjectionSourceScope scope, string operationId)
+            => throw new NotSupportedException();
+
+        public Task<SharedProjectionCapturedSourcePage?> ReadCapturedPageAsync(
+            SharedProjectionSourceScope scope, string operationId, int partition)
+        {
+            AssertScope(scope, operationId);
+            return Task.FromResult<SharedProjectionCapturedSourcePage?>(new SharedProjectionCapturedSourcePage(captureGeneration, _capturedPages[partition]));
+        }
+
+        public Task<bool> ReleaseAppendFenceAsync(SharedProjectionSourceScope scope, string operationId)
+        {
+            AssertScope(scope, operationId);
+            Released = true;
+            return Task.FromResult(true);
+        }
+
+        public Task<bool> MarkOwnersAccumulatedAsync(SharedProjectionSourceScope scope, string operationId)
+        {
+            AssertScope(scope, operationId);
+            Accumulated = true;
+            return Task.FromResult(true);
+        }
+
+        public Task<bool> CompleteCaptureAsync(SharedProjectionSourceScope scope, string operationId)
+        {
+            AssertScope(scope, operationId);
+            return Task.FromResult(Accumulated);
+        }
+
+        private void AssertScope(SharedProjectionSourceScope scope, string operationId)
+        {
+            scope.ShouldBe(expectedScope);
+            operationId.ShouldBe(expectedOperationId);
         }
     }
 }

@@ -100,7 +100,7 @@ internal sealed class TimesheetPeriodRecoveryFixture : IDisposable
             .AddSingleton<TimeProvider>(new IntegrationTestTimeProvider(now ?? Start))
             .Configure<MagicLinkSubmissionPollingOptions>(options =>
             {
-                options.Timeout = pollingTimeout ?? (hideStatuses ? TimeSpan.FromMilliseconds(350) : TimeSpan.FromSeconds(4));
+                options.Timeout = pollingTimeout ?? TimeSpan.FromMilliseconds(350);
                 options.PollInterval = TimeSpan.FromMilliseconds(10);
             })
             .AddTimesheetsServerKernel()
